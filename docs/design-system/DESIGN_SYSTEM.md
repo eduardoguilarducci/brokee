@@ -43,7 +43,7 @@ Spacing scale: **4, 8, 12, 16, 24, 32, 48px**.
 | Button / input radius | 8px |
 | Card radius | 12px |
 | Floating overlay radius | 20px |
-| Agent avatar | circular |
+| Agent avatar | organic rounded blob (accent blue) |
 | Standard control height | 36–40px |
 | Compact controls | 28–32px |
 | Borders | 1px |

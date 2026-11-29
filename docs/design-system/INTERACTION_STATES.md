@@ -19,8 +19,8 @@ Do not rely on color alone — pair with labels, icons, or text (e.g. ActivityCh
 
 | Mood | Rest color language | Motion |
 |------|---------------------|--------|
-| Idle | Cocoa Brown body, soft aura | Slow float / breathe |
-| Listening | Electric Blue body + ring | Faster glow, taller eyes |
+| Idle | Soft Electric Blue organic blob, soft aura | Slow float / breathe / morph |
+| Listening | Brighter Electric Blue body + ring | Faster glow, taller eyes |
 | Thinking | Deep / Electric Blue mix | Pupil “think” glance |
 | Speaking | Electric Blue aura | Faster bob |
 | Error | Danger → warning gradient | Squinted eyes |

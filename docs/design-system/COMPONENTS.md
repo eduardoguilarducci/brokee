@@ -20,7 +20,7 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, â
 
 | Component | Role |
 |-----------|------|
-| `CompanionAvatar` | Circular agent identity; moods idle / listening / thinking / speaking / error |
+| `CompanionAvatar` | Organic rounded blob agent identity (accent blue); moods idle / listening / thinking / speaking / error |
 | `Composer` | Dial field, quick chips, command input, mic |
 | `CallWorkspace` | In-call layout: header, tabs, transcript, profile, insights, quotes |
 | `CallHeader` | Caller identity, duration, mute / PTT / End |

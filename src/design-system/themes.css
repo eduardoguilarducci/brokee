@@ -112,12 +112,12 @@
   --overlay-border: var(--glass-border);
   --overlay-blur: 16px;
 
-  --agent-avatar-idle-from: #6b4a3c;
-  --agent-avatar-idle-mid: var(--wi-cocoa-brown);
-  --agent-avatar-idle-to: #3a241c;
-  --agent-avatar-active-from: #6b9aff;
+  --agent-avatar-idle-from: color-mix(in srgb, var(--wi-electric-blue) 58%, var(--wi-white));
+  --agent-avatar-idle-mid: var(--wi-electric-blue);
+  --agent-avatar-idle-to: var(--wi-deep-blue);
+  --agent-avatar-active-from: color-mix(in srgb, var(--wi-electric-blue) 72%, var(--wi-white));
   --agent-avatar-active-mid: var(--wi-electric-blue);
-  --agent-avatar-active-to: #1e4fd4;
+  --agent-avatar-active-to: color-mix(in srgb, var(--wi-deep-blue) 82%, black);
   --agent-avatar-error-from: #e88a8a;
   --agent-avatar-error-mid: var(--wi-danger);
   --agent-avatar-error-to: var(--wi-warning);
@@ -232,12 +232,12 @@
   --overlay-bg: var(--glass-bg);
   --overlay-border: var(--glass-border);
 
-  --agent-avatar-idle-from: #6b4a3c;
-  --agent-avatar-idle-mid: var(--wi-cocoa-brown);
-  --agent-avatar-idle-to: #2a1c17;
-  --agent-avatar-active-from: #6b9aff;
+  --agent-avatar-idle-from: color-mix(in srgb, var(--wi-electric-blue) 52%, var(--wi-soft-blue));
+  --agent-avatar-idle-mid: var(--wi-electric-blue);
+  --agent-avatar-idle-to: var(--wi-deep-blue);
+  --agent-avatar-active-from: color-mix(in srgb, var(--wi-electric-blue) 68%, var(--wi-soft-blue));
   --agent-avatar-active-mid: var(--wi-electric-blue);
-  --agent-avatar-active-to: #1e4fd4;
+  --agent-avatar-active-to: color-mix(in srgb, var(--wi-deep-blue) 82%, black);
   --agent-eye: #120c0a;
   --agent-pupil-from: #fff8f2;
   --agent-pupil-mid: #9fb8ff;

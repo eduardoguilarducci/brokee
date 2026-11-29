@@ -45,6 +45,13 @@
   50% { transform: scale(1.025); }
 }
 
+@keyframes wi-avatar-morph {
+  0%, 100% { border-radius: 62% 38% 58% 42% / 48% 55% 45% 52%; }
+  25% { border-radius: 48% 52% 42% 58% / 55% 42% 58% 45%; }
+  50% { border-radius: 42% 58% 52% 48% / 45% 55% 42% 58%; }
+  75% { border-radius: 55% 45% 48% 52% / 52% 48% 55% 45%; }
+}
+
 @keyframes wi-avatar-glow {
   0%, 100% { opacity: 0.55; transform: scale(0.96); }
   50% { opacity: 0.95; transform: scale(1.04); }
@@ -100,6 +107,12 @@
 @keyframes avatar-breathe {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.025); }
+}
+@keyframes avatar-morph {
+  0%, 100% { border-radius: 62% 38% 58% 42% / 48% 55% 45% 52%; }
+  25% { border-radius: 48% 52% 42% 58% / 55% 42% 58% 45%; }
+  50% { border-radius: 42% 58% 52% 48% / 45% 55% 42% 58%; }
+  75% { border-radius: 55% 45% 48% 52% / 52% 48% 55% 45%; }
 }
 @keyframes avatar-glow {
   0%, 100% { opacity: 0.55; transform: scale(0.96); }
