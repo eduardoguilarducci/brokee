@@ -6,7 +6,7 @@ import {
   screen,
 } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import http from "node:http";
@@ -55,6 +55,8 @@ const ALLOWED_IPC = new Set([
   "companion:set-chrome",
   "companion:cursor-client-point",
   "companion:set-browser-bounds",
+  "companion:get-theme",
+  "companion:set-theme",
   "agent:get-status",
   "agent:list-bots",
   "agent:ensure-default-bot",
@@ -64,12 +66,54 @@ const ALLOWED_IPC = new Set([
   "browser:open",
 ]);
 
+type ThemePreference = "light" | "dark" | "system";
+
 let mainWindow: BrowserWindow | null = null;
 let goProc: ChildProcess | null = null;
 let chromeMode: "float" | "panel" = "float";
 let agentService: AgentService | null = null;
 let browserHost: BrowserHost | null = null;
 let defaultBotId: string | null = null;
+let themePreference: ThemePreference = "light";
+
+function themeFilePath(): string {
+  return path.join(app.getPath("userData"), "warm-intelligence-theme.json");
+}
+
+function loadThemePreference(): ThemePreference {
+  try {
+    const raw = readFileSync(themeFilePath(), "utf8");
+    const parsed = JSON.parse(raw) as { preference?: string };
+    if (
+      parsed.preference === "light" ||
+      parsed.preference === "dark" ||
+      parsed.preference === "system"
+    ) {
+      return parsed.preference;
+    }
+  } catch {
+    /* default light */
+  }
+  return "light";
+}
+
+function saveThemePreference(preference: ThemePreference): void {
+  themePreference = preference;
+  try {
+    mkdirSync(path.dirname(themeFilePath()), { recursive: true });
+    writeFileSync(themeFilePath(), JSON.stringify({ preference }, null, 2), "utf8");
+  } catch (err) {
+    console.warn("[theme] failed to persist preference", err);
+  }
+}
+
+function broadcastTheme(preference: ThemePreference): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send("companion:theme-changed", preference);
+    }
+  }
+}
 
 const backendURL = process.env.VOICEE_BACKEND_URL || "http://127.0.0.1:8080";
 const spawnBackend = process.env.VOICEE_SPAWN_BACKEND !== "0";
@@ -399,6 +443,17 @@ function registerIPC() {
     },
   );
 
+  ipcMain.handle("companion:get-theme", () => themePreference);
+
+  ipcMain.handle("companion:set-theme", (_evt, preference: ThemePreference) => {
+    if (preference !== "light" && preference !== "dark" && preference !== "system") {
+      return themePreference;
+    }
+    saveThemePreference(preference);
+    broadcastTheme(preference);
+    return themePreference;
+  });
+
   ipcMain.handle("agent:get-status", () => requireAgent().getStatus());
   ipcMain.handle("agent:list-bots", () => requireAgent().listBots());
   ipcMain.handle("agent:ensure-default-bot", async () => {
@@ -443,6 +498,7 @@ function registerIPC() {
 }
 
 app.whenReady().then(async () => {
+  themePreference = loadThemePreference();
   registerIPC();
   const status = await ensureBackend();
   if (!status.ok) {

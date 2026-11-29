@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CallView, CustomerProfile, InsightsSnapshot, Quote, QuoteCompare } from "../api/client";
+import type { TabId } from "../machines/presentation";
 import { CallHeader } from "./CallHeader";
 import { CustomerProfileCard } from "./CustomerProfileCard";
 import { LiveTranscript, type TranscriptLine } from "./LiveTranscript";
-import type { TabId } from "../machines/presentation";
+import { Badge, EmptyState } from "./ui";
 
 type Props = {
   call: CallView;
@@ -140,9 +141,7 @@ export function CallWorkspace({
             {tab === "insights" ? (
               insights ? (
                 <div className="panel-pad">
-                  <div className="pill" style={{ display: "inline-block", marginBottom: 8 }}>
-                    SIMULATED
-                  </div>
+                  <Badge tone="info">SIMULATED</Badge>
                   <p>{insights.summary}</p>
                   <div className="kv">
                     <dt>Topics</dt>
@@ -154,24 +153,30 @@ export function CallWorkspace({
                   </div>
                 </div>
               ) : (
-                <div className="sub panel-pad">Insights appear after finalized transcripts.</div>
+                <div className="panel-pad">
+                  <EmptyState
+                    title="No insights yet"
+                    description="Insights appear after finalized transcripts."
+                  />
+                </div>
               )
             ) : null}
 
             {tab === "quotes" ? (
               <div className="panel-pad">
-                <div className="pill" style={{ display: "inline-block", marginBottom: 8 }}>
-                  SIMULATED FIXTURES
-                </div>
+                <Badge tone="info">SIMULATED FIXTURES</Badge>
                 {compare ? <p className="sub">{compare.rationale}</p> : null}
                 {(compare?.quotes || quotes).length === 0 ? (
-                  <div className="sub">Ask “quotes for Alice” during the call.</div>
+                  <EmptyState
+                    title="No quotes"
+                    description="Ask “quotes for Alice” during the call."
+                  />
                 ) : (
                   (compare?.quotes || quotes).map((q) => (
                     <div key={q.id} className={compare?.bestId === q.id ? "quote best" : "quote"}>
                       <strong>{q.carrier}</strong>
                       <div className="sub">{q.product}</div>
-                      <div className="kv" style={{ marginTop: 6 }}>
+                      <div className="kv">
                         <dt>Premium</dt>
                         <dd>${q.premiumMonthly.toFixed(2)}/mo</dd>
                         <dt>Deductible</dt>

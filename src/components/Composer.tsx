@@ -1,5 +1,7 @@
+import { Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { normalizeE164 } from "../agent/voiceeShortcuts";
+import { Button } from "./ui";
 
 const QUICK_PROMPTS = [
   "Call Alice",
@@ -89,14 +91,14 @@ export function Composer({
             disabled={busy}
             aria-label="Phone number to dial"
           />
-          <button
-            className="btn primary"
+          <Button
+            variant="primary"
             type="submit"
             disabled={busy || !normalizeTypedNumber(dial)}
             title="Place call to this number"
           >
             Call
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -130,11 +132,11 @@ export function Composer({
           aria-label="Companion command"
         />
         {onVoiceToggle ? (
-          <button
+          <Button
             type="button"
-            className={
-              voiceListening ? "btn mic active" : voiceDisabled ? "btn mic disabled" : "btn mic"
-            }
+            variant="mic"
+            active={voiceListening}
+            className={voiceDisabled ? "disabled" : undefined}
             onClick={() => {
               if (voiceDisabled) return;
               onVoiceToggle();
@@ -151,13 +153,14 @@ export function Composer({
             }
             aria-pressed={voiceListening}
             aria-disabled={voiceDisabled || !voiceSupported || busy}
+            aria-label={voiceListening ? "Stop listening" : "Talk to companion"}
           >
-            {voiceListening ? "●" : "🎙"}
-          </button>
+            {voiceListening ? <Square aria-hidden size={14} /> : <Mic aria-hidden size={16} />}
+          </Button>
         ) : null}
-        <button className="btn primary" type="submit" disabled={busy || !value.trim()}>
+        <Button variant="primary" type="submit" disabled={busy || !value.trim()}>
           Send
-        </button>
+        </Button>
       </form>
     </div>
   );

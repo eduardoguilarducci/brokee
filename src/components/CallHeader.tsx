@@ -1,3 +1,5 @@
+import { Button } from "./ui";
+
 type Props = {
   remoteNumber: string;
   customerName?: string | null;
@@ -47,12 +49,10 @@ export function CallHeader({
         </span>
       </div>
       <div className="call-header-actions">
-        <button type="button" className="btn" disabled={busy} onClick={onMute}>
+        <Button disabled={busy} onClick={onMute}>
           {muted ? "Unmute" : "Mute"}
-        </button>
-        <button
-          type="button"
-          className="btn"
+        </Button>
+        <Button
           onMouseDown={onPTTStart}
           onMouseUp={onPTTEnd}
           onMouseLeave={() => {
@@ -62,10 +62,10 @@ export function CallHeader({
           onTouchEnd={onPTTEnd}
         >
           {ptt ? "PTT…" : "Hold PTT"}
-        </button>
-        <button type="button" className="btn danger" disabled={busy} onClick={onHangup}>
+        </Button>
+        <Button variant="danger" disabled={busy} onClick={onHangup}>
           End
-        </button>
+        </Button>
       </div>
       {(txState || agentReply) && (
         <div className="sub call-header-sub">

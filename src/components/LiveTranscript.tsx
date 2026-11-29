@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useFollowLiveScroll } from "../hooks/useFollowLiveScroll";
+import { EmptyState } from "./ui";
 
 export type TranscriptLine = {
   key: string;
@@ -51,7 +52,9 @@ export function LiveTranscript({
         aria-live="off"
       >
         {lines.length === 0 ? (
-          <div className="sub empty-transcript">{emptyMessage}</div>
+          <div className="empty-transcript">
+            <EmptyState title="Live transcript" description={emptyMessage} />
+          </div>
         ) : (
           lines.map((l) => {
             const isLocal = l.direction === "TX";

@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  design-system:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Design System color governance
+        run: node scripts/lint-design-system.mjs
+
+  # Full validate (typecheck/tests/build) requires the sibling openbot-apache
+  # package (`file:../openbot-apache`). Run locally: npm run validate
+  full-validate:
+    if: ${{ hashFiles('../openbot-apache/package.json') != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run validate

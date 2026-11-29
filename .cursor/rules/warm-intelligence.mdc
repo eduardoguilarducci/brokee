@@ -1,0 +1,14 @@
+---
+description: Warm Intelligence Design System governance for UI work
+alwaysApply: true
+---
+
+# Warm Intelligence
+
+Before any UI change, follow `AGENTS.md` and `docs/design-system/README.md`.
+
+- Tokens live only in `src/design-system/` (plus semantic mappings in `themes.css`).
+- No hardcoded brand/UI colors in components or `styles.css` outside token `var(...)` usage.
+- Lucide only for icons; Inter + JetBrains Mono only for fonts.
+- Keep light/dark/system themes working; float shell stays transparent.
+- Run `npm run lint:design-system` after UI edits.

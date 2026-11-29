@@ -58,6 +58,18 @@ VOICEE_SPAWN_BACKEND=0 npm run dev
 
 Agents get browser control and `voicee.*` telephony tools. Only run on a machine where that consent is acceptable. The in-app banner must be acknowledged once per session.
 
+## Design System
+
+UI follows **Warm Intelligence**. Specs and adoption rules:
+
+- [docs/design-system/README.md](./docs/design-system/README.md)
+- Agent governance: [AGENTS.md](./AGENTS.md)
+
+```bash
+npm run lint:design-system   # block unauthorized hardcoded colors
+npm run validate             # lint + typecheck + tests + build
+```
+
 ## Smoke checklist
 
 See [SMOKE.md](./SMOKE.md).

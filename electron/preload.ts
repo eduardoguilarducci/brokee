@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 
 export type CompanionChrome = "float" | "panel";
 export type CursorClientPoint = { x: number; y: number };
+export type ThemePreference = "light" | "dark" | "system";
 
 export type CompanionAPI = {
   getConfig: () => Promise<{
@@ -24,6 +25,9 @@ export type CompanionAPI = {
     width: number;
     height: number;
   } | null) => Promise<void>;
+  getTheme: () => Promise<ThemePreference>;
+  setTheme: (preference: ThemePreference) => Promise<ThemePreference>;
+  onThemeChanged: (listener: (preference: ThemePreference) => void) => () => void;
 };
 
 export type VoiceeAgentAPI = {
@@ -51,6 +55,14 @@ const companion: CompanionAPI = {
   getCursorClientPoint: () => ipcRenderer.invoke("companion:cursor-client-point"),
   setBrowserOverlayBounds: (bounds) =>
     ipcRenderer.invoke("companion:set-browser-bounds", bounds),
+  getTheme: () => ipcRenderer.invoke("companion:get-theme"),
+  setTheme: (preference) => ipcRenderer.invoke("companion:set-theme", preference),
+  onThemeChanged: (listener) => {
+    const handler = (_: Electron.IpcRendererEvent, preference: ThemePreference) =>
+      listener(preference);
+    ipcRenderer.on("companion:theme-changed", handler);
+    return () => ipcRenderer.removeListener("companion:theme-changed", handler);
+  },
 };
 
 const agent: VoiceeAgentAPI = {

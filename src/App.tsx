@@ -1,3 +1,4 @@
+import { Eye, EyeOff, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   latestAssistantText,
@@ -24,6 +25,14 @@ import { CompanionAvatar, moodFromAgent } from "./components/CompanionAvatar";
 import { Composer } from "./components/Composer";
 import { LiveTranscript, type TranscriptLine } from "./components/LiveTranscript";
 import { RichMessage } from "./components/RichMessage";
+import {
+  ActivityChip,
+  ActivityStack,
+  Badge,
+  IconButton,
+  StatusIndicator,
+  ThemeToggle,
+} from "./components/ui";
 import { useFloatDrag } from "./hooks/useFloatDrag";
 import { useSpeechRecognition } from "./hooks/useSpeechRecognition";
 import {
@@ -35,6 +44,13 @@ import {
   nextPresentation,
   windowSizeFor,
 } from "./machines/presentation";
+import {
+  applyTheme,
+  cycleThemePreference,
+  initTheme,
+  syncThemeWithMain,
+  type ThemePreference,
+} from "./theme/theme";
 
 type ChatTurn = {
   key: string;
@@ -62,6 +78,7 @@ function speak(text: string) {
 }
 
 export function App() {
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() => initTheme());
   const [backendURL, setBackendURL] = useState("http://127.0.0.1:8080");
   const [backendOK, setBackendOK] = useState<boolean | null>(null);
   const [wsOK, setWsOK] = useState(false);
@@ -111,6 +128,42 @@ export function App() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const profileReqRef = useRef(0);
   const lastAssistantRef = useRef<string>("");
+
+  useEffect(() => {
+    applyTheme(themePreference);
+    void syncThemeWithMain(themePreference);
+  }, [themePreference]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      if (themePreference === "system") applyTheme("system");
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [themePreference]);
+
+  useEffect(() => {
+    const companion = window.companion;
+    if (!companion?.onThemeChanged) return;
+    return companion.onThemeChanged((preference) => {
+      setThemePreference(preference);
+      applyTheme(preference);
+    });
+  }, []);
+
+  useEffect(() => {
+    void window.companion?.getTheme?.().then((preference) => {
+      if (preference === "light" || preference === "dark" || preference === "system") {
+        setThemePreference(preference);
+        applyTheme(preference);
+      }
+    });
+  }, []);
+
+  const cycleTheme = useCallback(() => {
+    setThemePreference((prev) => cycleThemePreference(prev));
+  }, []);
 
   const pushChat = useCallback((role: ChatTurn["role"], text: string) => {
     setChat((prev) => [...prev, { key: `${role}-${Date.now()}-${prev.length}`, role, text }]);
@@ -875,38 +928,48 @@ export function App() {
               {activeTurnId ? " · turn live" : ""}
               {browserHostActive && !browserReveal ? " · browser hidden" : ""}
             </div>
+            <ActivityStack>
+              {callActive ? <ActivityChip kind="calling" label="Call" /> : null}
+              {browserHostActive ? <ActivityChip kind="browser" label="Browser" /> : null}
+              {speech.state === "listening" || presentation === "listening" ? (
+                <ActivityChip kind="listening" label="Listening" />
+              ) : null}
+              {busy || agentState === "thinking" || agentState === "tool_calling" ? (
+                <ActivityChip kind="thinking" label="Working" />
+              ) : null}
+            </ActivityStack>
           </div>
-          <span className="pill">{backendOK === false ? "DOWN" : "LIVE"}</span>
+          <Badge tone={backendOK === false ? "danger" : "success"}>
+            {backendOK === false ? "DOWN" : "LIVE"}
+          </Badge>
           <div className="spacer" />
+          <ThemeToggle preference={themePreference} onCycle={cycleTheme} />
           {browserHostActive ? (
-            <button
-              type="button"
-              className={browserReveal ? "icon-btn on browser-toggle" : "icon-btn browser-toggle"}
-              title={browserReveal ? "Hide agent browser" : "Show agent browser"}
+            <IconButton
+              label={browserReveal ? "Hide agent browser" : "Show agent browser"}
+              className="browser-toggle"
+              active={browserReveal}
               aria-pressed={browserReveal}
               onClick={toggleBrowserReveal}
             >
-              {browserReveal ? "◉" : "◎"}
-            </button>
+              {browserReveal ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+            </IconButton>
           ) : null}
           {activeTurnId ? (
-            <button
-              type="button"
-              className="icon-btn"
-              title="Cancel agent turn (does not hang up)"
+            <IconButton
+              label="Cancel agent turn (does not hang up)"
               onClick={() => void interruptAgent()}
             >
-              ✕
-            </button>
+              <X aria-hidden />
+            </IconButton>
           ) : null}
-          <button
-            type="button"
-            className={speakReplies ? "icon-btn on" : "icon-btn"}
-            title={speakReplies ? "Mute companion voice" : "Speak replies"}
+          <IconButton
+            label={speakReplies ? "Mute companion voice" : "Speak replies"}
+            active={speakReplies}
             onClick={() => setSpeakReplies((v) => !v)}
           >
-            {speakReplies ? "🔊" : "🔇"}
-          </button>
+            {speakReplies ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
+          </IconButton>
           <button
             type="button"
             className="face-chip no-drag"
@@ -917,14 +980,21 @@ export function App() {
             <span className="face-chip-dot" aria-hidden />
             Só face
           </button>
-          <span
-            className={wsOK && backendOK !== false ? "status-dot ok" : "status-dot bad"}
+          <StatusIndicator
+            tone={wsOK && backendOK !== false ? "ok" : "bad"}
             title={
               backendOK === false
                 ? "Backend down"
                 : wsOK
                   ? "WS connected"
                   : "WS disconnected"
+            }
+            label={
+              backendOK === false
+                ? "Backend down"
+                : wsOK
+                  ? "Connected"
+                  : "Disconnected"
             }
           />
         </div>
@@ -1004,7 +1074,7 @@ export function App() {
 
         {presentation === "browser_overlay" && !call ? (
           <div className="idle-body no-drag">
-            <div className="sub" style={{ padding: "0 14px 8px" }}>
+            <div className="sub browser-overlay-caption">
               Agent browser · {browserProgress?.url || browserTabs[0]?.url || "loading…"}
             </div>
             <div className="chat chat-compact chat-rich" aria-live="polite">
@@ -1073,9 +1143,7 @@ export function App() {
             </div>
             {insights ? (
               <div className="quote">
-                <div className="pill" style={{ display: "inline-block", marginBottom: 6 }}>
-                  SIMULATED
-                </div>
+                <Badge tone="info">SIMULATED</Badge>
                 <p>{insights.summary}</p>
                 <div className="sub">Actions: {insights.actionItems.join(" · ")}</div>
               </div>
