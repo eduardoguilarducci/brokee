@@ -1,0 +1,470 @@
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  shell,
+  screen,
+} from "electron";
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
+import http from "node:http";
+import {
+  AgentService,
+  BotStore,
+  BrowserHost,
+  MailboxStore,
+} from "openbot-apache/runtime";
+
+const isDev = !app.isPackaged;
+// Bundled to CommonJS — Node provides __dirname in the output wrapper.
+declare const __dirname: string;
+
+const appRoot = path.resolve(__dirname, "..");
+
+/** Load voicee-agent/.env into process.env (shell wins for preexisting keys). */
+function loadDotEnv(filePath: string): void {
+  if (!existsSync(filePath)) return;
+  for (const line of readFileSync(filePath, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let value = trimmed.slice(eq + 1);
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+loadDotEnv(path.join(appRoot, ".env"));
+
+const ALLOWED_IPC = new Set([
+  "companion:resize",
+  "companion:set-always-on-top",
+  "companion:open-external",
+  "companion:get-config",
+  "companion:backend-status",
+  "companion:move-by",
+  "companion:set-chrome",
+  "companion:cursor-client-point",
+  "companion:set-browser-bounds",
+  "agent:get-status",
+  "agent:list-bots",
+  "agent:ensure-default-bot",
+  "agent:send-message",
+  "agent:list-queue",
+  "agent:interrupt",
+  "browser:open",
+]);
+
+let mainWindow: BrowserWindow | null = null;
+let goProc: ChildProcess | null = null;
+let chromeMode: "float" | "panel" = "float";
+let agentService: AgentService | null = null;
+let browserHost: BrowserHost | null = null;
+let defaultBotId: string | null = null;
+
+const backendURL = process.env.VOICEE_BACKEND_URL || "http://127.0.0.1:8080";
+const spawnBackend = process.env.VOICEE_SPAWN_BACKEND !== "0";
+const goRoot =
+  process.env.VOICEE_GO_ROOT ||
+  path.resolve(__dirname, "..", "..", "voicee", "app", "voicee");
+const appMode = (process.env.APP_MODE || "live").toLowerCase();
+const isLive = appMode === "live";
+
+app.enableSandbox();
+
+function applyChrome(mode: "float" | "panel") {
+  if (!mainWindow) return;
+  chromeMode = mode;
+  if (mode === "float") {
+    mainWindow.setHasShadow(false);
+    mainWindow.setResizable(false);
+    mainWindow.setMinimumSize(120, 120);
+    mainWindow.setBackgroundColor("#00000000");
+    void browserHost?.setVisible({ visible: false });
+  } else {
+    mainWindow.setHasShadow(true);
+    mainWindow.setResizable(true);
+    mainWindow.setMinimumSize(320, 360);
+    mainWindow.setBackgroundColor("#00000000");
+  }
+}
+
+function ensureVisibleOnDisplay(
+  win: BrowserWindow,
+  opts: { margin?: number; requireFull?: boolean } = {},
+) {
+  const margin = opts.margin ?? 8;
+  const requireFull = opts.requireFull ?? true;
+  const bounds = win.getBounds();
+  const center = {
+    x: Math.round(bounds.x + bounds.width / 2),
+    y: Math.round(bounds.y + bounds.height / 2),
+  };
+  const display = screen.getDisplayNearestPoint(center);
+  const area = display.workArea;
+  let { x, y, width, height } = bounds;
+  const maxX = area.x + Math.max(margin, area.width - width - margin);
+  const maxY = area.y + Math.max(margin, area.height - height - margin);
+  const minX = area.x + margin;
+  const minY = area.y + margin;
+  if (requireFull) {
+    x = Math.min(Math.max(x, minX), maxX);
+    y = Math.min(Math.max(y, minY), maxY);
+  } else {
+    const minVisible = Math.min(margin, Math.floor(width / 2), Math.floor(height / 2));
+    x = Math.min(Math.max(x, area.x + minVisible - width), area.x + area.width - minVisible);
+    y = Math.min(Math.max(y, area.y + minVisible - height), area.y + area.height - minVisible);
+  }
+  if (x !== bounds.x || y !== bounds.y) {
+    win.setPosition(Math.round(x), Math.round(y), false);
+  }
+}
+
+async function createAgentRuntime(window: BrowserWindow): Promise<void> {
+  const userData = app.getPath("userData");
+  const store = new BotStore(userData, homedir());
+  await store.initialize();
+  const mailbox = new MailboxStore(userData, store.sharedRoot);
+  await mailbox.initialize();
+  browserHost = new BrowserHost(
+    window,
+    store.downloadsRoot,
+    path.join(userData, "openbot-browser-state-v1.json"),
+  );
+  await browserHost.restore();
+  agentService = new AgentService(
+    store,
+    mailbox,
+    browserHost,
+    null,
+    30_000,
+    "codex",
+    backendURL,
+  );
+  agentService.on("event", (event) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send("agent:event", event);
+  });
+  void agentService.initialize().catch((error) => {
+    console.error("AgentService initialize failed:", error);
+  });
+}
+
+function createWindow() {
+  const display = screen.getPrimaryDisplay().workArea;
+  const width = 168;
+  const height = 168;
+  mainWindow = new BrowserWindow({
+    width,
+    height,
+    minWidth: 120,
+    minHeight: 120,
+    x: display.x + display.width - width - 28,
+    y: display.y + 28,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: false,
+    hasShadow: false,
+    thickFrame: false,
+    show: false,
+    backgroundColor: "#00000000",
+    roundedCorners: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+
+  applyChrome("float");
+  mainWindow.once("ready-to-show", () => mainWindow?.show());
+
+  mainWindow.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === "media");
+  });
+  mainWindow.webContents.session.setPermissionCheckHandler((_wc, permission) => {
+    return permission === "media";
+  });
+
+  if (isDev) {
+    const url = process.env.VOICEE_RENDERER_URL || "http://127.0.0.1:5174";
+    void mainWindow.loadURL(url);
+  } else {
+    void mainWindow.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+  }
+
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+
+  void createAgentRuntime(mainWindow);
+}
+
+function waitForHealth(url: string, timeoutMs: number): Promise<boolean> {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const tick = () => {
+      const req = http.get(`${url}/healthz`, (res) => {
+        res.resume();
+        if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(true);
+          return;
+        }
+        if (Date.now() - started > timeoutMs) {
+          resolve(false);
+          return;
+        }
+        setTimeout(tick, 250);
+      });
+      req.on("error", () => {
+        if (Date.now() - started > timeoutMs) {
+          resolve(false);
+          return;
+        }
+        setTimeout(tick, 250);
+      });
+    };
+    tick();
+  });
+}
+
+function goSpawnEnv(): NodeJS.ProcessEnv {
+  // Pass voicee-agent/.env values explicitly so Go does not fall back to mock
+  // and does not depend on the intact tree's own .env file.
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  env.HTTP_ADDR = process.env.HTTP_ADDR || ":8080";
+  if (isLive) {
+    env.APP_MODE = "live";
+    env.TELEPHONY_ADAPTER = process.env.TELEPHONY_ADAPTER || "sip";
+    env.AUDIO_ADAPTER = process.env.AUDIO_ADAPTER || "portaudio";
+    env.TRANSCRIPTION_ADAPTER = process.env.TRANSCRIPTION_ADAPTER || "deepgram";
+    const portaudio =
+      process.env.PORTAUDIO_PREFIX || "/opt/homebrew/opt/portaudio";
+    env.CGO_ENABLED = "1";
+    env.CGO_CFLAGS = process.env.CGO_CFLAGS || `-I${portaudio}/include`;
+    env.CGO_LDFLAGS = process.env.CGO_LDFLAGS || `-L${portaudio}/lib`;
+  } else {
+    env.APP_MODE = "mock";
+    env.TELEPHONY_ADAPTER = "mock";
+    env.AUDIO_ADAPTER = "mock";
+    env.TRANSCRIPTION_ADAPTER = "mock";
+  }
+  return env;
+}
+
+async function ensureBackend(): Promise<{ ok: boolean; spawned: boolean; url: string }> {
+  const already = await waitForHealth(backendURL, 800);
+  if (already) return { ok: true, spawned: false, url: backendURL };
+  if (!spawnBackend) return { ok: false, spawned: false, url: backendURL };
+
+  const env = goSpawnEnv();
+  const liveBin = path.join(goRoot, "bin", "server-live");
+  const child =
+    isLive && existsSync(liveBin)
+      ? spawn(liveBin, [], {
+          cwd: goRoot,
+          env,
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+      : isLive
+        ? spawn("go", ["run", "-tags", "portaudio", "./cmd/server"], {
+            cwd: goRoot,
+            env,
+            stdio: ["ignore", "pipe", "pipe"],
+          })
+        : spawn("go", ["run", "./cmd/server"], {
+            cwd: goRoot,
+            env,
+            stdio: ["ignore", "pipe", "pipe"],
+          });
+
+  goProc = child;
+  child.stdout?.on("data", (buf) => console.log(`[go] ${String(buf).trim()}`));
+  child.stderr?.on("data", (buf) => console.error(`[go] ${String(buf).trim()}`));
+  child.on("exit", (code) => {
+    console.log(`[go] exited ${code}`);
+    goProc = null;
+  });
+  console.log(`[go] spawning ${isLive ? "LIVE Twilio SIP" : "mock"} from`, goRoot);
+  const ok = await waitForHealth(backendURL, 60000);
+  return { ok, spawned: true, url: backendURL };
+}
+
+function requireAgent(): AgentService {
+  if (!agentService) throw new Error("Agent runtime is not ready.");
+  return agentService;
+}
+
+function registerIPC() {
+  ipcMain.handle("companion:get-config", async () => ({
+    backendURL,
+    mode: appMode,
+    simulated: !isLive,
+    agentRuntime: "openbot",
+    fullAccessWarning: true,
+  }));
+
+  ipcMain.handle("companion:backend-status", async () => {
+    const ok = await waitForHealth(backendURL, 600);
+    return { ok, url: backendURL, spawned: !!goProc };
+  });
+
+  ipcMain.handle("companion:resize", (_evt, payload: { width: number; height: number }) => {
+    if (!mainWindow || !payload) return;
+    const min = chromeMode === "float" ? 120 : 320;
+    const minH = chromeMode === "float" ? 120 : 360;
+    const w = Math.max(min, Math.min(720, Math.round(payload.width)));
+    const h = Math.max(minH, Math.min(900, Math.round(payload.height)));
+    mainWindow.setSize(w, h, false);
+    ensureVisibleOnDisplay(mainWindow, {
+      requireFull: chromeMode === "panel",
+      margin: chromeMode === "panel" ? 12 : 8,
+    });
+  });
+
+  ipcMain.handle("companion:move-by", (_evt, payload: { dx: number; dy: number }) => {
+    if (!mainWindow || !payload) return;
+    const dx = Number(payload.dx) || 0;
+    const dy = Number(payload.dy) || 0;
+    if (dx === 0 && dy === 0) return;
+    const [x, y] = mainWindow.getPosition();
+    mainWindow.setPosition(Math.round(x + dx), Math.round(y + dy));
+    ensureVisibleOnDisplay(mainWindow, { requireFull: false, margin: 40 });
+  });
+
+  ipcMain.handle("companion:set-chrome", (_evt, mode: "float" | "panel") => {
+    if (mode !== "float" && mode !== "panel") return;
+    applyChrome(mode);
+    if (mainWindow && mode === "panel") {
+      ensureVisibleOnDisplay(mainWindow, { requireFull: true, margin: 12 });
+    }
+  });
+
+  ipcMain.handle("companion:set-always-on-top", (_evt, enabled: boolean) => {
+    mainWindow?.setAlwaysOnTop(!!enabled);
+  });
+
+  ipcMain.handle("companion:cursor-client-point", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    const cursor = screen.getCursorScreenPoint();
+    const bounds = mainWindow.getContentBounds();
+    return { x: cursor.x - bounds.x, y: cursor.y - bounds.y };
+  });
+
+  ipcMain.handle("companion:open-external", async (_evt, url: string) => {
+    if (typeof url !== "string") return;
+    if (
+      !url.startsWith("http://127.0.0.1") &&
+      !url.startsWith("http://localhost") &&
+      !url.startsWith("https://")
+    ) {
+      return;
+    }
+    await shell.openExternal(url);
+  });
+
+  ipcMain.handle(
+    "companion:set-browser-bounds",
+    async (
+      _evt,
+      bounds: { x: number; y: number; width: number; height: number } | null,
+    ) => {
+      if (!browserHost) return;
+      if (!bounds) {
+        await browserHost.setVisible({ visible: false });
+        return;
+      }
+      await browserHost.setVisible({
+        visible: true,
+        bounds: {
+          x: Math.max(0, Math.floor(bounds.x)),
+          y: Math.max(0, Math.floor(bounds.y)),
+          width: Math.max(1, Math.floor(bounds.width)),
+          height: Math.max(1, Math.floor(bounds.height)),
+        },
+      });
+    },
+  );
+
+  ipcMain.handle("agent:get-status", () => requireAgent().getStatus());
+  ipcMain.handle("agent:list-bots", () => requireAgent().listBots());
+  ipcMain.handle("agent:ensure-default-bot", async () => {
+    const service = requireAgent();
+    const bots = service.listBots();
+    if (bots.length > 0) {
+      defaultBotId = bots[0].id;
+      return bots[0];
+    }
+    const bot = await service.createBot();
+    defaultBotId = bot.id;
+    return bot;
+  });
+  ipcMain.handle(
+    "agent:send-message",
+    async (_evt, input: { botId: string; text: string }) => {
+      const service = requireAgent();
+      const botId = input.botId || defaultBotId;
+      if (!botId) throw new Error("No agent bot is available.");
+      if (typeof input.text !== "string" || !input.text.trim()) {
+        throw new Error("text is required.");
+      }
+      return service.sendMessage({ botId, text: input.text });
+    },
+  );
+  ipcMain.handle("agent:list-queue", (_evt, botId: string) =>
+    requireAgent().listQueue(botId),
+  );
+  ipcMain.handle(
+    "agent:interrupt",
+    async (_evt, input: { botId: string; turnId: string }) => {
+      // Intentionally does NOT call Voicee hangup — telephony stays independent.
+      await requireAgent().interrupt(input.botId, input.turnId);
+    },
+  );
+  ipcMain.handle("browser:open", async (_evt, input: { url: string }) => {
+    if (!browserHost) throw new Error("Browser host is not ready.");
+    return browserHost.open(input.url);
+  });
+
+  void ALLOWED_IPC;
+}
+
+app.whenReady().then(async () => {
+  registerIPC();
+  const status = await ensureBackend();
+  if (!status.ok) {
+    console.error("Voicee Go backend not reachable at", backendURL, "(cwd would be", goRoot, ")");
+  } else {
+    console.log("Voicee backend ready", status);
+  }
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", () => {
+  void browserHost?.destroy();
+  void agentService?.stop();
+  if (goProc) {
+    goProc.kill("SIGTERM");
+    goProc = null;
+  }
+});

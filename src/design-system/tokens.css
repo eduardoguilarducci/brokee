@@ -1,0 +1,105 @@
+/**
+ * Warm Intelligence — Primitive tokens (single source of truth).
+ * Semantic and component tokens consume these values via themes.css.
+ * Do not hardcode these hex values outside this file (and themes.css mappings).
+ */
+
+:root {
+  /* —— Brand & neutrals —— */
+  --wi-blush-sand: #efe3d9;
+  --wi-soft-sand: #f8f2ed;
+  --wi-deep-sand: #e3d3c6;
+  --wi-sand-border: #d9c9bd;
+  --wi-cocoa-brown: #493027;
+  --wi-muted-cocoa: #806b60;
+  --wi-electric-blue: #2e6bff;
+  --wi-deep-blue: #2055d9;
+  --wi-soft-blue: #dfe8ff;
+  --wi-white: #ffffff;
+
+  /* —— Dark theme primitives —— */
+  --wi-dark-cocoa: #211a17;
+  --wi-dark-surface: #302622;
+  --wi-dark-elevated: #392d27;
+  --wi-dark-hover: #493a33;
+  --wi-dark-muted-text: #b5a49a;
+  --wi-dark-blue-surface: #20345d;
+
+  /* —— Semantic primitives —— */
+  --wi-success: #27845c;
+  --wi-warning: #a86a19;
+  --wi-danger: #c53d3d;
+
+  /* Accessible derivatives for small white text on filled controls */
+  --wi-success-strong: #1f6b4a;
+  --wi-warning-strong: #8a5614;
+  --wi-danger-strong: #a83232;
+  --wi-danger-soft: #f5d4d4;
+  --wi-warning-soft: #f5e6c8;
+  --wi-success-soft: #d4ebe0;
+
+  /* —— Typography —— */
+  --wi-font-sans: "Inter", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --wi-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --wi-text-display: 32px;
+  --wi-text-page-title: 24px;
+  --wi-text-section: 18px;
+  --wi-text-card-title: 14px;
+  --wi-text-body: 14px;
+  --wi-text-button: 13px;
+  --wi-text-caption: 12px;
+  --wi-text-metadata: 11px;
+
+  --wi-weight-regular: 400;
+  --wi-weight-medium: 500;
+  --wi-weight-semibold: 600;
+  --wi-weight-bold: 700;
+
+  --wi-leading-tight: 1.25;
+  --wi-leading-body: 1.45;
+  --wi-leading-relaxed: 1.55;
+
+  /* —— Spacing (4px scale) —— */
+  --wi-space-1: 4px;
+  --wi-space-2: 8px;
+  --wi-space-3: 12px;
+  --wi-space-4: 16px;
+  --wi-space-6: 24px;
+  --wi-space-8: 32px;
+  --wi-space-12: 48px;
+
+  /* —— Geometry —— */
+  --wi-radius-sm: 6px;
+  --wi-radius-control: 8px;
+  --wi-radius-card: 12px;
+  --wi-radius-overlay: 20px;
+  --wi-radius-pill: 999px;
+  --wi-radius-full: 50%;
+
+  --wi-border-width: 1px;
+
+  --wi-control-height: 38px;
+  --wi-control-height-compact: 30px;
+  --wi-icon-sm: 16px;
+  --wi-icon-md: 20px;
+  --wi-icon-lg: 24px;
+  --wi-avatar-sm: 40px;
+  --wi-avatar-lg: 112px;
+  --wi-avatar-panel: 108px;
+
+  /* —— Shadows (warm-toned) —— */
+  --wi-shadow-sm: 0 2px 8px rgba(73, 48, 39, 0.08);
+  --wi-shadow-md: 0 8px 24px rgba(73, 48, 39, 0.12);
+  --wi-shadow-lg: 0 16px 40px rgba(73, 48, 39, 0.18);
+  --wi-shadow-dark-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --wi-shadow-dark-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --wi-shadow-dark-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+
+  /* —— Motion —— */
+  --wi-duration-fast: 150ms;
+  --wi-duration-standard: 250ms;
+  --wi-duration-slow: 400ms;
+  --wi-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --wi-ease-out: ease-out;
+}

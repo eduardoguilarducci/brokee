@@ -1,0 +1,64 @@
+/**
+ * Type-only contract for the OpenBot Apache runtime consumed by voicee-agent.
+ * Implementation is bundled from ../openbot-apache via esbuild.
+ */
+declare module "openbot-apache/runtime" {
+  import type { BrowserWindow } from "electron";
+  import { EventEmitter } from "node:events";
+
+  export class BotStore {
+    constructor(userDataPath: string, homePath: string);
+    readonly sharedRoot: string;
+    readonly downloadsRoot: string;
+    initialize(): Promise<void>;
+    list(): Array<{ id: string; name?: string }>;
+    createBot(): Promise<{ id: string; name?: string }>;
+  }
+
+  export class MailboxStore {
+    constructor(userDataPath: string, sharedRoot: string);
+    initialize(): Promise<void>;
+  }
+
+  export class BrowserHost {
+    constructor(window: BrowserWindow, downloadsRoot: string, statePath: string);
+    restore(): Promise<void>;
+    open(url: string): Promise<{ id: string; title: string; url: string; loading: boolean }>;
+    setVisible(input: {
+      visible: boolean;
+      bounds?: { x: number; y: number; width: number; height: number };
+    }): Promise<void>;
+    destroy(): Promise<void>;
+  }
+
+  export type AgentEvent = { type: string; [key: string]: unknown };
+
+  export class AgentService extends EventEmitter<{ event: [AgentEvent] }> {
+    constructor(
+      store: BotStore,
+      mailbox: MailboxStore,
+      browser: BrowserHost,
+      computerUsePrerequisites?: (() => {
+        screenRecording: boolean;
+        accessibility: boolean;
+      }) | null,
+      requestTimeoutMs?: number,
+      preferredProvider?: "codex" | "claude",
+      voiceeBackendURL?: string | null,
+    );
+    initialize(): Promise<void>;
+    stop(): Promise<void>;
+    getStatus(): unknown;
+    listBots(): Array<{ id: string; name?: string }>;
+    createBot(): Promise<{ id: string; name?: string }>;
+    sendMessage(input: { botId: string; text: string }): Promise<unknown>;
+    listQueue(botId: string): unknown;
+    interrupt(botId: string, turnId: string): Promise<void>;
+  }
+
+  export const VOICEE_TOOL_NAMESPACE: string;
+  export const VOICEE_DYNAMIC_TOOLS: unknown;
+  export function createVoiceeToolHandler(backendURL: string): (
+    params: unknown,
+  ) => Promise<unknown>;
+}

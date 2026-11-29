@@ -1,0 +1,144 @@
+/**
+ * Warm Intelligence — Motion primitives.
+ * Animations communicate state; respect prefers-reduced-motion.
+ */
+
+@keyframes wi-rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wi-fadein {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wi-pulse-fast {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent-listening) 40%, transparent); }
+  50% { transform: scale(1.05); box-shadow: 0 0 0 12px transparent; }
+}
+
+@keyframes wi-stealth-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent-accent) 45%, transparent); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@keyframes wi-face-chip-breathe {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-accent) 16%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--agent-accent) 22%, transparent); }
+}
+
+@keyframes wi-avatar-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  35% { transform: translate3d(2px, -7px, 0) rotate(1.2deg); }
+  70% { transform: translate3d(-2px, -3px, 0) rotate(-0.8deg); }
+}
+
+@keyframes wi-avatar-float-soft {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-1deg); }
+  50% { transform: translate3d(0, -4px, 0) rotate(1deg); }
+}
+
+@keyframes wi-avatar-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+
+@keyframes wi-avatar-glow {
+  0%, 100% { opacity: 0.55; transform: scale(0.96); }
+  50% { opacity: 0.95; transform: scale(1.04); }
+}
+
+@keyframes wi-avatar-blink {
+  0%, 42%, 45%, 78%, 81%, 100% { transform: scaleY(1); }
+  43.5%, 44.2% { transform: scaleY(0.08); }
+  79.5%, 80.2% { transform: scaleY(0.08); }
+}
+
+@keyframes wi-avatar-glance {
+  0%, 100% { transform: translate(-50%, -50%); }
+  20% { transform: translate(calc(-50% + 18%), calc(-50% + 6%)); }
+  45% { transform: translate(calc(-50% - 14%), calc(-50% - 4%)); }
+  70% { transform: translate(calc(-50% + 6%), calc(-50% + 10%)); }
+}
+
+@keyframes wi-avatar-think {
+  0%, 100% { transform: translate(-50%, calc(-50% - 18%)); }
+  50% { transform: translate(calc(-50% + 12%), calc(-50% - 22%)); }
+}
+
+@keyframes wi-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Legacy keyframe aliases used by existing class names */
+@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes pulse-fast {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent-listening) 40%, transparent); }
+  50% { transform: scale(1.05); box-shadow: 0 0 0 12px transparent; }
+}
+@keyframes stealth-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent-accent) 45%, transparent); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes face-chip-breathe {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-accent) 16%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--agent-accent) 22%, transparent); }
+}
+@keyframes avatar-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  35% { transform: translate3d(2px, -7px, 0) rotate(1.2deg); }
+  70% { transform: translate3d(-2px, -3px, 0) rotate(-0.8deg); }
+}
+@keyframes avatar-float-soft {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-1deg); }
+  50% { transform: translate3d(0, -4px, 0) rotate(1deg); }
+}
+@keyframes avatar-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+@keyframes avatar-glow {
+  0%, 100% { opacity: 0.55; transform: scale(0.96); }
+  50% { opacity: 0.95; transform: scale(1.04); }
+}
+@keyframes avatar-blink {
+  0%, 42%, 45%, 78%, 81%, 100% { transform: scaleY(1); }
+  43.5%, 44.2% { transform: scaleY(0.08); }
+  79.5%, 80.2% { transform: scaleY(0.08); }
+}
+@keyframes avatar-glance {
+  0%, 100% { transform: translate(-50%, -50%); }
+  20% { transform: translate(calc(-50% + 18%), calc(-50% + 6%)); }
+  45% { transform: translate(calc(-50% - 14%), calc(-50% - 4%)); }
+  70% { transform: translate(calc(-50% + 6%), calc(-50% + 10%)); }
+}
+@keyframes avatar-think {
+  0%, 100% { transform: translate(-50%, calc(-50% - 18%)); }
+  50% { transform: translate(calc(-50% + 12%), calc(-50% - 22%)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .avatar-bob,
+  .avatar-body,
+  .avatar-aura,
+  .avatar-eye,
+  .avatar-pupil,
+  .face-chip-dot,
+  .browser-stealth-pulse,
+  .btn.mic.active {
+    animation: none !important;
+  }
+}

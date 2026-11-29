@@ -1,0 +1,72 @@
+import { contextBridge, ipcRenderer } from "electron";
+
+export type CompanionChrome = "float" | "panel";
+export type CursorClientPoint = { x: number; y: number };
+
+export type CompanionAPI = {
+  getConfig: () => Promise<{
+    backendURL: string;
+    mode: string;
+    simulated: boolean;
+    agentRuntime: "openbot";
+    fullAccessWarning: boolean;
+  }>;
+  backendStatus: () => Promise<{ ok: boolean; url: string; spawned: boolean }>;
+  resize: (width: number, height: number) => Promise<void>;
+  setAlwaysOnTop: (enabled: boolean) => Promise<void>;
+  openExternal: (url: string) => Promise<void>;
+  moveBy: (dx: number, dy: number) => Promise<void>;
+  setChrome: (mode: CompanionChrome) => Promise<void>;
+  getCursorClientPoint: () => Promise<CursorClientPoint | null>;
+  setBrowserOverlayBounds: (bounds: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null) => Promise<void>;
+};
+
+export type VoiceeAgentAPI = {
+  getStatus: () => Promise<unknown>;
+  listBots: () => Promise<unknown>;
+  ensureDefaultBot: () => Promise<unknown>;
+  sendMessage: (input: {
+    botId: string;
+    text: string;
+  }) => Promise<unknown>;
+  listQueue: (botId: string) => Promise<unknown>;
+  interrupt: (input: { botId: string; turnId: string }) => Promise<void>;
+  openBrowser: (url: string) => Promise<unknown>;
+  onEvent: (listener: (event: unknown) => void) => () => void;
+};
+
+const companion: CompanionAPI = {
+  getConfig: () => ipcRenderer.invoke("companion:get-config"),
+  backendStatus: () => ipcRenderer.invoke("companion:backend-status"),
+  resize: (width, height) => ipcRenderer.invoke("companion:resize", { width, height }),
+  setAlwaysOnTop: (enabled) => ipcRenderer.invoke("companion:set-always-on-top", enabled),
+  openExternal: (url) => ipcRenderer.invoke("companion:open-external", url),
+  moveBy: (dx, dy) => ipcRenderer.invoke("companion:move-by", { dx, dy }),
+  setChrome: (mode) => ipcRenderer.invoke("companion:set-chrome", mode),
+  getCursorClientPoint: () => ipcRenderer.invoke("companion:cursor-client-point"),
+  setBrowserOverlayBounds: (bounds) =>
+    ipcRenderer.invoke("companion:set-browser-bounds", bounds),
+};
+
+const agent: VoiceeAgentAPI = {
+  getStatus: () => ipcRenderer.invoke("agent:get-status"),
+  listBots: () => ipcRenderer.invoke("agent:list-bots"),
+  ensureDefaultBot: () => ipcRenderer.invoke("agent:ensure-default-bot"),
+  sendMessage: (input) => ipcRenderer.invoke("agent:send-message", input),
+  listQueue: (botId) => ipcRenderer.invoke("agent:list-queue", botId),
+  interrupt: (input) => ipcRenderer.invoke("agent:interrupt", input),
+  openBrowser: (url) => ipcRenderer.invoke("browser:open", { url }),
+  onEvent: (listener) => {
+    const handler = (_: Electron.IpcRendererEvent, event: unknown) => listener(event);
+    ipcRenderer.on("agent:event", handler);
+    return () => ipcRenderer.removeListener("agent:event", handler);
+  },
+};
+
+contextBridge.exposeInMainWorld("companion", companion);
+contextBridge.exposeInMainWorld("voiceeAgent", agent);

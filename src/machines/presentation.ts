@@ -1,0 +1,79 @@
+export type PresentationState =
+  | "idle"
+  | "listening"
+  | "call"
+  | "browser_overlay"
+  | "post_call";
+
+export type AgentUIState = "idle" | "thinking" | "tool_calling" | "speaking" | "error";
+export type BrowserUIState = "idle" | "navigating" | "reading" | "completed" | "error";
+export type TranscriptionUIState = "off" | "streaming" | "finalizing" | "error";
+
+export type TabId = "conversation" | "insights" | "quotes";
+
+export function nextPresentation(args: {
+  current: PresentationState;
+  callActive: boolean;
+  callTerminal: boolean;
+  listening: boolean;
+  /** True when agent browser has tabs AND the user opted to show them. */
+  browserVisible: boolean;
+  dismissPostCall: boolean;
+}): PresentationState {
+  const { current, callActive, callTerminal, listening, browserVisible, dismissPostCall } =
+    args;
+
+  if (dismissPostCall && current === "post_call") {
+    return listening ? "listening" : "idle";
+  }
+
+  if (callActive) {
+    if (browserVisible) return "browser_overlay";
+    return "call";
+  }
+
+  if (callTerminal && (current === "call" || current === "browser_overlay" || current === "post_call")) {
+    return "post_call";
+  }
+
+  // Only expand into browser_overlay when the user reveals the live view.
+  if (browserVisible) return "browser_overlay";
+
+  if (listening) return "listening";
+  if (current === "post_call") return "post_call";
+  // Leaving a revealed browser returns to idle (tabs may still run hidden).
+  if (current === "browser_overlay") return "idle";
+  return "idle";
+}
+
+/** Floating avatar-only buddy (no chrome) — room for aura + bob. */
+export const FLOAT_WINDOW = { width: 168, height: 168 } as const;
+
+/** Interactive companion sizes — large enough for text + voice controls. */
+export function windowSizeFor(
+  state: PresentationState,
+  opts: { panelOpen?: boolean } = {},
+): { width: number; height: number } {
+  const panelOpen = opts.panelOpen ?? true;
+
+  if ((state === "idle" || state === "listening") && !panelOpen) {
+    return { width: FLOAT_WINDOW.width, height: FLOAT_WINDOW.height };
+  }
+
+  switch (state) {
+    case "idle":
+      return { width: 420, height: 560 };
+    case "listening":
+      return { width: 420, height: 580 };
+    case "call":
+      return { width: 480, height: 760 };
+    case "browser_overlay":
+      return { width: 500, height: 800 };
+    case "post_call":
+      return { width: 480, height: 720 };
+    default: {
+      const _exhaustive: never = state;
+      return _exhaustive;
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "openbot-apache/runtime": ["./electron/openbot-runtime.d.ts"]
+    }
+  },
+  "include": ["electron/**/*.ts", "electron/**/*.d.ts", "scripts/**/*.mjs", "scripts/**/*.ts"]
+}

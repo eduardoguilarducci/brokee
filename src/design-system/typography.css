@@ -1,0 +1,53 @@
+/**
+ * Warm Intelligence — Typography utilities.
+ */
+
+.wi-display {
+  font-size: var(--wi-text-display);
+  font-weight: var(--wi-weight-bold);
+  line-height: var(--wi-leading-tight);
+  letter-spacing: -0.02em;
+}
+
+.wi-page-title {
+  font-size: var(--wi-text-page-title);
+  font-weight: var(--wi-weight-semibold);
+  line-height: var(--wi-leading-tight);
+}
+
+.wi-section-title {
+  font-size: var(--wi-text-section);
+  font-weight: var(--wi-weight-semibold);
+  line-height: var(--wi-leading-tight);
+}
+
+.wi-card-title {
+  font-size: var(--wi-text-card-title);
+  font-weight: var(--wi-weight-semibold);
+  line-height: var(--wi-leading-tight);
+}
+
+.wi-body {
+  font-size: var(--wi-text-body);
+  font-weight: var(--wi-weight-regular);
+  line-height: var(--wi-leading-body);
+}
+
+.wi-caption {
+  font-size: var(--wi-text-caption);
+  font-weight: var(--wi-weight-regular);
+  line-height: var(--wi-leading-body);
+  color: var(--text-secondary);
+}
+
+.wi-metadata {
+  font-size: var(--wi-text-metadata);
+  font-weight: var(--wi-weight-medium);
+  line-height: var(--wi-leading-tight);
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.wi-mono {
+  font-family: var(--wi-font-mono);
+}
