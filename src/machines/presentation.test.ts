@@ -123,8 +123,8 @@ assert(
     listening: false,
     browserVisible: false,
     dismissPostCall: false,
-  }) === "post_call",
-  "call end → post_call",
+  }) === "call",
+  "call end keeps call presentation",
 );
 
 assert(

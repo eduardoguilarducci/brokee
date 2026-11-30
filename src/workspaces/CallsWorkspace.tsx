@@ -6,10 +6,13 @@ import { CallWorkspace } from "../components/CallWorkspace";
 import type { TranscriptLine } from "../components/LiveTranscript";
 import { Button } from "../components/ui";
 import type { TabId } from "../machines/presentation";
+import type { CrmGatherSnapshot } from "../state/crmScrapeSimulation";
 import { DEMO_RECENT_CONTACTS, type RecentContact } from "../state/recentContacts";
 
 type Props = {
   call: CallView | null;
+  /** Ended call kept on-screen so CRM data remains visible after hangup. */
+  terminalCall?: CallView | null;
   lines: TranscriptLine[];
   profile: CustomerProfile | null;
   durationLabel: string;
@@ -24,6 +27,7 @@ type Props = {
   insights: InsightsSnapshot | null;
   quotes: Quote[];
   compare: QuoteCompare | null;
+  crmGather?: CrmGatherSnapshot | null;
   composer: ReactNode;
   error?: string | null;
   contacts?: RecentContact[];
@@ -33,10 +37,12 @@ type Props = {
   onPTTStart: () => void;
   onPTTEnd: () => void;
   onOpenCRM: () => void;
+  onDismissEnded?: () => void;
 };
 
 export function CallsWorkspace({
   call,
+  terminalCall = null,
   lines,
   profile,
   durationLabel,
@@ -51,6 +57,7 @@ export function CallsWorkspace({
   insights,
   quotes,
   compare,
+  crmGather = null,
   composer,
   error,
   contacts = DEMO_RECENT_CONTACTS,
@@ -60,11 +67,13 @@ export function CallsWorkspace({
   onPTTStart,
   onPTTEnd,
   onOpenCRM,
+  onDismissEnded,
 }: Props) {
-  if (call) {
+  const activeOrEnded = call ?? terminalCall;
+  if (activeOrEnded) {
     return (
       <CallWorkspace
-        call={call}
+        call={activeOrEnded}
         lines={lines}
         profile={profile}
         durationLabel={durationLabel}
@@ -79,10 +88,11 @@ export function CallsWorkspace({
         insights={insights}
         quotes={quotes}
         compare={compare}
+        crmGather={crmGather}
         composer={composer}
         error={error}
         onMute={onMute}
-        onHangup={onHangup}
+        onHangup={call ? onHangup : onDismissEnded || onHangup}
         onPTTStart={onPTTStart}
         onPTTEnd={onPTTEnd}
         onOpenCRM={onOpenCRM}

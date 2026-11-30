@@ -3,6 +3,7 @@ import type { AgentExecStatus, OpenBotBotSummary } from "../state/openBotBots";
 import { AgentAvatar } from "../components/agents/AgentAvatar";
 import { RichMessage } from "../components/RichMessage";
 import { moodFromAgent } from "../components/CompanionAvatar";
+import { chatSpeakerLabel, visibleChatTurns } from "../state/chatVisibility";
 
 type ChatTurn = {
   key: string;
@@ -65,10 +66,10 @@ export function AgentWorkspace({
       </div>
 
       <div className="chat chat-compact chat-rich" aria-live="polite">
-        {chat.slice(-8).map((m) => (
-          <div key={m.key} className={`bubble ${m.role}`}>
+        {visibleChatTurns(chat).map((m) => (
+          <div key={m.key} className={`bubble ${m.role === "system" ? "agent" : m.role}`}>
             <div className="who">
-              {m.role === "user" ? "YOU" : m.role === "agent" ? bot.name.toUpperCase() : "SYSTEM"}
+              {m.role === "user" ? "YOU" : bot.name.toUpperCase() || chatSpeakerLabel(m.role)}
             </div>
             <RichMessage text={m.text} rich={m.role === "agent"} />
           </div>

@@ -10,6 +10,7 @@ import { useCompanionSession } from "./hooks/useCompanionSession";
 import { useFloatDrag } from "./hooks/useFloatDrag";
 import { windowSizeFor } from "./machines/presentation";
 import { headerStatusMessage } from "./state/headerStatus";
+import { chatSpeakerLabel, visibleChatTurns } from "./state/chatVisibility";
 import { mergeExecutionToolbar, NAVIGATOR_ID } from "./state/executionAgents";
 import { RichMessage } from "./components/RichMessage";
 import {
@@ -128,17 +129,9 @@ export function App() {
 
   const hubChatStrip = (
     <div className="chat chat-compact chat-rich" aria-live="polite">
-      {session.chat.slice(-8).map((m) => (
-        <div key={m.key} className={`bubble ${m.role}`}>
-          <div className="who">
-            {m.role === "user"
-              ? "YOU"
-              : m.role === "agent"
-                ? m.source === "navigator"
-                  ? "NAVIGATOR → BROKEE"
-                  : "BROKEE"
-                : "SYSTEM"}
-          </div>
+      {visibleChatTurns(session.chat).map((m) => (
+        <div key={m.key} className={`bubble ${m.role === "system" ? "agent" : m.role}`}>
+          <div className="who">{chatSpeakerLabel(m.role)}</div>
           <RichMessage text={m.text} rich={m.role === "agent"} />
         </div>
       ))}
@@ -297,6 +290,7 @@ export function App() {
       workspaceBody = (
         <CallsWorkspace
           call={session.call}
+          terminalCall={session.terminalCall}
           lines={session.lines}
           profile={session.profile}
           durationLabel={session.durationLabel}
@@ -311,6 +305,7 @@ export function App() {
           insights={session.insights}
           quotes={session.quotes}
           compare={session.compare}
+          crmGather={session.crmGather}
           composer={commandInput}
           error={session.error || session.speech.error}
           onDial={(phone) => void session.runCommand(`call ${phone}`)}
@@ -318,7 +313,14 @@ export function App() {
           onHangup={() => void session.hangup()}
           onPTTStart={() => void session.togglePTT(true)}
           onPTTEnd={() => void session.togglePTT(false)}
-          onOpenCRM={() => void session.runCommand("open https://example.com")}
+          onDismissEnded={session.dismissEndedCall}
+          onOpenCRM={() => {
+            if (session.profile?.recordUrl) {
+              void session.runCommand(`open ${session.profile.recordUrl}`);
+              return;
+            }
+            void session.runCommand("open https://example.com");
+          }}
         />
       );
       break;

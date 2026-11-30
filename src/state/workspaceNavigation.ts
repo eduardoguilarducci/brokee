@@ -72,9 +72,8 @@ export function suggestWorkspaceOnCallStart(
 
 export function suggestWorkspaceOnCallEnd(
   current: WorkspaceView,
-  terminalCallId: string | null,
+  _terminalCallId: string | null,
 ): WorkspaceView {
-  if (!terminalCallId) return current;
-  if (current.type === "calls") return postCallWorkspace(terminalCallId);
+  // Stay where we are (Calls desk keeps the CRM brief). No post-call hop.
   return current;
 }

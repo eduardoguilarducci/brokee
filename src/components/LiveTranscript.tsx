@@ -15,6 +15,7 @@ export type TranscriptLine = {
 type Props = {
   lines: TranscriptLine[];
   customerLabel?: string;
+  agentLabel?: string;
   emptyMessage?: string;
 };
 
@@ -26,9 +27,15 @@ function formatTs(startMs?: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+function firstName(label: string): string {
+  const part = label.trim().split(/\s+/)[0];
+  return part || label;
+}
+
 export function LiveTranscript({
   lines,
-  customerLabel = "CUSTOMER",
+  customerLabel = "Customer",
+  agentLabel = "Brokee (you)",
   emptyMessage = "Waiting for live transcripts…",
 }: Props) {
   const contentKey = useMemo(
@@ -42,6 +49,8 @@ export function LiveTranscript({
   const { containerRef, sentinelRef, followLive, unreadFinals, jumpToLive } =
     useFollowLiveScroll({ contentKey, enabled: true });
 
+  const customerWho = firstName(customerLabel);
+
   return (
     <div className="live-transcript">
       <div
@@ -53,17 +62,26 @@ export function LiveTranscript({
       >
         {lines.length === 0 ? (
           <div className="empty-transcript">
-            <EmptyState title="Live transcript" description={emptyMessage} />
+            <EmptyState title="Live transcription" description={emptyMessage} />
           </div>
         ) : (
-          lines.map((l) => {
+          lines.map((l, index) => {
             const isLocal = l.direction === "TX";
-            const who = isLocal ? "YOU" : customerLabel;
+            const who = isLocal ? agentLabel : customerWho;
             const ts = formatTs(l.startMs);
+            const isLatest = index === lines.length - 1;
             return (
               <div
                 key={l.key}
-                className={`line ${isLocal ? "tx local" : "rx remote"} ${l.final ? "" : "partial"}`}
+                className={[
+                  "line",
+                  "transcript-bubble",
+                  isLocal ? "tx local" : "rx remote",
+                  l.final ? "" : "partial",
+                  isLatest && isLocal ? "latest" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               >
                 <div className="who">
                   <span className="speaker-label">{who}</span>

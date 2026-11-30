@@ -148,6 +148,9 @@
   --palette-command-bg: var(--bg-elevated);
   --palette-command-border: var(--border-default);
   --call-control-gap: var(--wi-space-2);
+  --call-control-size: 64px;
+  --call-end-size: 56px;
+  --call-avatar-size: 44px;
   --badge-radius: var(--wi-radius-sm);
   --status-dot-size: 8px;
 

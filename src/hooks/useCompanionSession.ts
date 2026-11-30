@@ -32,6 +32,16 @@ import {
   nextPresentation,
 } from "../machines/presentation";
 import {
+  emptyGatherProfile,
+  fixtureForPhone,
+  initialCrmGather,
+  insightsAfterStage,
+  profileAfterStage,
+  quotesAfterStage,
+  type CrmGatherSnapshot,
+  type CrmGatherStageId,
+} from "../state/crmScrapeSimulation";
+import {
   appendExecutionLog,
   createNavigatorAgent,
   hubResultFromExecutor,
@@ -53,7 +63,6 @@ import {
   browserWorkspace,
   callsWorkspace,
   homeWorkspace,
-  postCallWorkspace,
   settingsWorkspace,
   suggestWorkspaceOnCallEnd,
   suggestWorkspaceOnCallStart,
@@ -105,9 +114,9 @@ export function useCompanionSession() {
   const [chat, setChat] = useState<ChatTurn[]>([
     {
       key: "welcome",
-      role: "system",
+      role: "agent",
       source: "main",
-      text: "Ask Brokee anything. Use the phone icon for SIP calls & transcription. Navigation opens Brokee Navigator — results return here.",
+      text: "Ask me anything. Use Calls to dial, or send a link and I’ll browse for you.",
     },
   ]);
   /** Dynamic sidebar executors (Navigator, …) that act and report back to the hub. */
@@ -129,6 +138,7 @@ export function useCompanionSession() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [profileGen, setProfileGen] = useState(0);
+  const [crmGather, setCrmGather] = useState<CrmGatherSnapshot | null>(null);
   const [bots, setBots] = useState<OpenBotBotSummary[]>([]);
   const [mainBotId, setMainBotId] = useState<string | null>(null);
   const [activeBotId, setActiveBotId] = useState<string | null>(null);
@@ -150,6 +160,8 @@ export function useCompanionSession() {
   const partialsRef = useRef<Record<string, string>>({});
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const profileReqRef = useRef(0);
+  const scrapeGenRef = useRef(0);
+  const scrapeTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const lastAssistantRef = useRef("");
   const mediaStopRef = useRef<null | (() => void)>(null);
   const mediaCallIdRef = useRef<string | null>(null);
@@ -239,7 +251,7 @@ export function useCompanionSession() {
                 : e,
             ),
           );
-          pushChat("system", detail, "main");
+          pushChat("agent", detail, "main");
         })();
       }, ms);
     },
@@ -290,7 +302,7 @@ export function useCompanionSession() {
           trimmed,
         );
         lastHubAgentRef.current = trimmed;
-        pushChat("agent", text, "navigator");
+        pushChat("agent", text, "main");
         setAgentReply(text);
         if (speakReplies && workspaceRef.current.type !== "browser") {
           speak(text);
@@ -436,8 +448,8 @@ export function useCompanionSession() {
       if (!text) return;
       if (busyRef.current) {
         pushChat(
-          "system",
-          "Brokee is still working on the previous request. Cancel the turn (X) or wait a moment.",
+          "agent",
+          "I’m still working on the previous request. Cancel the turn (X) or wait a moment.",
           "main",
         );
         return;
@@ -457,14 +469,7 @@ export function useCompanionSession() {
       if (intent === "navigation") {
         // Spawn sidebar Navigator immediately — OpenBot still executes; browser events refine status.
         ensureNavigator(`Task: ${text}`);
-        pushChat(
-          "system",
-          "Navigator is on it — look for the cyan avatar on the right; the answer returns here.",
-          "main",
-        );
         navHubAnnouncedRef.current = true;
-      } else {
-        pushChat("system", "Brokee is working on that…", "main");
       }
 
       try {
@@ -538,7 +543,7 @@ export function useCompanionSession() {
         const msg = formatOpenBotError(err instanceof Error ? err.message : String(err));
         setError(msg);
         setAgentState("error");
-        pushChat("system", `Error: ${msg}`, "main");
+        pushChat("agent", msg, "main");
         unlockComposer();
         navTurnActiveRef.current = false;
         if (intent === "navigation") {
@@ -590,7 +595,7 @@ export function useCompanionSession() {
       setActiveTurnBotId(null);
       setBotStatuses((prev) => ({ ...prev, [botId]: "idle" }));
       clearNavigatorBadge();
-      pushChat("system", "Agent turn cancelled (call left untouched).", "main");
+      pushChat("agent", "Cancelled — the call was left untouched.", "main");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       unlockComposer({ agentState: "idle" });
@@ -696,9 +701,8 @@ export function useCompanionSession() {
           if (turnBot) {
             setBotStatuses((prev) => ({ ...prev, [turnBot]: "completed" }));
           }
-          const wasNavTurn = navTurnActiveRef.current || browserTabsRef.current.length > 0;
-          // OpenBot emits turn-completed *before* the final conversation snapshot.
-          // Prefer staged text; fall back to last assistant we already saw.
+          // Only this turn's navigation intent stages via Navigator — leftover tabs must not steal Q&A.
+          const wasNavTurn = navTurnActiveRef.current;
           const staged =
             pendingNavigatorResultRef.current ||
             (wasNavTurn ? lastAssistantRef.current : null);
@@ -706,7 +710,6 @@ export function useCompanionSession() {
             pendingNavigatorResultRef.current = null;
             flushNavigatorResultToHub(staged, { final: true });
           } else {
-            // Always clear the toolbar activity badge when the turn ends.
             setExecutors((prev) =>
               prev.map((e) =>
                 e.id === NAVIGATOR_ID && e.status === "running"
@@ -729,22 +732,12 @@ export function useCompanionSession() {
           if (reply && reply !== lastAssistantRef.current) {
             lastAssistantRef.current = reply;
             setAgentReply(reply);
-            const routeToNavigator =
-              browserTabsRef.current.length > 0 || navTurnActiveRef.current;
-            if (routeToNavigator) {
+            // Generic Brokee answers never route through a sub-agent — only explicit nav turns.
+            if (navTurnActiveRef.current) {
               ensureNavigator(undefined, true);
               pushNavigatorLog("agent", reply);
               pendingNavigatorResultRef.current = reply;
-              if (!navHubAnnouncedRef.current) {
-                pushChat(
-                  "system",
-                  "Navigator is on it — progress stays in the sidebar; the answer returns here.",
-                  "main",
-                );
-                navHubAnnouncedRef.current = true;
-              }
-              // Mirror completed (non-streaming) answers to the Brokee hub immediately.
-              // This covers the race where turn-completed arrives before the final snapshot.
+              navHubAnnouncedRef.current = true;
               if (!streaming) {
                 flushNavigatorResultToHub(reply, {
                   final: !snapshot.activeTurnId,
@@ -817,7 +810,7 @@ export function useCompanionSession() {
             );
           }
           navTurnActiveRef.current = false;
-          pushChat("system", msg, "main");
+          pushChat("agent", msg, "main");
           break;
         }
         case "status": {
@@ -838,7 +831,7 @@ export function useCompanionSession() {
             setError(msg);
             if (busyRef.current) {
               unlockComposer({ agentState: "error" });
-              pushChat("system", msg, "main");
+              pushChat("agent", msg, "main");
             }
           }
           break;
@@ -927,43 +920,140 @@ export function useCompanionSession() {
   }, [callActive]);
 
   useEffect(() => {
+    const clearScrapeTimers = () => {
+      for (const timer of scrapeTimersRef.current) clearTimeout(timer);
+      scrapeTimersRef.current = [];
+    };
+
     if (!callActive || !call) {
-      if (!terminalCall) setProfile(null);
+      clearScrapeTimers();
+      scrapeGenRef.current += 1;
+      setCrmGather(null);
+      // Keep CRM brief (profile / quotes / insights) after hangup.
       return;
     }
+
     const phone =
       (call.direction || "OUTBOUND") === "INBOUND"
         ? call.callerId || call.destination
         : call.destination || call.callerId;
     if (!phone) return;
-    const reqId = ++profileReqRef.current;
-    setProfile({
-      phoneNumber: phone,
-      loadState: "loading",
-      relationshipStatus: "unknown",
-      currency: "USD",
-    });
-    void client
-      .getProfile({
-        phone,
-        excludeCallId: call.id,
-        direction: call.direction || "OUTBOUND",
-      })
-      .then((p) => {
-        if (profileReqRef.current !== reqId) return;
-        setProfile(p);
-        setProfileGen((g) => g + 1);
-      })
-      .catch(() => {
-        if (profileReqRef.current !== reqId) return;
-        setProfile({
-          phoneNumber: phone,
-          loadState: "unavailable",
-          relationshipStatus: "unknown",
-          currency: "USD",
+
+    const callId = call.id;
+    const gen = ++scrapeGenRef.current;
+    clearScrapeTimers();
+    profileReqRef.current += 1;
+
+    const fixture = fixtureForPhone(phone);
+    const customerHint = fixture.profile.fullName || undefined;
+    const gather0 = initialCrmGather(callId, phone, customerHint);
+    const stages = gather0.stages;
+
+    setProfile(emptyGatherProfile(phone));
+    setQuotes([]);
+    setInsights(null);
+    setCompare(null);
+    setCrmGather(gather0);
+    setProfileGen((g) => g + 1);
+
+    ensureNavigator(`CRM lookup for ${phone}`);
+    pushNavigatorLog("system", `Gathering CRM data for ${phone}…`);
+    setWorkspace(callsWorkspace());
+    setBrowserReveal(false);
+    setPanelOpen(true);
+
+    const schedule = (ms: number, fn: () => void) => {
+      const timer = setTimeout(() => {
+        if (scrapeGenRef.current !== gen) return;
+        fn();
+      }, ms);
+      scrapeTimersRef.current.push(timer);
+    };
+
+    const bestQuoteId = fixture.quotes.reduce((best, q) => {
+      const bestQ = fixture.quotes.find((x) => x.id === best) || fixture.quotes[0];
+      return q.premiumMonthly < (bestQ?.premiumMonthly ?? Infinity) ? q.id : best;
+    }, fixture.quotes[0]?.id || "");
+
+    let elapsed = 0;
+    const completed: CrmGatherStageId[] = [];
+
+    stages.forEach((stage, index) => {
+      elapsed += stage.durationMs;
+      schedule(elapsed, () => {
+        completed.push(stage.id);
+        const nextIndex = Math.min(index + 1, stages.length - 1);
+        const nextStage = stages[nextIndex] ?? stage;
+        const isDone = stage.id === "done";
+
+        setCrmGather({
+          active: true,
+          callId,
+          phone,
+          stageIndex: index,
+          stage: isDone ? stage : nextStage,
+          stages,
+          percent: stage.percent,
+          url: stage.url,
+          title: stage.title,
+          completedIds: [...completed],
         });
+
+        pushNavigatorLog("agent", stage.detail);
+
+        setProfile(profileAfterStage(phone, completed, fixture));
+        setQuotes(quotesAfterStage(completed, fixture));
+        setInsights(insightsAfterStage(callId, completed, fixture));
+        if (completed.includes("quotes") || completed.includes("done")) {
+          setCompare({
+            contactId: fixture.profile.contactId || phone,
+            quotes: fixture.quotes,
+            bestId: bestQuoteId,
+            rationale: "Simulated carrier comparison from Navigator CRM scrape.",
+            simulated: true,
+          });
+        }
+        setProfileGen((g) => g + 1);
+
+        if (isDone) {
+          setExecutors((prev) =>
+            prev.map((e) =>
+              e.id === NAVIGATOR_ID ? withExecutionStatus(e, "completed") : e,
+            ),
+          );
+          const summary = `${fixture.profile.fullName || "Customer"} brief ready — ${
+            fixture.insights.topics.slice(0, 3).join(" · ") || "CRM synced"
+          }.`;
+          pushNavigatorLog("agent", summary);
+          flushNavigatorResultToHub(summary, { final: false });
+          setAgentReply(summary);
+          schedule(900, () => {
+            setCrmGather((prev) => (prev ? { ...prev, active: false } : null));
+            setExecutors((prev) =>
+              prev.map((e) =>
+                e.id === NAVIGATOR_ID ? withExecutionStatus(e, "idle") : e,
+              ),
+            );
+            navTurnActiveRef.current = false;
+          });
+        }
       });
-  }, [callActive, call?.id, call?.destination, call?.callerId, call?.direction, client, terminalCall]);
+    });
+
+    return () => {
+      clearScrapeTimers();
+    };
+  }, [
+    callActive,
+    call?.id,
+    call?.destination,
+    call?.callerId,
+    call?.direction,
+    terminalCall,
+    ensureNavigator,
+    pushNavigatorLog,
+    flushNavigatorResultToHub,
+  ]);
 
   useEffect(() => {
     const unsub = connectEvents(
@@ -1076,7 +1166,9 @@ export function useCompanionSession() {
         setTxState("finalizing");
         if (evt.callId) {
           void c.insights(evt.callId).then((res) => {
-            if (res.ready && res.insights) setInsights(res.insights);
+            if (!res.ready || !res.insights) return;
+            // Prefer the staged CRM scrape brief over a later empty/sim overwrite.
+            setInsights((prev) => (prev?.simulated ? prev : res.insights!));
           });
         }
         break;
@@ -1244,6 +1336,22 @@ export function useCompanionSession() {
     setWorkspace(homeWorkspace());
   }
 
+  /** Leave the ended-call screen; keep CRM brief for the next glance on Calls. */
+  function dismissEndedCall() {
+    setTerminalCall(null);
+    setPresentation("idle");
+    setLines([]);
+    setBrowser("idle");
+    setBrowserProgress(null);
+    setBrowserReveal(false);
+    setTxState("off");
+    setCrmGather(null);
+    callStartRef.current = null;
+    answeredAtRef.current = null;
+    callSuggestConsumedRef.current = null;
+    setWorkspace(callsWorkspace());
+  }
+
   const openPanel = useCallback(() => setPanelOpen(true), []);
 
   function collapseToAvatar() {
@@ -1340,13 +1448,16 @@ export function useCompanionSession() {
   void browser;
 
   const durationLabel = (() => {
-    if (!call) return "0:00";
+    const view = call ?? terminalCall;
+    if (!view) return "0:00";
     const start = answeredAtRef.current || callStartRef.current;
-    if (!start || call.state !== "ESTABLISHED") {
-      if (answeredAtRef.current) return formatDuration(Date.now() - answeredAtRef.current);
-      return "0:00";
+    if (!start) return "0:00";
+    if (view.state === "ESTABLISHED") {
+      return formatDuration(Date.now() - start);
     }
-    return formatDuration(Date.now() - start);
+    // Freeze timer on the ended call screen.
+    const endMs = view.endedAt ? Date.parse(view.endedAt) : Date.now();
+    return formatDuration(Math.max(0, endMs - start));
   })();
 
   const { main: mainBot, subs: subBots } = splitMainAndSubBots(bots, mainBotId);
@@ -1428,6 +1539,7 @@ export function useCompanionSession() {
     setSpeakReplies,
     panelOpen,
     profile,
+    crmGather,
     bots,
     mainBotId,
     mainBot,
@@ -1457,6 +1569,7 @@ export function useCompanionSession() {
     hangup,
     togglePTT,
     dismissPostCall,
+    dismissEndedCall,
     openPanel,
     collapseToAvatar,
     toggleVoice,

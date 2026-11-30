@@ -67,6 +67,7 @@ declare module "openbot-apache/runtime" {
       id: string;
       name?: string;
       role?: string;
+      description?: string;
       threadId?: string | null;
       avatarShape?: string;
       avatarColor?: string;
@@ -75,6 +76,21 @@ declare module "openbot-apache/runtime" {
       id: string;
       name?: string;
       role?: string;
+      description?: string;
+      threadId?: string | null;
+      avatarShape?: string;
+      avatarColor?: string;
+    }>;
+    updateBot(input: {
+      botId: string;
+      name?: string;
+      role?: string;
+      description?: string;
+    }): Promise<{
+      id: string;
+      name?: string;
+      role?: string;
+      description?: string;
       threadId?: string | null;
       avatarShape?: string;
       avatarColor?: string;

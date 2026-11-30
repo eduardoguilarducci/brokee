@@ -61,6 +61,7 @@ const ALLOWED_IPC = new Set([
   "agent:list-bots",
   "agent:ensure-default-bot",
   "agent:create-bot",
+  "agent:update-bot",
   "agent:delete-bot",
   "agent:send-message",
   "agent:list-queue",
@@ -482,12 +483,26 @@ function registerIPC() {
   ipcMain.handle("agent:list-bots", () => requireAgent().listBots());
   ipcMain.handle("agent:ensure-default-bot", async () => {
     const service = requireAgent();
-    const bots = service.listBots();
-    if (bots.length > 0) {
-      defaultBotId = bots[0].id;
-      return bots[0];
+    let bot = service.listBots()[0];
+    if (!bot) {
+      bot = await service.createBot();
     }
-    const bot = await service.createBot();
+    // Brokee is the OpenBot hub teammate — adopt that identity for the default/new bot only.
+    const botName = String(bot.name || "").trim();
+    const botRole = String(bot.role || "").trim();
+    const botDescription = String(bot.description || "").trim();
+    const isPlaceholder =
+      botName === "New agent" || botRole === "New teammate" || !botName;
+    const isBrokeeMissingRemit = botName.toLowerCase() === "brokee" && !botDescription;
+    if (isPlaceholder || isBrokeeMissingRemit) {
+      bot = await service.updateBot({
+        botId: bot.id,
+        name: "Brokee",
+        role: "Brokee hub",
+        description:
+          "You are Brokee, the main OpenBot teammate in the Voicee companion. Answer the user directly. Coordinate specialist teammates, insurance call context, and CRM briefs. Never claim to be Cursor or a coding IDE assistant unless asked. When the user asks to create a new agent, use openbot.create_agent with name, role, and description, then confirm the result.",
+      });
+    }
     defaultBotId = bot.id;
     return bot;
   });
@@ -496,6 +511,23 @@ function registerIPC() {
     if (!defaultBotId) defaultBotId = bot.id;
     return bot;
   });
+  ipcMain.handle(
+    "agent:update-bot",
+    async (
+      _evt,
+      input: {
+        botId: string;
+        name?: string;
+        role?: string;
+        description?: string;
+      },
+    ) => {
+      if (!input || typeof input.botId !== "string" || !input.botId.trim()) {
+        throw new Error("botId is required.");
+      }
+      return requireAgent().updateBot(input);
+    },
+  );
   ipcMain.handle("agent:delete-bot", async (_evt, botId: string) => {
     if (typeof botId !== "string" || !botId.trim()) {
       throw new Error("botId is required.");

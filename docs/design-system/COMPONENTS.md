@@ -22,11 +22,16 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, â
 |-----------|------|
 | `CompanionAvatar` | Organic rounded blob agent identity (accent blue); moods idle / listening / thinking / speaking / error |
 | `Composer` | Command input, optional chips / mic (dial lives on Calls desk) |
-| `CallWorkspace` | In-call layout: header, tabs, transcript, profile, insights, quotes |
+| `CallWorkspace` | In-call layout: status, contact card, tabs, transcript, insights strip, controls |
 | `CallsWorkspace` | Telephony desk: recent contacts, E.164 dial, live call + transcript |
-| `CallHeader` | Caller identity, duration, mute / PTT / End |
-| `LiveTranscript` | Live lines + jump-to-live |
-| `CustomerProfileCard` | CRM-style profile |
+| `CallHeader` | In-call status strip (On a call Â· context) + LIVE badge |
+| `CallContactCard` | Compact policy / premium / opportunity card during a live call |
+| `CallControlsBar` | Hold (PTT), Mute, Keypad, Notes, End call, timer |
+| `LiveInsightsStrip` | Topic chips from live insights |
+| `ListeningBar` | Listening / speaking indicator with waveform |
+| `CrmGatherPanel` | Thin horizontal CRM gather progress: status + track + icon steps |
+| `LiveTranscript` | Live bubble lines + jump-to-live |
+| `CustomerProfileCard` | CRM-style profile (detailed / expandable) |
 | `RichMessage` | Markdown agent bubbles |
 | `BrowserHostSlot` | WebContentsView overlay slot |
 

@@ -13,7 +13,7 @@
     "start": "electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "lint:design-system": "node scripts/lint-design-system.mjs",
-    "test": "tsx src/machines/presentation.test.ts && tsx src/agent/voiceeShortcuts.test.ts && tsx src/agent/intentRouting.test.ts && tsx src/agent/openbotBridge.test.ts && tsx src/agent/openbotErrors.test.ts && tsx src/state/workspaceNavigation.test.ts && tsx src/state/openBotBots.test.ts && tsx src/state/headerStatus.test.ts && tsx src/state/executionAgents.test.ts",
+    "test": "tsx src/machines/presentation.test.ts && tsx src/agent/voiceeShortcuts.test.ts && tsx src/agent/intentRouting.test.ts && tsx src/agent/openbotBridge.test.ts && tsx src/agent/openbotErrors.test.ts && tsx src/state/workspaceNavigation.test.ts && tsx src/state/openBotBots.test.ts && tsx src/state/headerStatus.test.ts && tsx src/state/executionAgents.test.ts && tsx src/state/crmScrapeSimulation.test.ts",
     "validate": "npm run lint:design-system && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {

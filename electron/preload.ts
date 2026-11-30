@@ -36,6 +36,12 @@ export type VoiceeAgentAPI = {
   listBots: () => Promise<unknown>;
   ensureDefaultBot: () => Promise<unknown>;
   createBot: () => Promise<unknown>;
+  updateBot: (input: {
+    botId: string;
+    name?: string;
+    role?: string;
+    description?: string;
+  }) => Promise<unknown>;
   deleteBot: (botId: string) => Promise<void>;
   sendMessage: (input: {
     botId: string;
@@ -74,6 +80,7 @@ const agent: VoiceeAgentAPI = {
   listBots: () => ipcRenderer.invoke("agent:list-bots"),
   ensureDefaultBot: () => ipcRenderer.invoke("agent:ensure-default-bot"),
   createBot: () => ipcRenderer.invoke("agent:create-bot"),
+  updateBot: (input) => ipcRenderer.invoke("agent:update-bot", input),
   deleteBot: (botId) => ipcRenderer.invoke("agent:delete-bot", botId),
   sendMessage: (input) => ipcRenderer.invoke("agent:send-message", input),
   listQueue: (botId) => ipcRenderer.invoke("agent:list-queue", botId),

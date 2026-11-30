@@ -79,6 +79,11 @@
   to { transform: rotate(360deg); }
 }
 
+@keyframes wi-waveform {
+  0%, 100% { transform: scaleY(0.45); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
 /* Legacy keyframe aliases used by existing class names */
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -151,7 +156,9 @@
   .avatar-pupil,
   .face-chip-dot,
   .browser-stealth-pulse,
-  .btn.mic.active {
+  .btn.mic.active,
+  .listening-waveform > i,
+  .crm-tool-spin {
     animation: none !important;
   }
 }

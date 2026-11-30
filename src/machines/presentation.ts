@@ -32,7 +32,11 @@ export function nextPresentation(args: {
     return "call";
   }
 
-  if (callTerminal && (current === "call" || current === "browser_overlay" || current === "post_call")) {
+  // Keep call presentation after hangup so the populated CRM/call UI stays put.
+  if (callTerminal && (current === "call" || current === "browser_overlay")) {
+    return "call";
+  }
+  if (callTerminal && current === "post_call") {
     return "post_call";
   }
 

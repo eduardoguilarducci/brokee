@@ -1,20 +1,15 @@
-import { Button } from "./ui";
+import { Badge } from "./ui";
 
 type Props = {
   remoteNumber: string;
   customerName?: string | null;
   direction?: string;
   state: string;
-  durationLabel: string;
+  contextLabel?: string | null;
   muted?: boolean;
   ptt?: boolean;
   txState?: string;
   agentReply?: string;
-  busy?: boolean;
-  onMute: () => void;
-  onHangup: () => void;
-  onPTTStart: () => void;
-  onPTTEnd: () => void;
 };
 
 export function CallHeader({
@@ -22,51 +17,47 @@ export function CallHeader({
   customerName,
   direction = "OUTBOUND",
   state,
-  durationLabel,
+  contextLabel,
   muted,
   ptt,
   txState,
   agentReply,
-  busy,
-  onMute,
-  onHangup,
-  onPTTStart,
-  onPTTEnd,
 }: Props) {
   const connected = state === "ESTABLISHED";
+  const context =
+    contextLabel ||
+    (connected ? "On a call" : state.replace(/_/g, " ").toLowerCase());
+
   return (
-    <header className="call-header workspace-header no-drag">
-      <div className="call-title">
-        <div className="call-identity">
-          <strong>{customerName || remoteNumber || "Active call"}</strong>
-          {customerName ? <span className="remote-phone">{remoteNumber}</span> : null}
+    <header className="call-header call-status-header no-drag">
+      <div className="call-status-leading">
+        <span
+          className={`call-status-dot${connected ? " live" : ""}`}
+          aria-hidden
+        />
+        <div className="call-status-copy">
+          <div className="call-status-title">
+            {context}
+            {customerName ? (
+              <span className="call-status-sep"> · </span>
+            ) : null}
+            {customerName ? (
+              <span className="call-status-customer">{customerName}</span>
+            ) : null}
+          </div>
+          <div className="meta call-status-meta">
+            {direction} · {state}
+            {muted ? " · muted" : ""}
+            {ptt ? " · hold" : ""}
+            {!customerName && remoteNumber ? ` · ${remoteNumber}` : ""}
+          </div>
         </div>
-        <span className="meta">
-          {direction} · {state}
-          {connected ? ` · ${durationLabel}` : ""}
-          {muted ? " · muted" : ""}
-          {ptt ? " · PTT" : ""}
-        </span>
       </div>
-      <div className="call-header-actions">
-        <Button disabled={busy} onClick={onMute}>
-          {muted ? "Unmute" : "Mute"}
-        </Button>
-        <Button
-          onMouseDown={onPTTStart}
-          onMouseUp={onPTTEnd}
-          onMouseLeave={() => {
-            if (ptt) onPTTEnd();
-          }}
-          onTouchStart={onPTTStart}
-          onTouchEnd={onPTTEnd}
-        >
-          {ptt ? "PTT…" : "Hold PTT"}
-        </Button>
-        <Button variant="danger" disabled={busy} onClick={onHangup}>
-          End
-        </Button>
+
+      <div className="call-status-trailing">
+        {connected ? <Badge tone="info">LIVE</Badge> : <Badge>{state}</Badge>}
       </div>
+
       {(txState || agentReply) && (
         <div className="sub call-header-sub">
           {txState ? `Transcript: ${txState}` : null}

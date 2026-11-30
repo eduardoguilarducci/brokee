@@ -42,10 +42,10 @@ Navigation must **not** terminate calls, browser tabs, or agent turns. Subscript
 
 Right-toolbar middle section lists **real OpenBot bots** from `agent:list-bots` / `bots-changed`.
 
-- **Main Brokee** = `ensureDefaultBot` (first / default bot). Selecting it opens **Home**.
-- **Brokee (hub)** owns the central transcript. User asks here; final answers land here.
-- **Brokee Navigator** appears dynamically when OpenBot starts browser automation. Navigation UI + live log live only in that sidebar agent. When the turn finishes, the Navigator result is posted back to the hub chat (`source: "navigator"`).
-- **Sub-bots** appear when created (`agent:create-bot` or OpenBot store). Selecting one opens `{ type: "agent", botId }`.
+- **Main Brokee** = OpenBot hub teammate from `ensureDefaultBot` (named **Brokee**). Selecting it opens **Home**.
+- **Brokee (hub)** owns the central transcript. User asks here; final answers land here. Brokee creates specialists via native OpenBot tool `openbot.create_agent` (not a companion-only shortcut).
+- **Brokee Navigator** appears dynamically when OpenBot starts browser automation. Navigation UI + live log live only in that sidebar agent. When the turn finishes, the Navigator result is posted back to the hub chat.
+- **Sub-bots** appear when created (`openbot.create_agent`, toolbar `agent:create-bot`, or OpenBot store). Selecting one opens `{ type: "agent", botId }`.
 - Full-access notice lives only under **Settings**.
 
 Adding a future executor: extend `ExecutionKind` in `src/state/executionAgents.ts`, spawn it from the relevant OpenBot/Voicee event (same pattern as Navigator), and flush its result into `pushChat(..., source)`.

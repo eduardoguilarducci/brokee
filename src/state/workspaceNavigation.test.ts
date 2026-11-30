@@ -47,8 +47,8 @@ assert(
 );
 
 assert(
-  suggestWorkspaceOnCallEnd(callsWorkspace(), "call-1").type === "post_call",
-  "call end from calls → post_call",
+  suggestWorkspaceOnCallEnd(callsWorkspace(), "call-1").type === "calls",
+  "call end from calls stays on calls",
 );
 assert(
   suggestWorkspaceOnCallEnd(homeWorkspace(), "call-1").type === "home",

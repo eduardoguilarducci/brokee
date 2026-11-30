@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from "react";
 import { BrowserHostSlot } from "../components/BrowserHostSlot";
 import { RichMessage } from "../components/RichMessage";
 import { AgentAvatar } from "../components/agents/AgentAvatar";
+import { visibleChatTurns } from "../state/chatVisibility";
 import type { AgentExecStatus } from "../state/openBotBots";
 import type { ExecutionLogEntry } from "../state/executionAgents";
 
@@ -69,17 +70,9 @@ export function BrowserWorkspace({
       ) : null}
 
       <div className="chat chat-compact chat-rich" aria-live="polite">
-        {log.length === 0 && status === "running" ? (
-          <div className="bubble system">
-            <div className="who">SYSTEM</div>
-            <div>Navigator is running. Activity and the final answer also land on Brokee home.</div>
-          </div>
-        ) : null}
-        {log.slice(-10).map((m) => (
-          <div key={m.key} className={`bubble ${m.role}`}>
-            <div className="who">
-              {m.role === "user" ? "YOU" : m.role === "agent" ? "NAVIGATOR" : "SYSTEM"}
-            </div>
+        {visibleChatTurns(log, 10).map((m) => (
+          <div key={m.key} className={`bubble ${m.role === "system" ? "agent" : m.role}`}>
+            <div className="who">{m.role === "user" ? "YOU" : "BROKEE"}</div>
             <RichMessage text={m.text} rich={m.role === "agent"} />
           </div>
         ))}

@@ -60,7 +60,7 @@ Contextual contract shared by both themes:
 
 ### Component
 
-Examples: `--btn-*`, `--input-*`, `--card-*`, `--overlay-*`, `--agent-avatar-*`, `--call-control-gap`, `--status-dot-size`.
+Examples: `--btn-*`, `--input-*`, `--card-*`, `--overlay-*`, `--agent-avatar-*`, `--call-control-gap`, `--call-control-size`, `--call-end-size`, `--call-avatar-size`, `--status-dot-size`.
 
 ## Theme mapping
 

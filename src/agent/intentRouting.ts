@@ -1,19 +1,21 @@
 /**
- * Lightweight home-intent hints for spawning sidebar executors.
- * OpenBot still owns the real plan — this only drives UX (Navigator appears immediately).
+ * Home-intent hints for UX only.
+ * Generic questions stay on Brokee. Navigator is reserved for explicit browser work.
  */
 
 export type HubIntent = "navigation" | "telephony" | "general";
 
-/** Tasks that usually need the browser / computer-use path → spawn Brokee Navigator. */
-const NAVIGATION_HINT =
+const BROWSE_VERB =
   /\b(?:open|navigate|browse|go\s+to|visitar|abrir|navegar|visit)\b/i;
 
-const WEB_SURFACE_HINT =
-  /\b(?:https?:\/\/|website|site|página|pagina|url|browser|chrome|web|gmail|outlook|yahoo\s*mail|hotmail|inbox|e-?mails?|unread|caixa\s+de\s+entrada|linkedin|twitter|x\.com|facebook|instagram|notion|figma|docs\.google|drive\.google|calendar|agenda)\b/i;
+const URL_HINT = /https?:\/\/|\bwww\./i;
 
-const WEB_ACTION_HINT =
-  /\b(?:search\s+(?:for|the)|pesquis|look\s+up|buscar|checar|verificar|read\s+my|ler\s+meu|check\s+my|how\s+many\s+unread|quantos?\s+(?:e-?mails?|mensagens?))\b/i;
+/** Concrete web destinations — not generic words like "web" / "search". */
+const WEB_TARGET =
+  /\b(?:website|site|página|pagina|url|browser|chrome|gmail|outlook|yahoo\s*mail|hotmail|inbox|e-?mails?|caixa\s+de\s+entrada|linkedin|twitter|x\.com|facebook|instagram|notion|figma|docs\.google|drive\.google|calendar|agenda|mail\.google)\b/i;
+
+const MAILBOX_ACTION =
+  /\b(?:check\s+my|read\s+my|ler\s+meu|verificar\s+minha|checar\s+minha|how\s+many\s+unread|quantos?\s+(?:e-?mails?|mensagens?)|unread)\b/i;
 
 export function classifyHubIntent(raw: string): HubIntent {
   const text = raw.trim();
@@ -27,10 +29,17 @@ export function classifyHubIntent(raw: string): HubIntent {
     return "telephony";
   }
 
-  if (NAVIGATION_HINT.test(lower) || WEB_SURFACE_HINT.test(lower) || WEB_ACTION_HINT.test(lower)) {
-    return "navigation";
-  }
+  // Explicit URL → browser path.
+  if (URL_HINT.test(text)) return "navigation";
 
+  // Browse verb aimed at a real web surface ("open gmail", "navigate to LinkedIn").
+  if (BROWSE_VERB.test(lower) && WEB_TARGET.test(lower)) return "navigation";
+
+  // Mailbox actions that clearly need the live inbox in a browser.
+  if (MAILBOX_ACTION.test(lower) && WEB_TARGET.test(lower)) return "navigation";
+  if (/\b(?:how\s+many\s+unread|quantos?\s+e-?mails?)\b/i.test(lower)) return "navigation";
+
+  // Everything else — including generic Q&A / "search for X" knowledge — stays on Brokee.
   return "general";
 }
 
@@ -41,6 +50,7 @@ export function classifyHubIntent(raw: string): HubIntent {
 export function seedBrowserUrlForIntent(raw: string): string | null {
   const text = raw.trim();
   if (!text) return null;
+  if (classifyHubIntent(text) !== "navigation") return null;
   const lower = text.toLowerCase();
 
   const explicit = text.match(/https?:\/\/[^\s]+/i);
