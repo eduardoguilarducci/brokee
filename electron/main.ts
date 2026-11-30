@@ -116,6 +116,7 @@ function broadcastTheme(preference: ThemePreference): void {
 }
 
 const backendURL = process.env.VOICEE_BACKEND_URL || "http://127.0.0.1:8080";
+const apiToken = process.env.VOICEE_API_TOKEN || "";
 const spawnBackend = process.env.VOICEE_SPAWN_BACKEND !== "0";
 const goRoot =
   process.env.VOICEE_GO_ROOT ||
@@ -355,6 +356,7 @@ function requireAgent(): AgentService {
 function registerIPC() {
   ipcMain.handle("companion:get-config", async () => ({
     backendURL,
+    apiToken,
     mode: appMode,
     simulated: !isLive,
     agentRuntime: "openbot",

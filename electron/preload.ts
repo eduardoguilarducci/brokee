@@ -7,6 +7,7 @@ export type ThemePreference = "light" | "dark" | "system";
 export type CompanionAPI = {
   getConfig: () => Promise<{
     backendURL: string;
+    apiToken: string;
     mode: string;
     simulated: boolean;
     agentRuntime: "openbot";

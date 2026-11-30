@@ -2,8 +2,9 @@
 
 ## Guard — Voicee intact
 
-- [ ] `app/voicee/**` has **no** MVP edits (original companion still builds with its own Electron 33 flow).
+- [ ] Companion UI work does not casually rewrite Go; hub/WebRTC deploy changes are intentional (see Go `AGENTS.md`).
 - [ ] Go backend starts from intact tree: `cd ../voicee/app/voicee && make dev` (or spawn via `VOICEE_SPAWN_BACKEND=1`).
+- [ ] Remote hub: `VOICEE_SPAWN_BACKEND=0` + `VOICEE_API_TOKEN` + MEDIA badge when `AUDIO_ADAPTER=webrtc` (see `docs/deploy/hostinger.md`).
 
 ## Fork pin
 

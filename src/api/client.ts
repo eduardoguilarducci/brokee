@@ -159,21 +159,36 @@ async function parseJSON<T>(res: Response): Promise<T> {
   return body as T;
 }
 
-export function createClient(baseURL: string) {
+export type ClientOptions = {
+  apiToken?: string;
+};
+
+export function createClient(baseURL: string, options: ClientOptions = {}) {
+  const authHeaders = (): HeadersInit => {
+    const h: Record<string, string> = { "Content-Type": "application/json" };
+    if (options.apiToken) {
+      h.Authorization = `Bearer ${options.apiToken}`;
+    }
+    return h;
+  };
+
   const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
     const res = await fetch(`${baseURL}${path}`, {
-      headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
       ...init,
+      headers: { ...authHeaders(), ...(init?.headers || {}) },
     });
     return parseJSON<T>(res);
   };
 
   return {
     baseURL,
+    apiToken: options.apiToken || "",
     health: () => api<{ status: string }>("/healthz"),
     config: () => api<Record<string, unknown>>("/api/v1/config"),
     activeCall: async () => {
-      const res = await fetch(`${baseURL}/api/v1/calls/active`);
+      const res = await fetch(`${baseURL}/api/v1/calls/active`, {
+        headers: authHeaders(),
+      });
       if (res.status === 404) return null;
       return parseJSON<CallView>(res);
     },
@@ -247,8 +262,11 @@ export function connectEvents(
   baseURL: string,
   onEvent: (evt: PlatformEvent) => void,
   onStatus: (ok: boolean) => void,
+  apiToken?: string,
 ): () => void {
-  const wsURL = baseURL.replace(/^http/, "ws") + "/ws/events";
+  const u = new URL(baseURL.replace(/^http/, "ws").replace(/\/$/, "") + "/ws/events");
+  if (apiToken) u.searchParams.set("token", apiToken);
+  const wsURL = u.toString();
   let ws: WebSocket | null = null;
   let closed = false;
   let retry = 0;

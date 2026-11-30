@@ -39,8 +39,9 @@ Env knobs:
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `VOICEE_BACKEND_URL` | `http://127.0.0.1:8080` | Intact Go API |
+| `VOICEE_BACKEND_URL` | `http://127.0.0.1:8080` | Intact Go API (or Hostinger HTTPS URL) |
 | `VOICEE_SPAWN_BACKEND` | `1` | `0` = expect Go already up; `1` = `go run ./cmd/server` from intact tree |
+| `VOICEE_API_TOKEN` | empty | Bearer token matching Go `API_TOKEN` on remote hubs |
 | `VOICEE_GO_ROOT` | `../voicee/app/voicee` | Path to intact Voicee sources (read-only) |
 | `VOICEE_RENDERER_URL` | `http://127.0.0.1:5174` | Vite HMR |
 
@@ -53,6 +54,8 @@ cd ../voicee/app/voicee && make dev
 # terminal B
 VOICEE_SPAWN_BACKEND=0 npm run dev
 ```
+
+**Hostinger hub (CGNAT / multi-device):** deploy Go with `AUDIO_ADAPTER=webrtc` — see [docs/deploy/hostinger.md](./docs/deploy/hostinger.md) and the Go tree `docs/deploy/hostinger.md`.
 
 ## Full-access warning
 

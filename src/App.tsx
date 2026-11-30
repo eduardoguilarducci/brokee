@@ -19,6 +19,7 @@ import {
   connectEvents,
   createClient,
 } from "./api/client";
+import { attachCallMedia } from "./media/webrtcSession";
 import { BrowserHostSlot } from "./components/BrowserHostSlot";
 import { CallWorkspace } from "./components/CallWorkspace";
 import { CompanionAvatar, moodFromAgent } from "./components/CompanionAvatar";
@@ -80,6 +81,9 @@ function speak(text: string) {
 export function App() {
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => initTheme());
   const [backendURL, setBackendURL] = useState("http://127.0.0.1:8080");
+  const [apiToken, setApiToken] = useState("");
+  const [mediaStatus, setMediaStatus] = useState<string | null>(null);
+  const [audioAdapter, setAudioAdapter] = useState<string>("");
   const [backendOK, setBackendOK] = useState<boolean | null>(null);
   const [wsOK, setWsOK] = useState(false);
   const [presentation, setPresentation] = useState<PresentationState>("idle");
@@ -121,13 +125,18 @@ export function App() {
   const [fullAccessWarning, setFullAccessWarning] = useState(true);
   const [consentDismissed, setConsentDismissed] = useState(false);
 
-  const client = useMemo(() => createClient(backendURL), [backendURL]);
+  const client = useMemo(
+    () => createClient(backendURL, { apiToken: apiToken || undefined }),
+    [backendURL, apiToken],
+  );
   const callStartRef = useRef<number | null>(null);
   const answeredAtRef = useRef<number | null>(null);
   const partialsRef = useRef<Record<string, string>>({});
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const profileReqRef = useRef(0);
   const lastAssistantRef = useRef<string>("");
+  const mediaStopRef = useRef<null | (() => void)>(null);
+  const mediaCallIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     applyTheme(themePreference);
@@ -332,6 +341,7 @@ export function App() {
         const cfg = await window.companion.getConfig();
         if (!cancelled) {
           setBackendURL(cfg.backendURL);
+          setApiToken(cfg.apiToken || "");
           setFullAccessWarning(cfg.fullAccessWarning !== false);
         }
         const status = await window.companion.backendStatus();
@@ -546,11 +556,70 @@ export function App() {
       backendURL,
       (evt) => handleEvent(evt, client),
       setWsOK,
+      apiToken || undefined,
     );
     void syncActive(client);
     return unsub;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backendURL, client]);
+  }, [backendURL, client, apiToken]);
+
+  useEffect(() => {
+    void client
+      .config()
+      .then((cfg) => {
+        const adapter = typeof cfg.audioAdapter === "string" ? cfg.audioAdapter : "";
+        setAudioAdapter(adapter);
+      })
+      .catch(() => setAudioAdapter(""));
+  }, [client]);
+
+  // Attach WebRTC media only when the hub uses AUDIO_ADAPTER=webrtc.
+  useEffect(() => {
+    const id = call?.id;
+    const terminal = !call || ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
+    if (!id || terminal || audioAdapter !== "webrtc") {
+      mediaStopRef.current?.();
+      mediaStopRef.current = null;
+      mediaCallIdRef.current = null;
+      setMediaStatus(null);
+      return;
+    }
+    if (mediaCallIdRef.current === id && mediaStopRef.current) {
+      return;
+    }
+    let cancelled = false;
+    mediaCallIdRef.current = id;
+    mediaStopRef.current?.();
+    mediaStopRef.current = null;
+    void (async () => {
+      try {
+        const stop = await attachCallMedia({
+          backendURL,
+          callId: id,
+          apiToken: apiToken || undefined,
+          onStatus: (s) => {
+            if (!cancelled) setMediaStatus(s);
+          },
+          onError: (err) => {
+            if (!cancelled) setError(`Media: ${err.message}`);
+          },
+        });
+        if (cancelled) {
+          stop();
+          return;
+        }
+        mediaStopRef.current = stop;
+      } catch (err) {
+        if (!cancelled) {
+          setMediaStatus(null);
+          setError(err instanceof Error ? `Media attach failed: ${err.message}` : String(err));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [call?.id, call?.state, backendURL, apiToken, audioAdapter]);
 
   async function syncActive(c: VoiceeClient) {
     try {
@@ -942,6 +1011,11 @@ export function App() {
           <Badge tone={backendOK === false ? "danger" : "success"}>
             {backendOK === false ? "DOWN" : "LIVE"}
           </Badge>
+          {audioAdapter === "webrtc" && mediaStatus ? (
+            <Badge tone={mediaStatus === "connected" ? "success" : "info"}>
+              MEDIA {mediaStatus}
+            </Badge>
+          ) : null}
           <div className="spacer" />
           <ThemeToggle preference={themePreference} onCycle={cycleTheme} />
           {browserHostActive ? (

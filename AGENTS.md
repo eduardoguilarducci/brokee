@@ -2,10 +2,16 @@
 
 ## Product invariants
 
-- Keep **Voicee Go** intact; do not edit the sibling Go tree for companion UI work.
+- Keep **Voicee Go** intact for companion UI work. Exception: Hostinger hub / WebRTC media changes live in the Go tree under agent direction (see `../voicee/app/voicee/AGENTS.md` and `docs/deploy/hostinger.md`).
 - Cancelling an agent turn must **not** hang up a call.
 - Mute / hangup go through Voicee REST (UI or explicit `voicee.hangup`).
 - Preserve Electron transparency for float mode, drag / no-drag regions, IPC contracts, and renderer isolation.
+
+## Remote hub (Hostinger)
+
+- Production: `VOICEE_BACKEND_URL=https://…`, `VOICEE_SPAWN_BACKEND=0`, `VOICEE_API_TOKEN` matching Go `API_TOKEN`.
+- When Go `AUDIO_ADAPTER=webrtc`, the companion attaches mic/speaker via `src/media/webrtcSession.ts` → `/ws/media` (PCMU frames). Do not open a competing PortAudio stack in Electron.
+- Local desk continues to use spawn + `AUDIO_ADAPTER=portaudio` without WebRTC attach.
 
 ## Warm Intelligence Design System (mandatory)
 

@@ -1,0 +1,17 @@
+# Companion → Hostinger hub
+
+The telephony backend is Voicee Go. Full VPS steps live in the Go tree:
+
+- [voicee/app/voicee/docs/deploy/hostinger.md](../../../voicee/app/voicee/docs/deploy/hostinger.md)
+- Smoke: [SMOKE-VPS.md](../../../voicee/app/voicee/docs/deploy/SMOKE-VPS.md)
+- Mobile contract: [mobile-media-contract.md](../../../voicee/app/voicee/docs/deploy/mobile-media-contract.md)
+
+## Companion `.env` for remote hub
+
+```bash
+VOICEE_BACKEND_URL=https://voicee.example.com
+VOICEE_SPAWN_BACKEND=0
+VOICEE_API_TOKEN=<same as API_TOKEN on the VPS>
+```
+
+Do not spawn a local Go process when using the hub. Mic/speaker attach automatically when the hub reports `audioAdapter=webrtc`.
