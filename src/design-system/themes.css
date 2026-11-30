@@ -126,6 +126,25 @@
   --agent-pupil-mid: #c8d8ff;
   --agent-pupil-to: #2e6bff;
 
+  /* OpenBot bot tint accents (toolbar sub-agents) */
+  --agent-tint-blue: var(--wi-electric-blue);
+  --agent-tint-brown: var(--wi-cocoa-brown);
+  --agent-tint-red: var(--wi-danger);
+  --agent-tint-orange: var(--wi-warning);
+  --agent-tint-yellow: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-soft-sand));
+  --agent-tint-green: var(--wi-success);
+  --agent-tint-cyan: var(--wi-teal);
+  --agent-tint-violet: color-mix(in srgb, var(--wi-electric-blue) 40%, var(--wi-danger));
+  --agent-tint-magenta: color-mix(in srgb, var(--wi-danger) 60%, var(--wi-electric-blue));
+  --agent-tint-gray: var(--wi-muted-cocoa);
+  --agent-tint-black: var(--wi-cocoa-brown);
+
+  --shell-toolbar-width: var(--wi-shell-toolbar-width);
+  --shell-header-height: var(--wi-shell-header-height);
+  --shell-main-width: var(--wi-shell-main-width);
+  --avatar-toolbar-main: var(--wi-avatar-toolbar-main);
+  --avatar-toolbar-sub: var(--wi-avatar-toolbar-sub);
+
   --palette-command-bg: var(--bg-elevated);
   --palette-command-border: var(--border-default);
   --call-control-gap: var(--wi-space-2);
@@ -242,6 +261,24 @@
   --agent-pupil-from: #fff8f2;
   --agent-pupil-mid: #9fb8ff;
   --agent-pupil-to: #2e6bff;
+
+  --agent-tint-blue: var(--wi-electric-blue);
+  --agent-tint-brown: var(--wi-deep-sand);
+  --agent-tint-red: var(--color-danger);
+  --agent-tint-orange: var(--color-warning);
+  --agent-tint-yellow: color-mix(in srgb, var(--color-warning) 75%, var(--wi-blush-sand));
+  --agent-tint-green: var(--color-success);
+  --agent-tint-cyan: var(--wi-teal);
+  --agent-tint-violet: color-mix(in srgb, var(--wi-electric-blue) 40%, var(--color-danger));
+  --agent-tint-magenta: color-mix(in srgb, var(--color-danger) 60%, var(--wi-electric-blue));
+  --agent-tint-gray: var(--wi-dark-muted-text);
+  --agent-tint-black: var(--wi-blush-sand);
+
+  --shell-toolbar-width: var(--wi-shell-toolbar-width);
+  --shell-header-height: var(--wi-shell-header-height);
+  --shell-main-width: var(--wi-shell-main-width);
+  --avatar-toolbar-main: var(--wi-avatar-toolbar-main);
+  --avatar-toolbar-sub: var(--wi-avatar-toolbar-sub);
 
   --palette-command-bg: var(--bg-elevated);
   --palette-command-border: var(--border-default);

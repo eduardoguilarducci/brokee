@@ -35,11 +35,14 @@ export type VoiceeAgentAPI = {
   getStatus: () => Promise<unknown>;
   listBots: () => Promise<unknown>;
   ensureDefaultBot: () => Promise<unknown>;
+  createBot: () => Promise<unknown>;
+  deleteBot: (botId: string) => Promise<void>;
   sendMessage: (input: {
     botId: string;
     text: string;
   }) => Promise<unknown>;
   listQueue: (botId: string) => Promise<unknown>;
+  setQueuePaused: (input: { botId: string; paused: boolean }) => Promise<void>;
   interrupt: (input: { botId: string; turnId: string }) => Promise<void>;
   openBrowser: (url: string) => Promise<unknown>;
   onEvent: (listener: (event: unknown) => void) => () => void;
@@ -70,8 +73,11 @@ const agent: VoiceeAgentAPI = {
   getStatus: () => ipcRenderer.invoke("agent:get-status"),
   listBots: () => ipcRenderer.invoke("agent:list-bots"),
   ensureDefaultBot: () => ipcRenderer.invoke("agent:ensure-default-bot"),
+  createBot: () => ipcRenderer.invoke("agent:create-bot"),
+  deleteBot: (botId) => ipcRenderer.invoke("agent:delete-bot", botId),
   sendMessage: (input) => ipcRenderer.invoke("agent:send-message", input),
   listQueue: (botId) => ipcRenderer.invoke("agent:list-queue", botId),
+  setQueuePaused: (input) => ipcRenderer.invoke("agent:set-queue-paused", input),
   interrupt: (input) => ipcRenderer.invoke("agent:interrupt", input),
   openBrowser: (url) => ipcRenderer.invoke("browser:open", { url }),
   onEvent: (listener) => {

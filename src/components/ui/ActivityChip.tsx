@@ -5,6 +5,7 @@ export type ActivityKind = "calling" | "browser" | "listening" | "thinking";
 type Props = {
   kind: ActivityKind;
   label: string;
+  onClick?: () => void;
 };
 
 function toneFor(kind: ActivityKind): string {
@@ -22,11 +23,30 @@ function toneFor(kind: ActivityKind): string {
   }
 }
 
-export function ActivityChip({ kind, label }: Props) {
-  return (
-    <span className={`activity-chip ${kind}`} role="status">
+export function ActivityChip({ kind, label, onClick }: Props) {
+  const body = (
+    <>
       <span className={`status-dot ${toneFor(kind)}`} aria-hidden />
       {label}
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={`activity-chip ${kind} is-action no-drag`}
+        onClick={onClick}
+        title={`Open ${label}`}
+      >
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <span className={`activity-chip ${kind}`} role="status">
+      {body}
     </span>
   );
 }

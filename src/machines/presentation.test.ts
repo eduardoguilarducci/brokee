@@ -18,12 +18,29 @@ for (const state of states) {
 }
 
 assert(
+  windowSizeFor("idle", { panelOpen: true }).width === 650,
+  "Brokee idle panel width 650",
+);
+assert(
+  windowSizeFor("idle", { panelOpen: true }).height === 960,
+  "Brokee idle panel height 960",
+);
+assert(
+  windowSizeFor("listening", { panelOpen: true }).height === 960,
+  "listening uses shell height",
+);
+
+assert(
   windowSizeFor("idle", { panelOpen: false }).width === FLOAT_WINDOW.width,
   "collapsed idle is float width",
 );
 assert(
   windowSizeFor("idle", { panelOpen: false }).height === FLOAT_WINDOW.height,
   "collapsed idle is float height",
+);
+assert(
+  windowSizeFor("browser_overlay", { panelOpen: false }).width === FLOAT_WINDOW.width,
+  "collapsed non-idle also floats",
 );
 
 assert(

@@ -11,8 +11,22 @@ declare module "openbot-apache/runtime" {
     readonly sharedRoot: string;
     readonly downloadsRoot: string;
     initialize(): Promise<void>;
-    list(): Array<{ id: string; name?: string }>;
-    createBot(): Promise<{ id: string; name?: string }>;
+    list(): Array<{
+      id: string;
+      name?: string;
+      role?: string;
+      threadId?: string | null;
+      avatarShape?: string;
+      avatarColor?: string;
+    }>;
+    createBot(): Promise<{
+      id: string;
+      name?: string;
+      role?: string;
+      threadId?: string | null;
+      avatarShape?: string;
+      avatarColor?: string;
+    }>;
   }
 
   export class MailboxStore {
@@ -49,10 +63,26 @@ declare module "openbot-apache/runtime" {
     initialize(): Promise<void>;
     stop(): Promise<void>;
     getStatus(): unknown;
-    listBots(): Array<{ id: string; name?: string }>;
-    createBot(): Promise<{ id: string; name?: string }>;
+    listBots(): Array<{
+      id: string;
+      name?: string;
+      role?: string;
+      threadId?: string | null;
+      avatarShape?: string;
+      avatarColor?: string;
+    }>;
+    createBot(): Promise<{
+      id: string;
+      name?: string;
+      role?: string;
+      threadId?: string | null;
+      avatarShape?: string;
+      avatarColor?: string;
+    }>;
+    deleteBot(botId: string): Promise<void>;
     sendMessage(input: { botId: string; text: string }): Promise<unknown>;
     listQueue(botId: string): unknown;
+    setQueuePaused(botId: string, paused: boolean): Promise<void>;
     interrupt(botId: string, turnId: string): Promise<void>;
   }
 

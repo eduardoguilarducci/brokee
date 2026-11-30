@@ -17,6 +17,8 @@ Single source of truth: `src/design-system/tokens.css` (primitives) and `src/des
 | Electric Blue | `#2E6BFF` | `--wi-electric-blue` |
 | Deep Blue | `#2055D9` | `--wi-deep-blue` |
 | Soft Blue | `#DFE8FF` | `--wi-soft-blue` |
+| Teal | `#0F9C8A` | `--wi-teal` (Navigator / secondary agents) |
+| Soft Teal | `#D5F5EF` | `--wi-soft-teal` |
 | White | `#FFFFFF` | `--wi-white` |
 
 ### Dark theme primitives

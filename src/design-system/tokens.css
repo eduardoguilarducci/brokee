@@ -15,6 +15,9 @@
   --wi-electric-blue: #2e6bff;
   --wi-deep-blue: #2055d9;
   --wi-soft-blue: #dfe8ff;
+  /* Navigator / secondary agent accent — distinct from hub Electric Blue */
+  --wi-teal: #0f9c8a;
+  --wi-soft-teal: #d5f5ef;
   --wi-white: #ffffff;
 
   /* —— Dark theme primitives —— */
@@ -87,6 +90,15 @@
   --wi-avatar-sm: 40px;
   --wi-avatar-lg: 112px;
   --wi-avatar-panel: 108px;
+  --wi-avatar-toolbar-main: 36px;
+  --wi-avatar-toolbar-sub: 30px;
+
+  /* —— Brokee shell geometry —— */
+  --wi-shell-width: 420px;
+  --wi-shell-height: 620px;
+  --wi-shell-toolbar-width: 56px;
+  --wi-shell-header-height: 60px;
+  --wi-shell-main-width: 364px;
 
   /* —— Shadows (warm-toned) —— */
   --wi-shadow-sm: 0 2px 8px rgba(73, 48, 39, 0.08);

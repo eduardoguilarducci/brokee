@@ -56,21 +56,25 @@ export function windowSizeFor(
 ): { width: number; height: number } {
   const panelOpen = opts.panelOpen ?? true;
 
-  if ((state === "idle" || state === "listening") && !panelOpen) {
+  // Face / float buddy — compact window whenever the panel is closed.
+  if (!panelOpen) {
     return { width: FLOAT_WINDOW.width, height: FLOAT_WINDOW.height };
   }
 
+  /** Brokee panel shell — ~155% of the original compact workspace. */
+  const SHELL = { width: 650, height: 960 } as const;
+
   switch (state) {
     case "idle":
-      return { width: 420, height: 560 };
+      return SHELL;
     case "listening":
-      return { width: 420, height: 580 };
+      return SHELL;
     case "call":
-      return { width: 480, height: 760 };
+      return { width: 650, height: 1115 };
     case "browser_overlay":
-      return { width: 500, height: 800 };
+      return { width: 650, height: 1115 };
     case "post_call":
-      return { width: 480, height: 720 };
+      return { width: 650, height: 1055 };
     default: {
       const _exhaustive: never = state;
       return _exhaustive;

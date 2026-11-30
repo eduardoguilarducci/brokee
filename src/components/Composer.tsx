@@ -4,11 +4,9 @@ import { normalizeE164 } from "../agent/voiceeShortcuts";
 import { Button } from "./ui";
 
 const QUICK_PROMPTS = [
-  "Call Alice",
   "open https://example.com",
+  "search for insurance quotes",
   "status",
-  "mute",
-  "hang up",
 ] as const;
 
 type Props = {
@@ -16,6 +14,8 @@ type Props = {
   onChange: (value: string) => void;
   onSubmit: (value: string) => void;
   busy?: boolean;
+  /** Separate cancel control — never bound to Enter/Send. */
+  onCancel?: () => void;
   voiceListening?: boolean;
   voiceSupported?: boolean;
   onVoiceToggle?: () => void;
@@ -38,13 +38,14 @@ export function Composer({
   onChange,
   onSubmit,
   busy = false,
+  onCancel,
   voiceListening = false,
   voiceSupported = true,
   onVoiceToggle,
   placeholder = "Ask the companion…",
   showChips = true,
   autoFocus = false,
-  showDial = true,
+  showDial = false,
   voiceDisabled = false,
   voiceDisabledReason = "Voice commands are unavailable during an active call.",
 }: Props) {
@@ -58,8 +59,10 @@ export function Composer({
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
+    // Enter must never cancel — OpenBot interrupt pauses the mailbox until unpaused.
+    if (busy) return;
     const text = value.trim();
-    if (!text || busy) return;
+    if (!text) return;
     onSubmit(text);
   }
 
@@ -127,7 +130,7 @@ export function Composer({
           className="input"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={voiceListening ? "Listening…" : placeholder}
+          placeholder={busy ? "Working…" : voiceListening ? "Listening…" : placeholder}
           disabled={busy && !voiceListening}
           aria-label="Companion command"
         />
@@ -138,18 +141,20 @@ export function Composer({
             active={voiceListening}
             className={voiceDisabled ? "disabled" : undefined}
             onClick={() => {
-              if (voiceDisabled) return;
+              if (voiceDisabled || busy) return;
               onVoiceToggle();
             }}
             disabled={!voiceSupported || busy || voiceDisabled}
             title={
               voiceDisabled
                 ? voiceDisabledReason
-                : !voiceSupported
-                  ? "Speech recognition unavailable"
-                  : voiceListening
-                    ? "Stop listening"
-                    : "Talk to companion"
+                : busy
+                  ? "Wait for the current turn or press Stop"
+                  : !voiceSupported
+                    ? "Speech recognition unavailable"
+                    : voiceListening
+                      ? "Stop listening"
+                      : "Talk to companion"
             }
             aria-pressed={voiceListening}
             aria-disabled={voiceDisabled || !voiceSupported || busy}
@@ -158,9 +163,20 @@ export function Composer({
             {voiceListening ? <Square aria-hidden size={14} /> : <Mic aria-hidden size={16} />}
           </Button>
         ) : null}
-        <Button variant="primary" type="submit" disabled={busy || !value.trim()}>
-          Send
-        </Button>
+        {busy && onCancel ? (
+          <Button
+            variant="danger"
+            type="button"
+            onClick={() => onCancel()}
+            title="Cancel agent turn (does not hang up a call)"
+          >
+            Stop
+          </Button>
+        ) : (
+          <Button variant="primary" type="submit" disabled={!value.trim()}>
+            Send
+          </Button>
+        )}
       </form>
     </div>
   );

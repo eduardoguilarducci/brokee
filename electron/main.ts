@@ -60,8 +60,11 @@ const ALLOWED_IPC = new Set([
   "agent:get-status",
   "agent:list-bots",
   "agent:ensure-default-bot",
+  "agent:create-bot",
+  "agent:delete-bot",
   "agent:send-message",
   "agent:list-queue",
+  "agent:set-queue-paused",
   "agent:interrupt",
   "browser:open",
 ]);
@@ -199,9 +202,22 @@ async function createAgentRuntime(window: BrowserWindow): Promise<void> {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.webContents.send("agent:event", event);
   });
-  void agentService.initialize().catch((error) => {
-    console.error("AgentService initialize failed:", error);
-  });
+  void agentService
+    .initialize()
+    .then(() => {
+      const status = agentService?.getStatus() as
+        | { phase?: string; message?: string | null; auth?: { kind?: string } }
+        | undefined;
+      console.log(
+        "[agent] ready",
+        status?.phase,
+        status?.message || "",
+        status?.auth?.kind || "",
+      );
+    })
+    .catch((error) => {
+      console.error("AgentService initialize failed:", error);
+    });
 }
 
 function createWindow() {
@@ -372,8 +388,8 @@ function registerIPC() {
     if (!mainWindow || !payload) return;
     const min = chromeMode === "float" ? 120 : 320;
     const minH = chromeMode === "float" ? 120 : 360;
-    const w = Math.max(min, Math.min(720, Math.round(payload.width)));
-    const h = Math.max(minH, Math.min(900, Math.round(payload.height)));
+    const w = Math.max(min, Math.min(1200, Math.round(payload.width)));
+    const h = Math.max(minH, Math.min(1400, Math.round(payload.height)));
     mainWindow.setSize(w, h, false);
     ensureVisibleOnDisplay(mainWindow, {
       requireFull: chromeMode === "panel",
@@ -394,8 +410,14 @@ function registerIPC() {
   ipcMain.handle("companion:set-chrome", (_evt, mode: "float" | "panel") => {
     if (mode !== "float" && mode !== "panel") return;
     applyChrome(mode);
-    if (mainWindow && mode === "panel") {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mode === "panel") {
       ensureVisibleOnDisplay(mainWindow, { requireFull: true, margin: 12 });
+    } else {
+      // Keep the float buddy on-screen and above other windows after collapse.
+      ensureVisibleOnDisplay(mainWindow, { requireFull: false, margin: 8 });
+      if (!mainWindow.isVisible()) mainWindow.show();
+      mainWindow.moveTop();
     }
   });
 
@@ -469,6 +491,18 @@ function registerIPC() {
     defaultBotId = bot.id;
     return bot;
   });
+  ipcMain.handle("agent:create-bot", async () => {
+    const bot = await requireAgent().createBot();
+    if (!defaultBotId) defaultBotId = bot.id;
+    return bot;
+  });
+  ipcMain.handle("agent:delete-bot", async (_evt, botId: string) => {
+    if (typeof botId !== "string" || !botId.trim()) {
+      throw new Error("botId is required.");
+    }
+    await requireAgent().deleteBot(botId);
+    if (defaultBotId === botId) defaultBotId = null;
+  });
   ipcMain.handle(
     "agent:send-message",
     async (_evt, input: { botId: string; text: string }) => {
@@ -478,6 +512,9 @@ function registerIPC() {
       if (typeof input.text !== "string" || !input.text.trim()) {
         throw new Error("text is required.");
       }
+      // OpenBot interrupt() pauses the mailbox permanently until resumed.
+      // Hub sends must always unpause or deliveries sit in "queued" forever.
+      await service.setQueuePaused(botId, false);
       return service.sendMessage({ botId, text: input.text });
     },
   );
@@ -485,9 +522,19 @@ function registerIPC() {
     requireAgent().listQueue(botId),
   );
   ipcMain.handle(
+    "agent:set-queue-paused",
+    async (_evt, input: { botId: string; paused: boolean }) => {
+      const service = requireAgent();
+      const botId = input.botId || defaultBotId;
+      if (!botId) throw new Error("No agent bot is available.");
+      await service.setQueuePaused(botId, !!input.paused);
+    },
+  );
+  ipcMain.handle(
     "agent:interrupt",
     async (_evt, input: { botId: string; turnId: string }) => {
       // Intentionally does NOT call Voicee hangup — telephony stays independent.
+      // Interrupt pauses the queue in OpenBot; the next send-message unpauses it.
       await requireAgent().interrupt(input.botId, input.turnId);
     },
   );

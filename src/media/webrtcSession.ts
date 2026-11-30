@@ -64,38 +64,49 @@ async function connectOnce(opts: MediaSessionOptions, iceServers: RTCIceServer[]
     video: false,
   });
 
-  const audioCtx = new AudioContext({ sampleRate: PCMU_SAMPLE_RATE });
+  // Browsers typically run AudioContext at 48 kHz; resample to PCMU 8 kHz.
+  const audioCtx = new AudioContext();
+  const inputRate = audioCtx.sampleRate;
   const source = audioCtx.createMediaStreamSource(localStream);
-  const processor = audioCtx.createScriptProcessor(PCMU_FRAME_SAMPLES, 1, 1);
+  const processor = audioCtx.createScriptProcessor(4096, 1, 1);
   const playbackGain = audioCtx.createGain();
   playbackGain.gain.value = 1;
   playbackGain.connect(audioCtx.destination);
 
   let closed = false;
-  let captureBuf = new Float32Array(0);
+  let captureFloat: number[] = [];
+  let pcm8kPending: number[] = [];
+  let nextPlayAt = 0;
 
   processor.onaudioprocess = (ev) => {
     if (closed || dc.readyState !== "open") return;
     const input = ev.inputBuffer.getChannelData(0);
-    const merged = new Float32Array(captureBuf.length + input.length);
-    merged.set(captureBuf);
-    merged.set(input, captureBuf.length);
-    let offset = 0;
-    while (offset + PCMU_FRAME_SAMPLES <= merged.length) {
-      const slice = merged.subarray(offset, offset + PCMU_FRAME_SAMPLES);
-      const pcm = new Int16Array(PCMU_FRAME_SAMPLES);
-      for (let i = 0; i < PCMU_FRAME_SAMPLES; i++) {
-        const s = Math.max(-1, Math.min(1, slice[i]!));
-        pcm[i] = (s < 0 ? s * 0x8000 : s * 0x7fff) | 0;
-      }
-      const frame = encodePcmuFrame(pcm);
-      const wire = new Uint8Array(frame.length);
-      wire.set(frame);
-      dc.send(wire);
-      offset += PCMU_FRAME_SAMPLES;
+    for (let i = 0; i < input.length; i++) {
+      captureFloat.push(input[i]!);
     }
-    captureBuf = merged.subarray(offset);
+
+    const converted = downsampleToInt16(captureFloat, inputRate, PCMU_SAMPLE_RATE);
+    const consumedNative = Math.min(
+      captureFloat.length,
+      Math.floor(converted.length * (inputRate / PCMU_SAMPLE_RATE)),
+    );
+    captureFloat = captureFloat.slice(consumedNative);
+
+    for (let i = 0; i < converted.length; i++) {
+      pcm8kPending.push(converted[i]!);
+    }
+    while (pcm8kPending.length >= PCMU_FRAME_SAMPLES) {
+      const frame = encodePcmuFrame(pcm8kPending.splice(0, PCMU_FRAME_SAMPLES));
+      try {
+        // Copy into a detached ArrayBuffer so send() accepts the buffer type.
+        const wire = new Uint8Array(frame);
+        dc.send(wire.buffer);
+      } catch {
+        /* channel closing */
+      }
+    }
   };
+
   // Keep the processor graph alive without monitoring local mic in speakers.
   const silent = audioCtx.createGain();
   silent.gain.value = 0;
@@ -124,7 +135,10 @@ async function connectOnce(opts: MediaSessionOptions, iceServers: RTCIceServer[]
       const node = audioCtx.createBufferSource();
       node.buffer = buf;
       node.connect(playbackGain);
-      node.start();
+      const now = audioCtx.currentTime;
+      const startAt = Math.max(now + 0.02, nextPlayAt);
+      node.start(startAt);
+      nextPlayAt = startAt + buf.duration;
     })();
   };
 
@@ -215,6 +229,30 @@ async function connectOnce(opts: MediaSessionOptions, iceServers: RTCIceServer[]
       /* ignore */
     }
   };
+}
+
+function downsampleToInt16(input: number[], fromRate: number, toRate: number): Int16Array {
+  if (fromRate === toRate) {
+    const out = new Int16Array(input.length);
+    for (let i = 0; i < input.length; i++) {
+      const s = Math.max(-1, Math.min(1, input[i]!));
+      out[i] = (s < 0 ? s * 0x8000 : s * 0x7fff) | 0;
+    }
+    return out;
+  }
+  const ratio = fromRate / toRate;
+  const outLen = Math.floor(input.length / ratio);
+  const out = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const src = i * ratio;
+    const i0 = Math.floor(src);
+    const i1 = Math.min(i0 + 1, input.length - 1);
+    const frac = src - i0;
+    const sample = input[i0]! * (1 - frac) + input[i1]! * frac;
+    const s = Math.max(-1, Math.min(1, sample));
+    out[i] = (s < 0 ? s * 0x8000 : s * 0x7fff) | 0;
+  }
+  return out;
 }
 
 function buildMediaWSURL(backendURL: string, callId: string, token?: string): string {

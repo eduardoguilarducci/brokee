@@ -42,7 +42,7 @@ export const PCMU_FRAME_SAMPLES = 160;
 export const PCMU_FRAME_BYTES = 160;
 export const PCMU_SAMPLE_RATE = 8000;
 
-export function encodePcmuFrame(pcm: Int16Array): Uint8Array {
+export function encodePcmuFrame(pcm: ArrayLike<number>): Uint8Array {
   const out = new Uint8Array(pcm.length);
   for (let i = 0; i < pcm.length; i++) {
     out[i] = linearToMulaw(pcm[i]!);
@@ -50,7 +50,7 @@ export function encodePcmuFrame(pcm: Int16Array): Uint8Array {
   return out;
 }
 
-export function decodePcmuFrame(pcmu: Uint8Array): Int16Array {
+export function decodePcmuFrame(pcmu: ArrayLike<number>): Int16Array {
   const out = new Int16Array(pcmu.length);
   for (let i = 0; i < pcmu.length; i++) {
     out[i] = mulawToLinear(pcmu[i]!);

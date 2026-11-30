@@ -21,13 +21,29 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, â
 | Component | Role |
 |-----------|------|
 | `CompanionAvatar` | Organic rounded blob agent identity (accent blue); moods idle / listening / thinking / speaking / error |
-| `Composer` | Dial field, quick chips, command input, mic |
+| `Composer` | Command input, optional chips / mic (dial lives on Calls desk) |
 | `CallWorkspace` | In-call layout: header, tabs, transcript, profile, insights, quotes |
+| `CallsWorkspace` | Telephony desk: recent contacts, E.164 dial, live call + transcript |
 | `CallHeader` | Caller identity, duration, mute / PTT / End |
 | `LiveTranscript` | Live lines + jump-to-live |
 | `CustomerProfileCard` | CRM-style profile |
 | `RichMessage` | Markdown agent bubbles |
 | `BrowserHostSlot` | WebContentsView overlay slot |
+
+## Brokee shell
+
+| Component | Role |
+|-----------|------|
+| `ApplicationShell` | Persistent header + main + right toolbar chrome |
+| `ApplicationHeader` | Live dot + minimize + brand on the left; cancel / media on the right |
+| `AgentToolbar` | Main Brokee + executors (Navigator) + OpenBot bots + Calls + settings |
+| `AgentAvatar` / `AgentToolbarItem` | Tinted Brokee avatars with execution status |
+| `CommandInput` | Contextual wrapper over `Composer` |
+| `HomeWorkspace` | Greeting, priorities, morning CTA (non-op), quick actions |
+| `DailyPriorities` / `QuickActions` | Compact home building blocks |
+| Workspaces (`Calls` / `Browser` / `Agent` / `Settings` / `PostCall`) | Main content views |
+
+See [docs/brokee-shell.md](../brokee-shell.md) for navigation and multi-bot rules.
 
 ## Usage rules
 
