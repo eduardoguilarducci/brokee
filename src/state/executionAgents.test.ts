@@ -29,6 +29,12 @@ const merged = mergeExecutionToolbar([done], [
 assert(merged[0]?.id === NAVIGATOR_ID, "executor first");
 assert(merged.length === 2, "subs after");
 
+const pinned = mergeExecutionToolbar([], [
+  { id: "bot-y", name: "Other", role: "", threadId: null, avatarShape: "blob", avatarColor: "yellow" },
+]);
+assert(pinned[0]?.id === NAVIGATOR_ID, "navigator pinned when executors empty");
+assert(pinned.length === 2, "pinned nav + openbot sub");
+
 assert(
   hubResultFromExecutor(done, "  Found 3 results.  ") === "Found 3 results.",
   "hub result trim",

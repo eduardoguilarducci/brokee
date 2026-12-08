@@ -28,7 +28,6 @@ type Props = {
   onHangup: () => void;
   onPTTStart: () => void;
   onPTTEnd: () => void;
-  onOpenCRM: () => void;
 };
 
 export function CallWorkspaceView(props: Props) {

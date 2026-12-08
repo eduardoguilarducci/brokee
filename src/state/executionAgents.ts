@@ -87,12 +87,14 @@ export function withExecutionStatus(
   return { ...agent, status, updatedAt: now };
 }
 
-/** Toolbar middle list: active executors first, then OpenBot sub-bots. */
+/** Toolbar middle list: Navigator always first, then other executors, then OpenBot subs. */
 export function mergeExecutionToolbar(
   executors: ExecutionAgent[],
   openBotSubs: OpenBotBotSummary[],
 ): OpenBotBotSummary[] {
-  const execBots = executors.map(executionToToolbarBot);
+  const hasNavigator = executors.some((e) => e.id === NAVIGATOR_ID);
+  const ordered = hasNavigator ? executors : [createNavigatorAgent(), ...executors];
+  const execBots = ordered.map(executionToToolbarBot);
   const execIds = new Set(execBots.map((b) => b.id));
   return [...execBots, ...openBotSubs.filter((b) => !execIds.has(b.id))];
 }

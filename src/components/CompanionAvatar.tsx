@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import type { BotAvatarShape } from "../state/openBotBots";
 import { useEyeGaze } from "../hooks/useEyeGaze";
 
 export type AvatarMood = "idle" | "listening" | "thinking" | "speaking" | "error";
@@ -6,10 +7,17 @@ export type AvatarMood = "idle" | "listening" | "thinking" | "speaking" | "error
 type Props = {
   mood?: AvatarMood;
   size?: "sm" | "lg";
+  /** Silhouette form — Brokee stays blob; specialists use distinct funny shapes. */
+  shape?: BotAvatarShape;
   className?: string;
 };
 
-export function CompanionAvatar({ mood = "idle", size = "lg", className = "" }: Props) {
+export function CompanionAvatar({
+  mood = "idle",
+  size = "lg",
+  shape = "blob",
+  className = "",
+}: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   // Gaze follows the pointer in float and in the open companion panel.
   useEyeGaze(rootRef, { mood, enabled: true });
@@ -17,9 +25,10 @@ export function CompanionAvatar({ mood = "idle", size = "lg", className = "" }: 
   return (
     <div
       ref={rootRef}
-      className={`avatar size-${size} mood-${mood} ${className}`.trim()}
+      className={`avatar size-${size} mood-${mood} shape-${shape} ${className}`.trim()}
       role="img"
       aria-label={`Companion ${mood}`}
+      data-shape={shape}
     >
       <div className="avatar-aura" />
       <div className="avatar-bob">

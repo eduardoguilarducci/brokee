@@ -1,5 +1,6 @@
 import {
   agentWorkspace,
+  agentsWorkspace,
   callsWorkspace,
   callWorkspace,
   homeWorkspace,
@@ -16,6 +17,8 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 assert(homeWorkspace().type === "home", "home workspace");
 assert(settingsWorkspace().type === "settings", "settings workspace");
+assert(agentsWorkspace().type === "agents", "agents workspace");
+assert(isSameWorkspace(agentsWorkspace(), agentsWorkspace()), "same agents");
 assert(callsWorkspace().type === "calls", "calls workspace");
 assert(callWorkspace("c1").type === "calls", "legacy callWorkspace → calls");
 const agentView = agentWorkspace("b1");

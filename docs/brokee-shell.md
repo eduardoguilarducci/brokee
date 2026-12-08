@@ -42,10 +42,10 @@ Navigation must **not** terminate calls, browser tabs, or agent turns. Subscript
 
 Right-toolbar middle section lists **real OpenBot bots** from `agent:list-bots` / `bots-changed`.
 
-- **Main Brokee** = OpenBot hub teammate from `ensureDefaultBot` (named **Brokee**). Selecting it opens **Home**.
+- **Main Brokee** = OpenBot hub teammate from `ensureDefaultBot` (named **Brokee**). Selecting it opens **Home**. Toolbar caption: **Brokee**; color reserved **blue**.
 - **Brokee (hub)** owns the central transcript. User asks here; final answers land here. Brokee creates specialists via native OpenBot tool `openbot.create_agent` (not a companion-only shortcut).
-- **Brokee Navigator** appears dynamically when OpenBot starts browser automation. Navigation UI + live log live only in that sidebar agent. When the turn finishes, the Navigator result is posted back to the hub chat.
-- **Sub-bots** appear when created (`openbot.create_agent`, toolbar `agent:create-bot`, or OpenBot store). Selecting one opens `{ type: "agent", botId }`.
+- **Brokee Navigator** stages in the background for browse intents (toolbar badge + log). The live embedded browser stays hidden until the user clicks the Navigator icon — no automatic workspace/focus switch. When the turn finishes, the Navigator result is posted back to the hub chat. Toolbar caption: **Brokee Navigator**; color reserved **cyan**.
+- **Sub-bots** appear when created (`openbot.create_agent`, toolbar `agent:create-bot`, or OpenBot store). Selecting one opens `{ type: "agent", botId }`. Each shows its **name under the tinted avatar**; companion `createBot` assigns a distinct non-reserved `avatarColor`. Agent workspace can rename and recolor specialists (hub/navigator identity stays system-owned).
 - Full-access notice lives only under **Settings**.
 
 Adding a future executor: extend `ExecutionKind` in `src/state/executionAgents.ts`, spawn it from the relevant OpenBot/Voicee event (same pattern as Navigator), and flush its result into `pushChat(..., source)`.

@@ -1,14 +1,21 @@
 import type { CustomerProfile, InsightsSnapshot, Quote } from "../api/client";
+import {
+  DEMO_INTAKE_URL,
+  defaultBrokerDob,
+  type BrokerFormPayload,
+} from "./brokerForm";
 import { DEMO_RECENT_CONTACTS } from "./recentContacts";
 
+/** Demo target URL — Navigator LLM fills whatever form/workflow is there. */
+const INTAKE_URL = DEMO_INTAKE_URL;
+
 export type CrmGatherStageId =
-  | "open_crm"
-  | "search_phone"
-  | "customer_profile"
-  | "policies"
-  | "premiums"
-  | "quotes"
-  | "insights"
+  | "open_form"
+  | "fill_name"
+  | "fill_dob"
+  | "fill_phone"
+  | "submit_form"
+  | "read_quote"
   | "done";
 
 export type CrmGatherStage = {
@@ -17,7 +24,7 @@ export type CrmGatherStage = {
   detail: string;
   url: string;
   title: string;
-  /** Delay before advancing to the next stage (ms). */
+  /** Delay before advancing to the next stage (ms). Early stages only. */
   durationMs: number;
   percent: number;
 };
@@ -42,84 +49,86 @@ export type CrmGatherSnapshot = {
   url: string;
   title: string;
   completedIds: CrmGatherStageId[];
+  /** Quote scraped from the form confirmation screen via Navigator. */
+  brokerQuoteNumber?: string | null;
 };
 
-const CRM_HOST = "https://crm.agency.local";
+export function buildBrokerPayload(phone: string, fixture: CrmFixture): BrokerFormPayload {
+  const fullName = fixture.profile.fullName || "Customer";
+  return {
+    fullName,
+    dateOfBirth: defaultBrokerDob(fullName),
+    phoneNumber: phone,
+  };
+}
 
-export function buildCrmGatherStages(phone: string, customerHint?: string): CrmGatherStage[] {
-  const q = encodeURIComponent(phone);
-  const name = customerHint || "customer";
+export function buildCrmGatherStages(phone: string, fixture: CrmFixture): CrmGatherStage[] {
+  const payload = buildBrokerPayload(phone, fixture);
+  const name = payload.fullName;
+
+  // UI progress only — browser navigation/fill is driven by the LLM Navigator, not these URLs.
   return [
     {
-      id: "open_crm",
-      label: "Opening CRM",
-      detail: "Navigator launching agency CRM…",
-      url: `${CRM_HOST}/login`,
-      title: "Agency CRM · Sign in",
-      durationMs: 1100,
+      id: "open_form",
+      label: "Opening intake",
+      detail: "Navigator opening intake surface…",
+      url: INTAKE_URL,
+      title: "Intake",
+      durationMs: 400,
       percent: 8,
     },
     {
-      id: "search_phone",
-      label: "Looking up number",
-      detail: `Searching contacts for ${phone}…`,
-      url: `${CRM_HOST}/search?q=${q}`,
-      title: "CRM · Contact search",
-      durationMs: 1300,
-      percent: 22,
+      id: "fill_name",
+      label: "Mapping customer context",
+      detail: `Navigator applying call context · ${name}…`,
+      url: INTAKE_URL,
+      title: "Intake · Context",
+      durationMs: 550,
+      percent: 28,
     },
     {
-      id: "customer_profile",
-      label: "Gathering customer profile",
-      detail: `Loading profile card for ${name}…`,
-      url: `${CRM_HOST}/contacts/match`,
-      title: "CRM · Customer profile",
-      durationMs: 1400,
-      percent: 40,
+      id: "fill_dob",
+      label: "Filling required fields",
+      detail: "Navigator filling visible form fields from context…",
+      url: INTAKE_URL,
+      title: "Intake · Fields",
+      durationMs: 550,
+      percent: 48,
     },
     {
-      id: "policies",
-      label: "Loading insurance policies",
-      detail: "Reading active policies & coverage…",
-      url: `${CRM_HOST}/policies/active`,
-      title: "CRM · Policies",
-      durationMs: 1200,
-      percent: 55,
+      id: "fill_phone",
+      label: "Completing intake fields",
+      detail: `Navigator completing fields · ${phone}…`,
+      url: INTAKE_URL,
+      title: "Intake · Fields",
+      durationMs: 550,
+      percent: 62,
     },
     {
-      id: "premiums",
-      label: "Retrieving premium & renewal",
-      detail: "Pulling current premium and renewal date…",
-      url: `${CRM_HOST}/billing/premium`,
-      title: "CRM · Billing",
-      durationMs: 1200,
-      percent: 70,
+      id: "submit_form",
+      label: "Submitting intake",
+      detail: "Navigator submitting the intake workflow…",
+      url: INTAKE_URL,
+      title: "Intake · Submit",
+      durationMs: 0,
+      percent: 78,
     },
     {
-      id: "quotes",
-      label: "Comparing open quotes",
-      detail: "Fetching carrier quotes & savings…",
-      url: `${CRM_HOST}/quotes/open`,
-      title: "CRM · Quotes desk",
-      durationMs: 1300,
-      percent: 85,
-    },
-    {
-      id: "insights",
-      label: "Extracting live insights",
-      detail: "Summarizing opportunity signals…",
-      url: `${CRM_HOST}/insights/live`,
-      title: "CRM · Insights",
-      durationMs: 1100,
-      percent: 95,
+      id: "read_quote",
+      label: "Reading confirmation",
+      detail: "Navigator reading confirmation / quote from the final screen…",
+      url: INTAKE_URL,
+      title: "Intake · Confirmation",
+      durationMs: 0,
+      percent: 92,
     },
     {
       id: "done",
-      label: "Customer brief ready",
-      detail: "Navigator finished — data synced to call view.",
-      url: `${CRM_HOST}/contacts/brief`,
-      title: "CRM · Brief ready",
-      durationMs: 600,
+      label: "Quote synced to call",
+      detail: "Navigator finished — confirmation synced to customer card.",
+      url: INTAKE_URL,
+      title: "Intake · Done",
+      durationMs: 0,
       percent: 100,
     },
   ];
@@ -157,7 +166,7 @@ export const CRM_FIXTURES: Record<string, CrmFixture> = {
       crossSellOpportunities: ["Bundle auto + home for extra savings"],
       lastConversationSummary: "Discussed renewal pricing; open to alternatives.",
       notes: "Prefers weekday evenings. Mentioned competitor quote ~$520 lower.",
-      recordUrl: `${CRM_HOST}/contacts/eduardo-guilar`,
+      recordUrl: INTAKE_URL,
       contactId: "me-mobile",
     },
     quotes: [
@@ -212,7 +221,7 @@ export const CRM_FIXTURES: Record<string, CrmFixture> = {
       pendingActions: ["Review multi-car discount"],
       crossSellOpportunities: ["Add renters endorsement"],
       notes: "Decision maker; asks for written quote summary.",
-      recordUrl: `${CRM_HOST}/contacts/alice-mendes`,
+      recordUrl: INTAKE_URL,
       contactId: "alice",
     },
     quotes: [
@@ -256,7 +265,7 @@ export const CRM_FIXTURES: Record<string, CrmFixture> = {
       ],
       pendingActions: ["Schedule inspection"],
       crossSellOpportunities: ["Umbrella policy"],
-      recordUrl: `${CRM_HOST}/contacts/bruno-costa`,
+      recordUrl: INTAKE_URL,
       contactId: "bruno",
     },
     quotes: [
@@ -301,7 +310,7 @@ export const CRM_FIXTURES: Record<string, CrmFixture> = {
       pendingActions: ["Renewal", "Address rate increase"],
       crossSellOpportunities: ["Save with bundle"],
       notes: "Saw +28% renewal — shopping alternatives.",
-      recordUrl: `${CRM_HOST}/contacts/clara-nguyen`,
+      recordUrl: INTAKE_URL,
       contactId: "clara",
     },
     quotes: [
@@ -354,7 +363,7 @@ export const CRM_FIXTURES: Record<string, CrmFixture> = {
         },
       ],
       pendingActions: ["EU green card renewal"],
-      recordUrl: `${CRM_HOST}/contacts/diego-alvarez`,
+      recordUrl: INTAKE_URL,
       contactId: "diego",
     },
     quotes: [
@@ -407,7 +416,7 @@ export function fixtureForPhone(phone: string): CrmFixture {
       pendingActions: ["Renewal"],
       crossSellOpportunities: ["Save up to $520/yr with alternative carrier"],
       notes: "Simulated CRM record for dialed number.",
-      recordUrl: `${CRM_HOST}/contacts/simulated`,
+      recordUrl: INTAKE_URL,
       contactId: known?.id || "simulated",
     },
     quotes: [
@@ -454,11 +463,12 @@ export function profileAfterStage(
   phone: string,
   completed: CrmGatherStageId[],
   fixture: CrmFixture,
+  brokerQuoteNumber?: string | null,
 ): CustomerProfile {
   const base = emptyGatherProfile(phone);
   const done = new Set(completed);
 
-  if (!done.has("customer_profile") && !done.has("done")) {
+  if (!done.has("fill_name") && !done.has("done")) {
     return base;
   }
 
@@ -470,11 +480,11 @@ export function profileAfterStage(
     relationshipStatus: fixture.profile.relationshipStatus,
     previousCallCount: fixture.profile.previousCallCount,
     lastContactAt: fixture.profile.lastContactAt,
-    recordUrl: fixture.profile.recordUrl,
+    recordUrl: fixture.profile.recordUrl || INTAKE_URL,
     notes: fixture.profile.notes,
   };
 
-  if (done.has("policies") || done.has("done")) {
+  if (done.has("fill_phone") || done.has("done")) {
     next = {
       ...next,
       currentPolicies: fixture.profile.currentPolicies,
@@ -482,7 +492,7 @@ export function profileAfterStage(
     };
   }
 
-  if (done.has("premiums") || done.has("done")) {
+  if (done.has("submit_form") || done.has("done")) {
     next = {
       ...next,
       currentAnnualPremium: fixture.profile.currentAnnualPremium,
@@ -491,24 +501,23 @@ export function profileAfterStage(
     };
   }
 
-  if (done.has("quotes") || done.has("done")) {
+  if (done.has("read_quote") || done.has("done")) {
     next = {
       ...next,
       openQuotes: fixture.quotes,
       crossSellOpportunities: fixture.profile.crossSellOpportunities,
-    };
-  }
-
-  if (done.has("insights") || done.has("done")) {
-    next = {
-      ...next,
+      brokerQuoteNumber: brokerQuoteNumber || undefined,
       lastConversationSummary: fixture.profile.lastConversationSummary,
-      loadState: "known",
+      loadState: brokerQuoteNumber ? "known" : "partial",
     };
   }
 
   if (done.has("done")) {
-    next = { ...next, loadState: "known" };
+    next = {
+      ...next,
+      loadState: "known",
+      brokerQuoteNumber: brokerQuoteNumber || next.brokerQuoteNumber,
+    };
   }
 
   return next;
@@ -518,7 +527,7 @@ export function quotesAfterStage(
   completed: CrmGatherStageId[],
   fixture: CrmFixture,
 ): Quote[] {
-  if (completed.includes("quotes") || completed.includes("done")) return fixture.quotes;
+  if (completed.includes("read_quote") || completed.includes("done")) return fixture.quotes;
   return [];
 }
 
@@ -527,7 +536,7 @@ export function insightsAfterStage(
   completed: CrmGatherStageId[],
   fixture: CrmFixture,
 ): InsightsSnapshot | null {
-  if (!(completed.includes("insights") || completed.includes("done"))) return null;
+  if (!(completed.includes("read_quote") || completed.includes("done"))) return null;
   return {
     callId,
     summary: fixture.insights.summary,
@@ -539,8 +548,12 @@ export function insightsAfterStage(
   };
 }
 
-export function initialCrmGather(callId: string, phone: string, customerHint?: string): CrmGatherSnapshot {
-  const stages = buildCrmGatherStages(phone, customerHint);
+export function initialCrmGather(
+  callId: string,
+  phone: string,
+  fixture: CrmFixture,
+): CrmGatherSnapshot {
+  const stages = buildCrmGatherStages(phone, fixture);
   const stage = stages[0] ?? null;
   return {
     active: true,
@@ -550,8 +563,9 @@ export function initialCrmGather(callId: string, phone: string, customerHint?: s
     stage,
     stages,
     percent: stage?.percent ?? 0,
-    url: stage?.url ?? CRM_HOST,
-    title: stage?.title ?? "Agency CRM",
+    url: stage?.url ?? INTAKE_URL,
+    title: stage?.title ?? "My Broker Form",
     completedIds: [],
+    brokerQuoteNumber: null,
   };
 }

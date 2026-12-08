@@ -28,6 +28,7 @@ type Props = {
   quotes: Quote[];
   compare: QuoteCompare | null;
   crmGather?: CrmGatherSnapshot | null;
+  brokerQuoteNumber?: string | null;
   composer: ReactNode;
   error?: string | null;
   contacts?: RecentContact[];
@@ -36,7 +37,6 @@ type Props = {
   onHangup: () => void;
   onPTTStart: () => void;
   onPTTEnd: () => void;
-  onOpenCRM: () => void;
   onDismissEnded?: () => void;
 };
 
@@ -58,6 +58,7 @@ export function CallsWorkspace({
   quotes,
   compare,
   crmGather = null,
+  brokerQuoteNumber = null,
   composer,
   error,
   contacts = DEMO_RECENT_CONTACTS,
@@ -66,7 +67,6 @@ export function CallsWorkspace({
   onHangup,
   onPTTStart,
   onPTTEnd,
-  onOpenCRM,
   onDismissEnded,
 }: Props) {
   const activeOrEnded = call ?? terminalCall;
@@ -89,13 +89,13 @@ export function CallsWorkspace({
         quotes={quotes}
         compare={compare}
         crmGather={crmGather}
+        brokerQuoteNumber={brokerQuoteNumber}
         composer={composer}
         error={error}
         onMute={onMute}
         onHangup={call ? onHangup : onDismissEnded || onHangup}
         onPTTStart={onPTTStart}
         onPTTEnd={onPTTEnd}
-        onOpenCRM={onOpenCRM}
         browserOverlay={null}
       />
     );

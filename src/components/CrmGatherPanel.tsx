@@ -1,12 +1,12 @@
 import {
   Check,
+  ClipboardPen,
   FileSearch,
   LoaderCircle,
-  Search,
-  Shield,
+  Phone,
+  Send,
   Sparkles,
   UserRound,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { CrmGatherSnapshot, CrmGatherStageId } from "../state/crmScrapeSimulation";
@@ -26,19 +26,17 @@ function stageState(
 
 function iconFor(id: CrmGatherStageId): LucideIcon {
   switch (id) {
-    case "open_crm":
-      return Search;
-    case "search_phone":
+    case "open_form":
       return FileSearch;
-    case "customer_profile":
+    case "fill_name":
       return UserRound;
-    case "policies":
-      return Shield;
-    case "premiums":
-      return Wallet;
-    case "quotes":
-      return FileSearch;
-    case "insights":
+    case "fill_dob":
+      return ClipboardPen;
+    case "fill_phone":
+      return Phone;
+    case "submit_form":
+      return Send;
+    case "read_quote":
       return Sparkles;
     case "done":
       return Check;
@@ -50,16 +48,27 @@ function iconFor(id: CrmGatherStageId): LucideIcon {
 }
 
 function shortLabel(label: string): string {
-  return label.replace(/^Gathering\s+/i, "").replace(/^Loading\s+/i, "");
+  return label
+    .replace(/^Entering\s+/i, "")
+    .replace(/^Opening\s+/i, "")
+    .replace(/^Reading\s+/i, "")
+    .replace(/^Submitting\s+/i, "");
 }
 
 export function CrmGatherPanel({ gather }: Props) {
   if (!gather.active || !gather.stage) return null;
 
   const working = gather.stage.id !== "done";
+  const host = (() => {
+    try {
+      return new URL(gather.url).hostname.replace(/^www\./, "");
+    } catch {
+      return gather.url;
+    }
+  })();
 
   return (
-    <section className="crm-progress no-drag" aria-label="CRM gather progress" aria-live="polite">
+    <section className="crm-progress no-drag" aria-label="Broker form gather progress" aria-live="polite">
       <div className="crm-progress-head">
         <span className="crm-progress-status" aria-hidden>
           {working ? (
@@ -69,7 +78,7 @@ export function CrmGatherPanel({ gather }: Props) {
           )}
         </span>
         <span className="crm-progress-headline">
-          {working ? gather.stage.label : "CRM brief ready"}
+          {working ? gather.stage.label : "Broker quote ready"}
         </span>
         <span className="crm-progress-pct meta">{gather.percent}%</span>
       </div>
@@ -83,6 +92,16 @@ export function CrmGatherPanel({ gather }: Props) {
         aria-label={gather.stage.label}
       >
         <i style={{ width: `${gather.percent}%` }} />
+      </div>
+
+      <div className="crm-progress-url meta" title={gather.url}>
+        {host}
+        {gather.brokerQuoteNumber ? (
+          <span className="crm-progress-quote">
+            {" "}
+            · New Quote received. Quote number: {gather.brokerQuoteNumber}
+          </span>
+        ) : null}
       </div>
 
       <ol className="crm-progress-steps">

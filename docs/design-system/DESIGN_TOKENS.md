@@ -20,6 +20,11 @@ Single source of truth: `src/design-system/tokens.css` (primitives) and `src/des
 | Teal | `#0F9C8A` | `--wi-teal` (Navigator / secondary agents) |
 | Soft Teal | `#D5F5EF` | `--wi-soft-teal` |
 | White | `#FFFFFF` | `--wi-white` |
+| Fun Orange | `#FF8B4A` | `--wi-fun-orange` (specialist avatars) |
+| Fun Yellow | `#F0C94D` | `--wi-fun-yellow` |
+| Fun Green | `#3ECF8E` | `--wi-fun-green` |
+| Fun Violet | `#8B7CFF` | `--wi-fun-violet` |
+| Fun Magenta | `#F062A8` | `--wi-fun-magenta` |
 
 ### Dark theme primitives
 

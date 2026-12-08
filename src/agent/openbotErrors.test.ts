@@ -15,4 +15,9 @@ assert(
   "passthrough",
 );
 
+const writer = formatOpenBotError(
+  "Failed to create session: thread-store conflict: thread abc already has an active writer",
+);
+assert(writer.toLowerCase().includes("fresh session"), "maps writer conflict");
+
 console.log("openbotErrors.test.ts OK");

@@ -6,6 +6,7 @@ import {
   type OpenBotBrowserTab,
   type OpenBotConversationSnapshot,
 } from "../agent/openbotBridge";
+import { withBrowserAutomationPremise } from "../agent/browserAutomationPremise";
 import { classifyHubIntent, seedBrowserUrlForIntent } from "../agent/intentRouting";
 import { formatOpenBotError } from "../agent/openbotErrors";
 import { parseVoiceeShortcut } from "../agent/voiceeShortcuts";
@@ -32,13 +33,21 @@ import {
   nextPresentation,
 } from "../machines/presentation";
 import {
+  DEMO_INTAKE_URL,
+  buildIntakeNavPrompt,
+  extractBrokerQuoteNumber,
+} from "../state/brokerForm";
+import {
+  buildBrokerPayload,
   emptyGatherProfile,
   fixtureForPhone,
   initialCrmGather,
   insightsAfterStage,
   profileAfterStage,
   quotesAfterStage,
+  type CrmFixture,
   type CrmGatherSnapshot,
+  type CrmGatherStage,
   type CrmGatherStageId,
 } from "../state/crmScrapeSimulation";
 import {
@@ -52,14 +61,29 @@ import {
   type ExecutionAgent,
 } from "../state/executionAgents";
 import {
+  isReservedAgentColor,
   normalizeBotList,
+  occupiedAgentColors,
+  pickNextAgentColor,
   splitMainAndSubBots,
   statusFromAgentUI,
   type AgentExecStatus,
+  type BotAvatarColor,
   type OpenBotBotSummary,
 } from "../state/openBotBots";
 import {
+  createBotCloudFirst,
+  deleteBotCloudFirst,
+  isHubBot,
+  reconcileFromCloud,
+  updateBotCloudFirst,
+  upsertLocalSpecialistToCloud,
+  type LocalBotOps,
+} from "../state/botCatalogSync";
+import { rematchSpecialistColors } from "../state/toolbarPresentation";
+import {
   agentWorkspace,
+  agentsWorkspace,
   browserWorkspace,
   callsWorkspace,
   homeWorkspace,
@@ -69,6 +93,65 @@ import {
   type WorkspaceView,
 } from "../state/workspaceNavigation";
 import { useSpeechRecognition } from "./useSpeechRecognition";
+
+function localBotOps(): LocalBotOps {
+  return {
+    listBots: async () => normalizeBotList(await window.voiceeAgent!.listBots()),
+    createBot: async (input) => {
+      if (!window.voiceeAgent?.createBot) return null;
+      try {
+        return normalizeBotList([await window.voiceeAgent.createBot(input)])[0] ?? null;
+      } catch (err) {
+        if (input?.id && window.voiceeAgent.updateBot) {
+          return (
+            normalizeBotList([
+              await window.voiceeAgent.updateBot({
+                botId: input.id,
+                name: input.name,
+                role: input.role,
+                description: input.description,
+                avatarColor: input.avatarColor,
+                avatarShape: input.avatarShape,
+              }),
+            ])[0] ?? null
+          );
+        }
+        throw err;
+      }
+    },
+    updateBot: async (input) => {
+      if (!window.voiceeAgent?.updateBot) return null;
+      return normalizeBotList([await window.voiceeAgent.updateBot(input)])[0] ?? null;
+    },
+    deleteBot: async (botId) => {
+      if (!window.voiceeAgent?.deleteBot) return;
+      await window.voiceeAgent.deleteBot(botId);
+    },
+  };
+}
+
+/** Keep specialist colors unique (and off reserved hub/nav tints); persist diffs. */
+async function syncDistinctBotColors(
+  listed: OpenBotBotSummary[],
+  hubId: string | null,
+): Promise<OpenBotBotSummary[]> {
+  const rematched = rematchSpecialistColors(listed, hubId);
+  const prevById = new Map(listed.map((b) => [b.id, b]));
+  if (!window.voiceeAgent?.updateBot) return rematched;
+  for (const bot of rematched) {
+    const prev = prevById.get(bot.id);
+    if (!prev || prev.avatarColor === bot.avatarColor) continue;
+    try {
+      await window.voiceeAgent.updateBot({
+        botId: bot.id,
+        avatarColor: bot.avatarColor,
+      });
+    } catch {
+      // Display rematch still applies if persist fails.
+    }
+  }
+  return rematched;
+}
 
 export type ChatTurn = {
   key: string;
@@ -119,8 +202,10 @@ export function useCompanionSession() {
       text: "Ask me anything. Use Calls to dial, or send a link and I’ll browse for you.",
     },
   ]);
-  /** Dynamic sidebar executors (Navigator, …) that act and report back to the hub. */
-  const [executors, setExecutors] = useState<ExecutionAgent[]>([]);
+  /** Sidebar executors — Navigator stays pinned idle until a browse task runs. */
+  const [executors, setExecutors] = useState<ExecutionAgent[]>(() => [
+    createNavigatorAgent(Date.now(), "idle"),
+  ]);
   const [agentState, setAgentState] = useState<AgentUIState>("idle");
   const [agentReply, setAgentReply] = useState("Ready — ask Brokee, or open Calls to dial.");
   const [command, setCommand] = useState("");
@@ -139,6 +224,8 @@ export function useCompanionSession() {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [profileGen, setProfileGen] = useState(0);
   const [crmGather, setCrmGather] = useState<CrmGatherSnapshot | null>(null);
+  /** Sticky quote from the confirmation screen — survives gather teardown. */
+  const [brokerQuoteNumber, setBrokerQuoteNumber] = useState<string | null>(null);
   const [bots, setBots] = useState<OpenBotBotSummary[]>([]);
   const [mainBotId, setMainBotId] = useState<string | null>(null);
   const [activeBotId, setActiveBotId] = useState<string | null>(null);
@@ -173,16 +260,47 @@ export function useCompanionSession() {
   const pendingNavigatorResultRef = useRef<string | null>(null);
   /** Last assistant text already mirrored into the Brokee hub chat (dedupe). */
   const lastHubAgentRef = useRef("");
+  /**
+   * Bot id the user explicitly messaged this turn.
+   * Specialist side-channel replies (e.g. Brokee briefing Reviewer) must not land in hub chat.
+   */
+  const pendingReplyBotIdRef = useRef<string | null>(null);
   /** True only while the current hub turn should stage replies via Navigator. */
   const navTurnActiveRef = useRef(false);
   const navHubAnnouncedRef = useRef(false);
+  /**
+   * Background on-call Navigator form fill — must not lock the hub composer.
+   * Holds enough context to finish gather stages when the confirmation quote arrives.
+   */
+  const backgroundNavRef = useRef(false);
+  /** Prevents re-queuing intake when call.state patches re-render the same call id. */
+  const intakeCallIdRef = useRef<string | null>(null);
+  /** Warm intake URL once the call answers (before LLM) so fill starts faster. */
+  const browserWarmedCallIdRef = useRef<string | null>(null);
+  /** Poll confirmation page until quote appears (LLM often finishes before submit lands). */
+  const quotePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** True after first non-empty transcription chunk for the active call. */
+  const transcriptLiveRef = useRef(false);
+  const [transcriptLive, setTranscriptLive] = useState(false);
+  const pendingBrokerFormRef = useRef<{
+    gen: number;
+    callId: string;
+    phone: string;
+    fixture: CrmFixture;
+    stages: CrmGatherStage[];
+    completed: CrmGatherStageId[];
+    bestQuoteId: string;
+    settled: boolean;
+  } | null>(null);
   const busyWatchRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeBotIdRef = useRef<string | null>(null);
   const mainBotIdRef = useRef<string | null>(null);
+  const botsRef = useRef<OpenBotBotSummary[]>([]);
   const activeTurnBotIdRef = useRef<string | null>(null);
   const busyRef = useRef(false);
   activeBotIdRef.current = activeBotId;
   mainBotIdRef.current = mainBotId;
+  botsRef.current = bots;
   activeTurnBotIdRef.current = activeTurnBotId;
   busyRef.current = busy;
 
@@ -317,6 +435,220 @@ export function useCompanionSession() {
     [pushChat, speakReplies],
   );
 
+  const clearQuotePoll = useCallback(() => {
+    if (quotePollTimerRef.current) {
+      clearInterval(quotePollTimerRef.current);
+      quotePollTimerRef.current = null;
+    }
+  }, []);
+
+  /**
+   * Apply confirmation quote onto the live call gather + customer card.
+   * Never publishes "quote not found" until allowMissingQuote — form submit can lag the LLM turn.
+   */
+  const settleBrokerFormFromReply = useCallback(
+    async (
+      reply: string,
+      opts?: { final?: boolean; allowMissingQuote?: boolean; forceQuote?: string | null },
+    ) => {
+      const pending = pendingBrokerFormRef.current;
+      if (!pending || pending.settled) return false;
+      if (scrapeGenRef.current !== pending.gen) return false;
+
+      let quote =
+        (opts?.forceQuote ? opts.forceQuote : null) || extractBrokerQuoteNumber(reply);
+
+      if (!quote) {
+        try {
+          const page = await window.voiceeAgent?.readActivePageText?.();
+          const pageText = typeof page?.text === "string" ? page.text : "";
+          if (pageText) {
+            quote = extractBrokerQuoteNumber(pageText);
+            if (quote) {
+              pushNavigatorLog(
+                "system",
+                `Scraped confirmation quote from page: ${quote}`,
+              );
+            }
+          }
+        } catch {
+          // Page scrape is best-effort.
+        }
+      }
+
+      if (!quote) {
+        if (reply.trim()) pushNavigatorLog("agent", reply);
+        // Still filling / submitting — keep waiting (caller may start poll).
+        if (!opts?.allowMissingQuote) return false;
+      }
+
+      clearQuotePoll();
+      pending.settled = true;
+      const { callId, phone, fixture, stages, bestQuoteId } = pending;
+      const completed: CrmGatherStageId[] = [
+        ...new Set<CrmGatherStageId>([
+          ...pending.completed,
+          "submit_form",
+          "read_quote",
+          "done",
+        ]),
+      ];
+      const doneStage = stages.find((s) => s.id === "done") || stages[stages.length - 1]!;
+      const quoteForUi = quote;
+      if (quoteForUi) setBrokerQuoteNumber(quoteForUi);
+
+      setCrmGather({
+        active: true,
+        callId,
+        phone,
+        stageIndex: stages.length - 1,
+        stage: doneStage,
+        stages,
+        percent: 100,
+        url: doneStage.url,
+        title: doneStage.title,
+        completedIds: completed,
+        brokerQuoteNumber: quoteForUi,
+      });
+      setProfile(profileAfterStage(phone, completed, fixture, quoteForUi));
+      setQuotes(quotesAfterStage(completed, fixture));
+      setInsights(insightsAfterStage(callId, completed, fixture));
+      setCompare({
+        contactId: fixture.profile.contactId || phone,
+        quotes: fixture.quotes,
+        bestId: bestQuoteId,
+        rationale: "Carrier comparison after Navigator broker form submit.",
+        simulated: true,
+      });
+      setProfileGen((g) => g + 1);
+
+      const summary = quoteForUi
+        ? `new quote received: ${quoteForUi}`
+        : `${fixture.profile.fullName || "Customer"} brief ready — form submitted, quote not found on confirmation.`;
+      if (reply.trim()) pushNavigatorLog("agent", reply);
+      pushNavigatorLog("agent", summary);
+      flushNavigatorResultToHub(summary, { final: false });
+      setAgentReply(summary);
+
+      const timer = setTimeout(() => {
+        if (scrapeGenRef.current !== pending.gen) return;
+        setCrmGather((prev) => (prev ? { ...prev, active: false } : null));
+        setExecutors((prev) =>
+          prev.map((e) =>
+            e.id === NAVIGATOR_ID ? withExecutionStatus(e, "idle") : e,
+          ),
+        );
+        backgroundNavRef.current = false;
+        navTurnActiveRef.current = false;
+        pendingBrokerFormRef.current = null;
+      }, 900);
+      scrapeTimersRef.current.push(timer);
+      return true;
+    },
+    [clearQuotePoll, flushNavigatorResultToHub, pushNavigatorLog],
+  );
+
+  /** Keep scraping the confirmation page until a quote appears (or timeout). */
+  const beginQuoteConfirmationPoll = useCallback(
+    (seedReply: string) => {
+      const pending = pendingBrokerFormRef.current;
+      if (!pending || pending.settled) return;
+      if (quotePollTimerRef.current) return;
+
+      const gen = pending.gen;
+      const { callId, phone, stages } = pending;
+      const readStage =
+        stages.find((s) => s.id === "read_quote") ||
+        stages.find((s) => s.id === "submit_form") ||
+        stages[stages.length - 1]!;
+
+      if (!pending.completed.includes("submit_form")) {
+        pending.completed.push("submit_form");
+      }
+      if (!pending.completed.includes("read_quote")) {
+        pending.completed.push("read_quote");
+      }
+
+      setCrmGather({
+        active: true,
+        callId,
+        phone,
+        stageIndex: Math.max(
+          0,
+          stages.findIndex((s) => s.id === readStage.id),
+        ),
+        stage: readStage,
+        stages,
+        percent: readStage.percent,
+        url: readStage.url,
+        title: readStage.title,
+        completedIds: [...pending.completed],
+        brokerQuoteNumber: null,
+      });
+      pushNavigatorLog(
+        "system",
+        "Waiting for form submission / confirmation quote on the page…",
+      );
+      setAgentReply("Waiting for form confirmation…");
+      setExecutors((prev) =>
+        prev.map((e) =>
+          e.id === NAVIGATOR_ID ? withExecutionStatus(e, "running") : e,
+        ),
+      );
+
+      let attempts = 0;
+      const maxAttempts = 40; // ~60s @ 1.5s
+      const tick = () => {
+        void (async () => {
+          const live = pendingBrokerFormRef.current;
+          if (!live || live.settled || scrapeGenRef.current !== gen) {
+            clearQuotePoll();
+            return;
+          }
+          attempts += 1;
+          const latest =
+            pendingNavigatorResultRef.current ||
+            lastAssistantRef.current ||
+            seedReply;
+          const settled = await settleBrokerFormFromReply(latest, {
+            final: true,
+            allowMissingQuote: false,
+          });
+          if (settled) return;
+          if (attempts >= maxAttempts) {
+            clearQuotePoll();
+            pushNavigatorLog(
+              "system",
+              "Timed out waiting for confirmation quote on the page.",
+            );
+            void settleBrokerFormFromReply(latest, {
+              final: true,
+              allowMissingQuote: true,
+            });
+          }
+        })();
+      };
+
+      tick();
+      quotePollTimerRef.current = setInterval(tick, 1500);
+    },
+    [clearQuotePoll, pushNavigatorLog, settleBrokerFormFromReply],
+  );
+
+  const trySettleOrWaitForQuote = useCallback(
+    (reply: string) => {
+      void settleBrokerFormFromReply(reply, { final: true, allowMissingQuote: false }).then(
+        (settled) => {
+          if (settled) return;
+          const pending = pendingBrokerFormRef.current;
+          if (!pending || pending.settled) return;
+          beginQuoteConfirmationPoll(reply);
+        },
+      );
+    },
+    [beginQuoteConfirmationPoll, settleBrokerFormFromReply],
+  );
+
   const finishLocal = useCallback(
     (reply: string) => {
       setAgentReply(reply);
@@ -382,6 +714,20 @@ export function useCompanionSession() {
               enableTranscription: true,
               transcriptionConsent: true,
             });
+            // Telephony first — reset CRM/intake gates; never start Navigator here.
+            setLines([]);
+            partialsRef.current = {};
+            transcriptLiveRef.current = false;
+            setTranscriptLive(false);
+            answeredAtRef.current = null;
+            intakeCallIdRef.current = null;
+            pendingBrokerFormRef.current = null;
+            backgroundNavRef.current = false;
+            clearQuotePoll();
+            pendingReplyBotIdRef.current = null;
+            pendingNavigatorResultRef.current = null;
+            setCrmGather(null);
+            setBrokerQuoteNumber(null);
             setCall(started);
             setTerminalCall(null);
             callStartRef.current = Date.parse(started.createdAt) || Date.now();
@@ -392,6 +738,19 @@ export function useCompanionSession() {
             enableTranscription: true,
             transcriptionConsent: true,
           });
+          setLines([]);
+          partialsRef.current = {};
+          transcriptLiveRef.current = false;
+          setTranscriptLive(false);
+          answeredAtRef.current = null;
+          intakeCallIdRef.current = null;
+          pendingBrokerFormRef.current = null;
+          backgroundNavRef.current = false;
+          clearQuotePoll();
+          pendingReplyBotIdRef.current = null;
+          pendingNavigatorResultRef.current = null;
+          setCrmGather(null);
+          setBrokerQuoteNumber(null);
           setCall(started);
           setTerminalCall(null);
           callStartRef.current = Date.parse(started.createdAt) || Date.now();
@@ -439,13 +798,35 @@ export function useCompanionSession() {
         }
       }
     },
-    [call, client, finishLocal],
+    [call, client, clearQuotePoll, finishLocal],
   );
 
   const runCommand = useCallback(
     async (raw: string, targetBotId?: string | null) => {
       const text = raw.trim();
       if (!text) return;
+
+      // Telephony must always fire — never block dial/mute/hangup behind OpenBot busy.
+      const telephony = parseVoiceeShortcut(text);
+      if (telephony) {
+        setError(null);
+        setCommand("");
+        pushChat("user", text, "main");
+        try {
+          if (await runVoiceeShortcut(text)) {
+            await syncActive(client);
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          setError(msg);
+          setAgentState("error");
+          pushChat("agent", msg, "main");
+          setBusy(false);
+          setListening(false);
+        }
+        return;
+      }
+
       if (busyRef.current) {
         pushChat(
           "agent",
@@ -461,14 +842,16 @@ export function useCompanionSession() {
       pushChat("user", text, "main");
       setAgentState("thinking");
       pendingNavigatorResultRef.current = null;
+      pendingReplyBotIdRef.current = null;
       lastHubAgentRef.current = "";
       navHubAnnouncedRef.current = false;
 
       const intent = classifyHubIntent(text);
       navTurnActiveRef.current = intent === "navigation";
       if (intent === "navigation") {
-        // Spawn sidebar Navigator immediately — OpenBot still executes; browser events refine status.
-        ensureNavigator(`Task: ${text}`);
+        // Stage Navigator quietly — never steal focus from the current workspace.
+        // Live browser only appears when the user clicks the Navigator icon.
+        ensureNavigator(`Task: ${text}`, true);
         navHubAnnouncedRef.current = true;
       }
 
@@ -513,6 +896,7 @@ export function useCompanionSession() {
           setMainBotId(id);
         }
         setActiveBotId(id);
+        pendingReplyBotIdRef.current = id;
         setBotStatuses((prev) => ({ ...prev, [id]: "running" }));
 
         // Unpause first (interrupt leaves the OpenBot mailbox paused). Main IPC also does this.
@@ -520,7 +904,10 @@ export function useCompanionSession() {
           await agent.setQueuePaused({ botId: id, paused: false });
         }
 
-        await agent.sendMessage({ botId: id, text });
+        // Navigation / browser-automation turns always carry the speed premise.
+        const outbound =
+          intent === "navigation" ? withBrowserAutomationPremise(text) : text;
+        await agent.sendMessage({ botId: id, text: outbound });
 
         // Seed browser AFTER the turn is queued — never block sendMessage on page load
         // (Gmail/etc can hang loadURL for a long time).
@@ -582,6 +969,7 @@ export function useCompanionSession() {
     };
     if (!botId || !activeTurnId || !window.voiceeAgent) {
       // Unlock even when turn id was lost (HMR / missed turn-started).
+      pendingReplyBotIdRef.current = null;
       unlockComposer({ agentState: "idle" });
       clearNavigatorBadge();
       setActiveTurnId(null);
@@ -590,6 +978,7 @@ export function useCompanionSession() {
     }
     try {
       await window.voiceeAgent.interrupt({ botId, turnId: activeTurnId });
+      pendingReplyBotIdRef.current = null;
       unlockComposer({ agentState: "idle" });
       setActiveTurnId(null);
       setActiveTurnBotId(null);
@@ -598,6 +987,7 @@ export function useCompanionSession() {
       pushChat("agent", "Cancelled — the call was left untouched.", "main");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      pendingReplyBotIdRef.current = null;
       unlockComposer({ agentState: "idle" });
       clearNavigatorBadge();
     }
@@ -651,6 +1041,8 @@ export function useCompanionSession() {
               listed = normalizeBotList(await window.voiceeAgent.listBots());
             }
           }
+          listed = await reconcileFromCloud(client, localBotOps(), { mainBotId: bot.id });
+          listed = await syncDistinctBotColors(listed, bot.id);
           if (!cancelled) setBots(listed);
         }
       } catch {
@@ -675,8 +1067,20 @@ export function useCompanionSession() {
 
       switch (evt.type) {
         case "bots-changed": {
-          const listed = normalizeBotList(evt.bots);
+          const listed = rematchSpecialistColors(
+            normalizeBotList(evt.bots),
+            mainBotIdRef.current,
+          );
+          const prevIds = new Set(botsRef.current.map((b) => b.id));
           setBots(listed);
+          void syncDistinctBotColors(listed, mainBotIdRef.current);
+          // Tool-created specialists (openbot.create_agent) — upsert into hub catalog.
+          for (const bot of listed) {
+            if (prevIds.has(bot.id) || isHubBot(bot)) continue;
+            void upsertLocalSpecialistToCloud(client, bot).catch(() => {
+              // Offline / auth — local bot remains; next boot reconcile seeds if needed.
+            });
+          }
           break;
         }
         case "turn-started": {
@@ -684,9 +1088,11 @@ export function useCompanionSession() {
           setActiveTurnId(typeof evt.turnId === "string" ? evt.turnId : null);
           setActiveTurnBotId(turnBot);
           setAgentState("thinking");
-          setBusy(true);
-          // Live turns can run long — keep a generous unlock safety net.
-          armBusyWatch(180_000);
+          // On-call broker form fill runs in the background — keep the call composer free.
+          if (!backgroundNavRef.current) {
+            setBusy(true);
+            armBusyWatch(180_000);
+          }
           if (turnBot) {
             setBotStatuses((prev) => ({ ...prev, [turnBot]: "running" }));
           }
@@ -695,12 +1101,30 @@ export function useCompanionSession() {
         case "turn-completed": {
           const turnBot =
             activeTurnBotIdRef.current || evtBotId || activeBotIdRef.current || mainBotIdRef.current;
-          unlockComposer({ agentState: "idle" });
-          setActiveTurnId(null);
-          setActiveTurnBotId(null);
+          const expected = pendingReplyBotIdRef.current;
+          const isExpectedTurn = !expected || !evtBotId || evtBotId === expected;
           if (turnBot) {
             setBotStatuses((prev) => ({ ...prev, [turnBot]: "completed" }));
           }
+          // Specialist side-turns (Brokee → send_message fan-out) must not unlock the hub turn.
+          if (!isExpectedTurn) break;
+
+          const wasBackgroundBroker = backgroundNavRef.current && !!pendingBrokerFormRef.current;
+          const stagedReply =
+            pendingNavigatorResultRef.current || lastAssistantRef.current || "";
+          if (wasBackgroundBroker) {
+            // LLM turn may finish before Submit lands — wait/poll for the real quote.
+            trySettleOrWaitForQuote(stagedReply || "");
+            setAgentState("idle");
+            setActiveTurnId(null);
+            setActiveTurnBotId(null);
+            break;
+          }
+
+          pendingReplyBotIdRef.current = null;
+          unlockComposer({ agentState: "idle" });
+          setActiveTurnId(null);
+          setActiveTurnBotId(null);
           // Only this turn's navigation intent stages via Navigator — leftover tabs must not steal Q&A.
           const wasNavTurn = navTurnActiveRef.current;
           const staged =
@@ -725,13 +1149,40 @@ export function useCompanionSession() {
         case "conversation": {
           const snapshot = evt.snapshot as OpenBotConversationSnapshot | undefined;
           if (!snapshot) break;
+          const replyBotId =
+            (typeof snapshot.botId === "string" && snapshot.botId) ||
+            (typeof evtBotId === "string" ? evtBotId : null);
+          const expectedBotId = pendingReplyBotIdRef.current || mainBotIdRef.current;
+          // Drop specialist readiness / brief replies that aren't the bot the user messaged.
+          if (expectedBotId && replyBotId && replyBotId !== expectedBotId) {
+            break;
+          }
           if (snapshot.activeTurnId) setActiveTurnId(snapshot.activeTurnId);
-          if (snapshot.botId) setActiveTurnBotId(snapshot.botId);
+          if (replyBotId) setActiveTurnBotId(replyBotId);
           const reply = latestAssistantText(snapshot);
           const streaming = isAssistantStreaming(snapshot);
           if (reply && reply !== lastAssistantRef.current) {
             lastAssistantRef.current = reply;
             setAgentReply(reply);
+            // On-call broker form: mine confirmation quote from Navigator's reply.
+            if (backgroundNavRef.current && pendingBrokerFormRef.current) {
+              ensureNavigator(undefined, true);
+              pendingNavigatorResultRef.current = reply;
+              if (!streaming) {
+                // Only settle when a quote is present; otherwise keep waiting for submit.
+                const hasQuote = !!extractBrokerQuoteNumber(reply);
+                if (hasQuote) {
+                  void settleBrokerFormFromReply(reply, { final: true });
+                } else if (!snapshot.activeTurnId) {
+                  trySettleOrWaitForQuote(reply);
+                } else {
+                  pushNavigatorLog("agent", reply);
+                }
+              } else {
+                pushNavigatorLog("agent", reply);
+              }
+              break;
+            }
             // Generic Brokee answers never route through a sub-agent — only explicit nav turns.
             if (navTurnActiveRef.current) {
               ensureNavigator(undefined, true);
@@ -761,15 +1212,27 @@ export function useCompanionSession() {
           const tabs = (evt.tabs as OpenBotBrowserTab[]) || [];
           const hadTabs = browserTabsRef.current.length > 0;
           browserTabsRef.current = tabs;
-          setBrowserTabs(tabs);
+          setBrowserTabs((prev) => {
+            if (
+              prev.length === tabs.length &&
+              prev.every(
+                (tab, i) =>
+                  tab.id === tabs[i]?.id &&
+                  tab.url === tabs[i]?.url &&
+                  tab.title === tabs[i]?.title &&
+                  tab.loading === tabs[i]?.loading,
+              )
+            ) {
+              return prev;
+            }
+            return tabs;
+          });
           const loading = tabs.some((t) => t.loading);
           if (tabs.length === 0) {
             setBrowser("idle");
             setBrowserProgress(null);
             setBrowserReveal(false);
-            if (workspaceRef.current.type === "browser") {
-              setWorkspace(homeWorkspace());
-            }
+            // Stay on whatever lane the user chose — never yank focus when tabs clear.
             if (hadTabs) {
               setExecutors((prev) =>
                 prev.map((e) =>
@@ -783,15 +1246,42 @@ export function useCompanionSession() {
             const active =
               tabs.find((t) => t.id === evt.activeTabId) || tabs[tabs.length - 1];
             const hint = active?.title || active?.url || "Browsing…";
+            // Background only — badge/log update, no workspace or focus change.
             ensureNavigator(hadTabs ? undefined : `Navigating: ${hint}`, true);
-            setBrowser(loading ? "navigating" : "reading");
-            setBrowserProgress({
-              actionId: active?.id || "browser",
-              phase: loading ? "navigating" : "reading",
-              message: hint,
-              percent: loading ? 40 : 100,
-              url: active?.url,
-              title: active?.title,
+            const phase = loading ? "navigating" : "reading";
+            setBrowser((prev) => (prev === phase ? prev : phase));
+            setBrowserProgress((prev) => {
+              const next = {
+                actionId: active?.id || "browser",
+                phase: phase as "navigating" | "reading",
+                message: hint,
+                percent: loading ? 40 : 100,
+                url: active?.url,
+                title: active?.title,
+              };
+              if (
+                prev &&
+                prev.actionId === next.actionId &&
+                prev.phase === next.phase &&
+                prev.message === next.message &&
+                prev.url === next.url &&
+                prev.title === next.title &&
+                prev.percent === next.percent
+              ) {
+                return prev;
+              }
+              // While loading flaps, keep a stable hint so the Navigator header
+              // doesn't reflow the WebContentsView slot on every title tick.
+              if (
+                prev &&
+                prev.actionId === next.actionId &&
+                prev.url === next.url &&
+                prev.phase === "navigating" &&
+                next.phase === "navigating"
+              ) {
+                return prev;
+              }
+              return next;
             });
           }
           break;
@@ -843,10 +1333,13 @@ export function useCompanionSession() {
     return unsub;
     // Stable subscription — bot ids read via refs so we never miss turn-completed.
   }, [
+    client,
     pushChat,
     speakReplies,
     ensureNavigator,
     pushNavigatorLog,
+    settleBrokerFormFromReply,
+    trySettleOrWaitForQuote,
     flushNavigatorResultToHub,
     armBusyWatch,
     unlockComposer,
@@ -858,6 +1351,11 @@ export function useCompanionSession() {
   }, []);
 
   useEffect(() => {
+    // Navigator host: never smooth-scroll (layout jitter blinks the overlay).
+    if (workspace.type === "browser") {
+      chatEndRef.current?.scrollIntoView({ behavior: "auto", block: "nearest" });
+      return;
+    }
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [chat, workspace]);
 
@@ -869,7 +1367,7 @@ export function useCompanionSession() {
   const callActive = !!(call && !["TERMINATED", "FAILED"].includes(call.state));
   const browserHostActive = browserTabs.length > 0;
   const navigatorAgent = executors.find((e) => e.id === NAVIGATOR_ID) ?? null;
-  /** Live browser view only when the user opens the Navigator workspace. */
+  /** Live browser view only when the user explicitly opens the Navigator workspace. */
   const browserVisible = browserHostActive && workspace.type === "browser";
   // Activity badge ONLY while the Navigator executor is actively working —
   // leftover browser tabs / hub busy must not leave a blue "online" dot.
@@ -879,10 +1377,12 @@ export function useCompanionSession() {
       : "idle";
 
   useEffect(() => {
-    if (!browserVisible) {
+    // Only tear down the overlay when leaving the Navigator lane.
+    // Clearing on browserVisible flaps (tab loading) hid/showed the view and blinked.
+    if (workspace.type !== "browser") {
       void window.companion?.setBrowserOverlayBounds?.(null);
     }
-  }, [browserVisible]);
+  }, [workspace.type]);
 
   useEffect(() => {
     const callTerminal = !callActive && !!terminalCall;
@@ -919,19 +1419,54 @@ export function useCompanionSession() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callActive]);
 
+  // Warm the intake page as soon as the call answers — no LLM yet, dial stays free.
+  useEffect(() => {
+    if (!callActive || !call?.id) {
+      browserWarmedCallIdRef.current = null;
+      return;
+    }
+    if (call.state !== "ESTABLISHED") return;
+    if (browserWarmedCallIdRef.current === call.id) return;
+    browserWarmedCallIdRef.current = call.id;
+    const agent = window.voiceeAgent;
+    if (!agent?.openBrowser) return;
+    void agent
+      .openBrowser(DEMO_INTAKE_URL, { fresh: true })
+      .then(() =>
+        pushNavigatorLog("system", `Warmed intake browser · ${DEMO_INTAKE_URL}`),
+      )
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        pushNavigatorLog("system", `Intake browser warm failed: ${msg}`);
+      });
+  }, [callActive, call?.id, call?.state, pushNavigatorLog]);
+
   useEffect(() => {
     const clearScrapeTimers = () => {
       for (const timer of scrapeTimersRef.current) clearTimeout(timer);
       scrapeTimersRef.current = [];
     };
 
-    if (!callActive || !call) {
+    if (!callActive || !call?.id) {
       clearScrapeTimers();
+      clearQuotePoll();
       scrapeGenRef.current += 1;
+      intakeCallIdRef.current = null;
+      pendingBrokerFormRef.current = null;
+      backgroundNavRef.current = false;
+      transcriptLiveRef.current = false;
+      setTranscriptLive(false);
       setCrmGather(null);
       // Keep CRM brief (profile / quotes / insights) after hangup.
       return;
     }
+
+    // Telephony stays exclusive until the call is live AND transcript is flowing.
+    // Dial / RINGING / media attach must never contend with browser or LLM IPC.
+    if (call.state !== "ESTABLISHED" || !transcriptLive) return;
+
+    // One intake per call — ignore later patches.
+    if (intakeCallIdRef.current === call.id) return;
 
     const phone =
       (call.direction || "OUTBOUND") === "INBOUND"
@@ -939,29 +1474,56 @@ export function useCompanionSession() {
         : call.destination || call.callerId;
     if (!phone) return;
 
+    intakeCallIdRef.current = call.id;
     const callId = call.id;
     const gen = ++scrapeGenRef.current;
     clearScrapeTimers();
     profileReqRef.current += 1;
 
     const fixture = fixtureForPhone(phone);
-    const customerHint = fixture.profile.fullName || undefined;
-    const gather0 = initialCrmGather(callId, phone, customerHint);
+    const gather0 = initialCrmGather(callId, phone, fixture);
     const stages = gather0.stages;
+    const payload = buildBrokerPayload(phone, fixture);
+    const earlyStageIds: CrmGatherStageId[] = [
+      "open_form",
+      "fill_name",
+      "fill_dob",
+      "fill_phone",
+    ];
+
+    const bestQuoteId = fixture.quotes.reduce((best, q) => {
+      const bestQ = fixture.quotes.find((x) => x.id === best) || fixture.quotes[0];
+      return q.premiumMonthly < (bestQ?.premiumMonthly ?? Infinity) ? q.id : best;
+    }, fixture.quotes[0]?.id || "");
+
+    pendingBrokerFormRef.current = {
+      gen,
+      callId,
+      phone,
+      fixture,
+      stages,
+      completed: [],
+      bestQuoteId,
+      settled: false,
+    };
 
     setProfile(emptyGatherProfile(phone));
     setQuotes([]);
     setInsights(null);
     setCompare(null);
+    setBrokerQuoteNumber(null);
     setCrmGather(gather0);
     setProfileGen((g) => g + 1);
 
-    ensureNavigator(`CRM lookup for ${phone}`);
-    pushNavigatorLog("system", `Gathering CRM data for ${phone}…`);
-    setWorkspace(callsWorkspace());
+    ensureNavigator(`Intake for ${phone}`, true);
+    pushNavigatorLog(
+      "system",
+      `Call live + transcript flowing — starting intake for ${phone}…`,
+    );
+    // Keep user on Calls; do not steal focus into the browser overlay.
     setBrowserReveal(false);
-    setPanelOpen(true);
 
+    const agent = window.voiceeAgent;
     const schedule = (ms: number, fn: () => void) => {
       const timer = setTimeout(() => {
         if (scrapeGenRef.current !== gen) return;
@@ -970,90 +1532,135 @@ export function useCompanionSession() {
       scrapeTimersRef.current.push(timer);
     };
 
-    const bestQuoteId = fixture.quotes.reduce((best, q) => {
-      const bestQ = fixture.quotes.find((x) => x.id === best) || fixture.quotes[0];
-      return q.premiumMonthly < (bestQ?.premiumMonthly ?? Infinity) ? q.id : best;
-    }, fixture.quotes[0]?.id || "");
-
-    let elapsed = 0;
-    const completed: CrmGatherStageId[] = [];
-
-    stages.forEach((stage, index) => {
-      elapsed += stage.durationMs;
-      schedule(elapsed, () => {
-        completed.push(stage.id);
-        const nextIndex = Math.min(index + 1, stages.length - 1);
-        const nextStage = stages[nextIndex] ?? stage;
-        const isDone = stage.id === "done";
-
-        setCrmGather({
-          active: true,
-          callId,
-          phone,
-          stageIndex: index,
-          stage: isDone ? stage : nextStage,
-          stages,
-          percent: stage.percent,
-          url: stage.url,
-          title: stage.title,
-          completedIds: [...completed],
-        });
-
-        pushNavigatorLog("agent", stage.detail);
-
-        setProfile(profileAfterStage(phone, completed, fixture));
-        setQuotes(quotesAfterStage(completed, fixture));
-        setInsights(insightsAfterStage(callId, completed, fixture));
-        if (completed.includes("quotes") || completed.includes("done")) {
-          setCompare({
-            contactId: fixture.profile.contactId || phone,
-            quotes: fixture.quotes,
-            bestId: bestQuoteId,
-            rationale: "Simulated carrier comparison from Navigator CRM scrape.",
-            simulated: true,
-          });
-        }
-        setProfileGen((g) => g + 1);
-
-        if (isDone) {
-          setExecutors((prev) =>
-            prev.map((e) =>
-              e.id === NAVIGATOR_ID ? withExecutionStatus(e, "completed") : e,
-            ),
-          );
-          const summary = `${fixture.profile.fullName || "Customer"} brief ready — ${
-            fixture.insights.topics.slice(0, 3).join(" · ") || "CRM synced"
-          }.`;
-          pushNavigatorLog("agent", summary);
-          flushNavigatorResultToHub(summary, { final: false });
-          setAgentReply(summary);
-          schedule(900, () => {
-            setCrmGather((prev) => (prev ? { ...prev, active: false } : null));
-            setExecutors((prev) =>
-              prev.map((e) =>
-                e.id === NAVIGATOR_ID ? withExecutionStatus(e, "idle") : e,
-              ),
-            );
-            navTurnActiveRef.current = false;
-          });
-        }
-      });
+    const policy = fixture.profile.currentPolicies?.[0];
+    const intakePrompt = buildIntakeNavPrompt({
+      targetUrl: DEMO_INTAKE_URL,
+      fullName: payload.fullName,
+      phoneNumber: payload.phoneNumber,
+      dateOfBirth: payload.dateOfBirth,
+      policyType: policy?.type ?? undefined,
+      carrier: policy?.carrier ?? undefined,
+      notes: fixture.profile.notes ?? undefined,
+      extraFields: {
+        "Relationship status": fixture.profile.relationshipStatus || "",
+        "Pending actions": (fixture.profile.pendingActions || []).join("; "),
+      },
     });
 
-    return () => {
-      clearScrapeTimers();
+    const applyEarlyStage = (stage: CrmGatherStage, index: number) => {
+      const pending = pendingBrokerFormRef.current;
+      if (!pending || pending.settled || pending.gen !== gen) return;
+      if (!pending.completed.includes(stage.id)) {
+        pending.completed.push(stage.id);
+      }
+      const completed = [...pending.completed];
+      const nextIndex = Math.min(index + 1, stages.length - 1);
+      const nextStage = stages[nextIndex] ?? stage;
+
+      // Card progress only — do not re-navigate; LLM owns the live tab.
+      setCrmGather({
+        active: true,
+        callId,
+        phone,
+        stageIndex: index,
+        stage: nextStage,
+        stages,
+        percent: stage.percent,
+        url: stage.url,
+        title: stage.title,
+        completedIds: completed,
+        brokerQuoteNumber: null,
+      });
+      pushNavigatorLog("agent", stage.detail);
+      setProfile(profileAfterStage(phone, completed, fixture, null));
+      setProfileGen((g) => g + 1);
     };
-  }, [
-    callActive,
-    call?.id,
-    call?.destination,
-    call?.callerId,
-    call?.direction,
-    terminalCall,
-    ensureNavigator,
-    pushNavigatorLog,
-    flushNavigatorResultToHub,
-  ]);
+
+    // Progressive call-card stages — fully async, never blocks dial/hangup.
+    let elapsed = 0;
+    stages.forEach((stage, index) => {
+      if (!earlyStageIds.includes(stage.id) || stage.durationMs <= 0) return;
+      elapsed += stage.durationMs;
+      schedule(elapsed, () => applyEarlyStage(stage, index));
+    });
+
+    // Mirror submit/read stages while LLM works (settlement comes from agent reply).
+    schedule(elapsed + 200, () => {
+      const pending = pendingBrokerFormRef.current;
+      if (!pending || pending.settled || pending.gen !== gen) return;
+      const submitStage = stages.find((s) => s.id === "submit_form");
+      const readStage = stages.find((s) => s.id === "read_quote");
+      if (!submitStage) return;
+      if (!pending.completed.includes("submit_form")) {
+        pending.completed.push("submit_form");
+      }
+      setCrmGather({
+        active: true,
+        callId,
+        phone,
+        stageIndex: stages.findIndex((s) => s.id === "submit_form"),
+        stage: readStage || submitStage,
+        stages,
+        percent: submitStage.percent,
+        url: submitStage.url,
+        title: submitStage.title,
+        completedIds: [...pending.completed],
+        brokerQuoteNumber: null,
+      });
+      pushNavigatorLog("agent", submitStage.detail);
+      setProfile(profileAfterStage(phone, pending.completed, fixture, null));
+      setProfileGen((g) => g + 1);
+    });
+
+    // Background Navigator — never flips hub busy / never awaits page load.
+    backgroundNavRef.current = true;
+    navTurnActiveRef.current = true;
+    setExecutors((prev) =>
+      prev.map((e) =>
+        e.id === NAVIGATOR_ID ? withExecutionStatus(e, "running") : e,
+      ),
+    );
+
+    const startNavigatorIntake = async () => {
+      if (!agent?.sendMessage) {
+        throw new Error("OpenBot agent bridge unavailable (run inside Electron).");
+      }
+      let id = mainBotIdRef.current || activeBotIdRef.current;
+      if (!id) {
+        const bot = (await agent.ensureDefaultBot()) as { id: string };
+        id = bot.id;
+        setMainBotId(id);
+      }
+      // Do not setActiveBotId / pendingReply for hub composer — this is a side channel.
+      if (agent.setQueuePaused) {
+        await agent.setQueuePaused({ botId: id, paused: false });
+      }
+      pushNavigatorLog(
+        "system",
+        "Queued LLM Navigator intake (background; telephony stays free)…",
+      );
+      // Page should already be warming from ESTABLISHED — only re-open if warm failed.
+      if (agent.openBrowser && browserWarmedCallIdRef.current !== callId) {
+        void agent.openBrowser(DEMO_INTAKE_URL, { fresh: true }).catch(() => undefined);
+        browserWarmedCallIdRef.current = callId;
+      }
+      await agent.sendMessage({ botId: id, text: intakePrompt });
+    };
+
+    // Fire-and-forget — never await in the React effect path.
+    void startNavigatorIntake().catch((err) => {
+      if (scrapeGenRef.current !== gen) return;
+      const msg = err instanceof Error ? err.message : String(err);
+      pushNavigatorLog("system", `Navigator intake failed: ${msg}`);
+      backgroundNavRef.current = false;
+      navTurnActiveRef.current = false;
+      setExecutors((prev) =>
+        prev.map((e) =>
+          e.id === NAVIGATOR_ID ? withExecutionStatus(e, "failed") : e,
+        ),
+      );
+    });
+  }, [callActive, call?.id, call?.state, transcriptLive, clearQuotePoll]);
 
   useEffect(() => {
     const unsub = connectEvents(
@@ -1184,6 +1791,10 @@ export function useCompanionSession() {
         const text = String(evt.data?.text || "");
         partialsRef.current[direction] = text;
         setTxState("streaming");
+        if (text.trim() && !transcriptLiveRef.current) {
+          transcriptLiveRef.current = true;
+          setTranscriptLive(true);
+        }
         setLines((prev) => {
           const without = prev.filter((l) => !(l.direction === direction && !l.final));
           return [
@@ -1205,6 +1816,10 @@ export function useCompanionSession() {
         const direction = String(evt.data?.direction || "TX");
         const text = String(evt.data?.text || "");
         delete partialsRef.current[direction];
+        if (text.trim() && !transcriptLiveRef.current) {
+          transcriptLiveRef.current = true;
+          setTranscriptLive(true);
+        }
         setLines((prev) => {
           const without = prev.filter((l) => !(l.direction === direction && !l.final));
           return [
@@ -1285,26 +1900,22 @@ export function useCompanionSession() {
 
   async function toggleMute() {
     if (!call) return;
-    setBusy(true);
+    // Never couple mute to hub busy — telephony stays independent of Navigator.
     try {
       if (call.muted) await client.unmute(call.id);
       else await client.mute(call.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
     }
   }
 
   async function hangup() {
     if (!call) return;
-    setBusy(true);
+    // Never couple hangup to hub busy — intake must not block ending the call.
     try {
       await client.hangup(call.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -1406,8 +2017,7 @@ export function useCompanionSession() {
   }
 
   function navigateBrowser() {
-    if (!browserHostActive && !navigatorAgent) return;
-    // Viewing Navigator must not restart it as "running".
+    // Explicit user gesture only — this is the sole path that reveals the live browser.
     ensureNavigator(undefined, false);
     setBrowserReveal(true);
     setWorkspace(browserWorkspace());
@@ -1422,25 +2032,130 @@ export function useCompanionSession() {
     navigateBot(id);
   }
 
+  async function updateBot(input: {
+    botId: string;
+    name?: string;
+    role?: string;
+    description?: string;
+    avatarColor?: BotAvatarColor;
+  }) {
+    if (!window.voiceeAgent?.updateBot) return null;
+    if (input.avatarColor) {
+      const taken = occupiedAgentColors(bots, input.botId);
+      if (taken.includes(input.avatarColor) || isReservedAgentColor(input.avatarColor)) {
+        setError("That color is already used by another agent.");
+        return null;
+      }
+    }
+    try {
+      const target = bots.find((b) => b.id === input.botId);
+      const updated = await updateBotCloudFirst(client, localBotOps(), {
+        ...input,
+        isHub: target ? isHubBot(target) : false,
+      });
+      if (updated) {
+        setBots((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      }
+      const listed = await syncDistinctBotColors(
+        normalizeBotList(await window.voiceeAgent.listBots()),
+        mainBotId,
+      );
+      setBots(listed);
+      return listed.find((b) => b.id === input.botId) || updated || null;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return null;
+    }
+  }
+
+  async function deleteBot(botId: string) {
+    if (!window.voiceeAgent?.deleteBot) return;
+    const target = bots.find((b) => b.id === botId);
+    if (target && isHubBot(target)) {
+      setError("The hub agent cannot be deleted.");
+      return;
+    }
+    try {
+      await deleteBotCloudFirst(client, localBotOps(), botId);
+      const listed = await syncDistinctBotColors(
+        normalizeBotList(await window.voiceeAgent.listBots()),
+        mainBotId,
+      );
+      setBots(listed);
+      if (activeBotId === botId) {
+        setActiveBotId(mainBotId);
+      }
+      if (workspace.type === "agent" && workspace.botId === botId) {
+        navigateHome();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+  }
+
+  async function createSpecialistBot(input: {
+    name: string;
+    role: string;
+    description: string;
+    avatarColor?: BotAvatarColor;
+  }): Promise<OpenBotBotSummary | null> {
+    if (!window.voiceeAgent?.createBot) return null;
+    setCreateBusy(true);
+    try {
+      const siblingColors = occupiedAgentColors(bots);
+      const avatarColor =
+        input.avatarColor &&
+        !isReservedAgentColor(input.avatarColor) &&
+        !siblingColors.includes(input.avatarColor)
+          ? input.avatarColor
+          : pickNextAgentColor(siblingColors);
+      const bot = await createBotCloudFirst(client, localBotOps(), {
+        name: input.name,
+        role: input.role,
+        description: input.description,
+        avatarColor,
+      });
+      const listed = await syncDistinctBotColors(
+        normalizeBotList(await window.voiceeAgent.listBots()),
+        mainBotId,
+      );
+      setBots(listed);
+      return listed.find((b) => b.id === bot.id) || bot;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return null;
+    } finally {
+      setCreateBusy(false);
+    }
+  }
+
   async function createBot() {
     if (!window.voiceeAgent?.createBot) return;
     setCreateBusy(true);
     try {
-      const bot = normalizeBotList([await window.voiceeAgent.createBot()])[0];
-      if (bot) {
-        setBots((prev) => {
-          if (prev.some((b) => b.id === bot.id)) return prev;
-          return [...prev, bot];
-        });
-        navigateBot(bot.id);
-      }
-      const listed = normalizeBotList(await window.voiceeAgent.listBots());
+      const avatarColor = pickNextAgentColor(occupiedAgentColors(bots));
+      const bot = await createBotCloudFirst(client, localBotOps(), {
+        name: "New agent",
+        role: "New teammate",
+        avatarColor,
+      });
+      const listed = await syncDistinctBotColors(
+        normalizeBotList(await window.voiceeAgent.listBots()),
+        mainBotId,
+      );
       setBots(listed);
+      navigateBot(bot.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setCreateBusy(false);
     }
+  }
+
+  function navigateAgents() {
+    setWorkspace(agentsWorkspace());
+    setPanelOpen(true);
   }
 
   void tick;
@@ -1460,16 +2175,21 @@ export function useCompanionSession() {
     return formatDuration(Math.max(0, endMs - start));
   })();
 
-  const { main: mainBot, subs: subBots } = splitMainAndSubBots(bots, mainBotId);
+  // Always present a unique-color list to the toolbar (and persist via sync hooks).
+  const distinctBots = useMemo(
+    () => rematchSpecialistColors(bots, mainBotId),
+    [bots, mainBotId],
+  );
+  const { main: mainBot, subs: subBots } = splitMainAndSubBots(distinctBots, mainBotId);
 
   const resolvedBotStatuses = useMemo(() => {
     const next: Record<string, AgentExecStatus> = { ...botStatuses };
-    for (const bot of bots) {
-      // Hub stays calm in the toolbar while an executor owns the work.
-      const browserOwnsTurn =
-        (browserHostActive || !!navigatorAgent) &&
-        (!activeTurnBotId || activeTurnBotId === bot.id);
-      if (browserOwnsTurn && bot.id === mainBotId) {
+    const navigatorBusy =
+      navigatorAgent?.status === "running" || navigatorAgent?.status === "waiting";
+    for (const bot of distinctBots) {
+      // When Navigator is actively browsing, keep hub toolbar calm — activity
+      // lives on the Navigator badge. Do not require viewing the browser lane.
+      if (navigatorBusy && bot.id === mainBotId) {
         next[bot.id] = "idle";
         continue;
       }
@@ -1488,14 +2208,13 @@ export function useCompanionSession() {
     }
     return next;
   }, [
-    bots,
+    distinctBots,
     botStatuses,
     agentState,
     busy,
     activeTurnId,
     activeTurnBotId,
     activeBotId,
-    browserHostActive,
     mainBotId,
     executors,
     navigatorAgent,
@@ -1503,8 +2222,7 @@ export function useCompanionSession() {
 
   // Hub surfaces always talk to the main Brokee bot. Sub-bots only when their agent workspace is open.
   // Executors (Navigator) are UX mirrors — they never receive sendMessage directly.
-  const commandTargetBotId =
-    workspace.type === "agent" ? workspace.botId : mainBotId || activeBotId;
+  const commandTargetBotId = workspace.type === "agent" ? workspace.botId : mainBotId;
 
   return {
     backendURL,
@@ -1540,7 +2258,8 @@ export function useCompanionSession() {
     panelOpen,
     profile,
     crmGather,
-    bots,
+    brokerQuoteNumber,
+    bots: distinctBots,
     mainBotId,
     mainBot,
     subBots,
@@ -1575,12 +2294,16 @@ export function useCompanionSession() {
     toggleVoice,
     navigateHome,
     navigateSettings,
+    navigateAgents,
     navigateBot,
     navigateCall,
     navigateCalls,
     navigateBrowser,
     navigateExecutor,
     createBot,
+    createSpecialistBot,
+    updateBot,
+    deleteBot,
     pushChat,
   };
 }

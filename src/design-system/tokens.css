@@ -12,6 +12,8 @@
   --wi-sand-border: #d9c9bd;
   --wi-cocoa-brown: #493027;
   --wi-muted-cocoa: #806b60;
+  /* Near-ink for agent “black” tint — must stay distinct from cocoa brown */
+  --wi-ink: #1c1411;
   --wi-electric-blue: #2e6bff;
   --wi-deep-blue: #2055d9;
   --wi-soft-blue: #dfe8ff;
@@ -19,6 +21,13 @@
   --wi-teal: #0f9c8a;
   --wi-soft-teal: #d5f5ef;
   --wi-white: #ffffff;
+
+  /* Playful specialist avatar tints (vivid, eye-friendly — not cocoa/danger darks) */
+  --wi-fun-orange: #ff8b4a;
+  --wi-fun-yellow: #f0c94d;
+  --wi-fun-green: #3ecf8e;
+  --wi-fun-violet: #8b7cff;
+  --wi-fun-magenta: #f062a8;
 
   /* —— Dark theme primitives —— */
   --wi-dark-cocoa: #211a17;
@@ -96,9 +105,12 @@
   /* —— Brokee shell geometry —— */
   --wi-shell-width: 420px;
   --wi-shell-height: 620px;
-  --wi-shell-toolbar-width: 56px;
+  --wi-shell-toolbar-width: 76px;
   --wi-shell-header-height: 60px;
-  --wi-shell-main-width: 364px;
+  --wi-shell-main-width: 344px;
+  --wi-toolbar-caption-size: var(--wi-text-metadata);
+  --wi-toolbar-caption-line: 1.2;
+  --wi-toolbar-caption-max-width: 68px;
 
   /* —— Shadows (warm-toned) —— */
   --wi-shadow-sm: 0 2px 8px rgba(73, 48, 39, 0.08);

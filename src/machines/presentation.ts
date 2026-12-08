@@ -28,7 +28,8 @@ export function nextPresentation(args: {
   }
 
   if (callActive) {
-    if (browserVisible) return "browser_overlay";
+    // Stay on "call" even when Navigator is revealed. Flipping to
+    // browser_overlay re-ran chrome/resize/overlay bind and blinked the view.
     return "call";
   }
 
@@ -56,9 +57,10 @@ export const FLOAT_WINDOW = { width: 168, height: 168 } as const;
 /** Interactive companion sizes — large enough for text + voice controls. */
 export function windowSizeFor(
   state: PresentationState,
-  opts: { panelOpen?: boolean } = {},
+  opts: { panelOpen?: boolean; callActive?: boolean } = {},
 ): { width: number; height: number } {
   const panelOpen = opts.panelOpen ?? true;
+  const callActive = opts.callActive ?? false;
 
   // Face / float buddy — compact window whenever the panel is closed.
   if (!panelOpen) {
@@ -67,6 +69,7 @@ export function windowSizeFor(
 
   /** Brokee panel shell — ~155% of the original compact workspace. */
   const SHELL = { width: 650, height: 960 } as const;
+  const CALL_SHELL = { width: 650, height: 1115 } as const;
 
   switch (state) {
     case "idle":
@@ -74,9 +77,12 @@ export function windowSizeFor(
     case "listening":
       return SHELL;
     case "call":
-      return { width: 650, height: 1115 };
+      return CALL_SHELL;
     case "browser_overlay":
-      return { width: 650, height: 1115 };
+      // Keep call height while a call is up so focusing Navigator does not
+      // resize the window (resize + overlay rebind reads as a blink).
+      // Off-call, match idle shell for the same reason.
+      return callActive ? CALL_SHELL : SHELL;
     case "post_call":
       return { width: 650, height: 1055 };
     default: {

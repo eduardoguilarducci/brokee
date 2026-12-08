@@ -1,4 +1,4 @@
-import { Calendar, Sparkles } from "lucide-react";
+import { Calendar } from "lucide-react";
 import type { CustomerProfile, Quote } from "../api/client";
 import { Badge } from "./ui";
 
@@ -7,7 +7,7 @@ type Props = {
   remoteNumber: string;
   quotes: Quote[];
   gathering?: boolean;
-  onOpenCRM?: () => void;
+  brokerQuoteNumber?: string | null;
 };
 
 function initials(name?: string | null): string {
@@ -49,17 +49,18 @@ export function CallContactCard({
   remoteNumber,
   quotes,
   gathering = false,
-  onOpenCRM,
+  brokerQuoteNumber = null,
 }: Props) {
   const load = profile?.loadState || "loading";
   const name = profile?.fullName || null;
   const phone = profile?.phoneNumber || remoteNumber || "—";
   const currency = profile?.currency || "USD";
+  const quoteNumber = brokerQuoteNumber || profile?.brokerQuoteNumber || null;
   const policy = profile?.currentPolicies?.[0];
   const policyLabel = policy
     ? [policy.type, policy.status].filter(Boolean).join(" · ")
     : gathering || load === "loading"
-      ? "Retrieving from CRM…"
+      ? "Retrieving from broker form…"
       : profile?.relationshipStatus === "existing_customer"
         ? "Existing customer"
         : "Active call";
@@ -77,16 +78,6 @@ export function CallContactCard({
     deltaPct = Math.round(((newPremium - currentPremium) / currentPremium) * 100);
   }
 
-  const savings =
-    currentPremium != null && newPremium != null && newPremium < currentPremium
-      ? currentPremium - newPremium
-      : null;
-
-  const opportunity =
-    savings != null
-      ? `Save up to ${money(savings, currency)}/yr`
-      : profile?.crossSellOpportunities?.[0] || null;
-
   const renewalDue = fmtShortDate(profile?.nextRenewalAt);
   const isRenewal =
     /renew/i.test(policy?.status || "") ||
@@ -94,7 +85,7 @@ export function CallContactCard({
     Boolean(profile?.nextRenewalAt);
 
   const showMetrics =
-    currentPremium != null || newPremium != null || opportunity || gathering;
+    currentPremium != null || newPremium != null || quoteNumber != null || gathering;
 
   return (
     <section
@@ -157,23 +148,17 @@ export function CallContactCard({
               <span className="ph short" />
             </div>
           ) : null}
-          {opportunity ? (
-            <div className="call-opportunity call-metric-enter" role="status">
-              <Sparkles aria-hidden size={14} />
-              <span>{opportunity}</span>
-            </div>
-          ) : gathering && currentPremium != null ? (
-            <div className="call-opportunity is-skeleton" aria-hidden>
-              <span className="ph" />
-            </div>
-          ) : null}
         </div>
       ) : null}
 
-      {onOpenCRM && profile?.recordUrl ? (
-        <button type="button" className="btn call-contact-crm" onClick={onOpenCRM}>
-          Open CRM record
-        </button>
+      {quoteNumber ? (
+        <div className="call-quote-received call-metric-enter" role="status">
+          new quote received: {quoteNumber}
+        </div>
+      ) : gathering ? (
+        <div className="call-quote-received is-waiting call-metric-enter" role="status">
+          waiting for quote…
+        </div>
       ) : null}
     </section>
   );

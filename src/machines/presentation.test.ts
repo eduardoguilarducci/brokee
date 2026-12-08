@@ -29,6 +29,15 @@ assert(
   windowSizeFor("listening", { panelOpen: true }).height === 960,
   "listening uses shell height",
 );
+assert(
+  windowSizeFor("browser_overlay", { panelOpen: true }).height === 960,
+  "browser overlay keeps shell height off-call (no resize blink)",
+);
+assert(
+  windowSizeFor("browser_overlay", { panelOpen: true, callActive: true }).height ===
+    windowSizeFor("call", { panelOpen: true }).height,
+  "browser overlay keeps call height on-call (no focus resize blink)",
+);
 
 assert(
   windowSizeFor("idle", { panelOpen: false }).width === FLOAT_WINDOW.width,
@@ -75,8 +84,8 @@ assert(
     listening: false,
     browserVisible: true,
     dismissPostCall: false,
-  }) === "browser_overlay",
-  "call + revealed browser → overlay",
+  }) === "call",
+  "call + revealed browser stays call (no overlay resize blink)",
 );
 
 assert(

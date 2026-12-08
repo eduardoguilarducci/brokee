@@ -15,3 +15,7 @@ VOICEE_API_TOKEN=<same as API_TOKEN on the VPS>
 ```
 
 Do not spawn a local Go process when using the hub. Mic/speaker attach automatically when the hub reports `audioAdapter=webrtc`.
+
+### Bot catalog
+
+Companions sync agent definitions via `/api/v1/bots` (same Bearer `VOICEE_API_TOKEN`). Hub file: `bots.json` beside the Go calls storage directory. Use **Settings → Manage agents** (or toolbar create) so creates/edits/deletes go cloud-first, then mirror into the local OpenBot BotStore. Runtime turns remain on each desktop for now.

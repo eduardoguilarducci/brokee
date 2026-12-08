@@ -21,7 +21,7 @@ type Props = {
 function statusLine(status: AgentExecStatus, hostActive: boolean, urlHint: string): string {
   if (hostActive) return urlHint || "Browser session";
   if (status === "running") {
-    return "Working — embedded preview appears when a tab opens (Codex may use computer-use first).";
+    return "Working — waiting for the embedded browser tab…";
   }
   if (status === "failed") return "Navigator failed.";
   if (status === "completed") return "Navigator finished — result should be on Brokee home.";
@@ -38,11 +38,14 @@ export function BrowserWorkspace({
   error,
   liveReply = null,
 }: Props) {
-  const showSlot = hostActive || status === "running";
+  // Keep overlay bounds pinned for the whole Navigator visit. Flipping
+  // active with hostActive caused hide→show blinks when the first tab landed.
+  const slotActive = hostActive || status === "running" || status === "waiting";
+  const waitingForTab = !hostActive && status === "running";
 
   return (
     <div className="browser-workspace no-drag">
-      <div className="agent-workspace-header">
+      <div className="agent-workspace-header browser-workspace-header">
         <AgentAvatar
           size="toolbar-main"
           color="cyan"
@@ -52,22 +55,21 @@ export function BrowserWorkspace({
         />
         <div className="titles">
           <strong>Brokee Navigator</strong>
-          <div className="sub">{statusLine(status, hostActive, urlHint)}</div>
+          <div className="sub browser-url-hint" title={statusLine(status, hostActive, urlHint)}>
+            {statusLine(status, hostActive, urlHint)}
+          </div>
           <div className="sub">Reports results back to Brokee.</div>
         </div>
       </div>
 
-      {showSlot ? (
-        <BrowserHostSlot active={hostActive} />
-      ) : (
-        <p className="sub">Open a site from home chat, or wait for Brokee to start navigation.</p>
-      )}
-
-      {!hostActive && status === "running" && liveReply ? (
-        <div className="browser-live-reply sub" aria-live="polite">
-          {liveReply}
-        </div>
-      ) : null}
+      <div className="browser-host-frame">
+        <BrowserHostSlot active={slotActive} />
+        {waitingForTab && liveReply ? (
+          <div className="browser-live-reply sub" aria-live="polite">
+            {liveReply}
+          </div>
+        ) : null}
+      </div>
 
       <div className="chat chat-compact chat-rich" aria-live="polite">
         {visibleChatTurns(log, 10).map((m) => (

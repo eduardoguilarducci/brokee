@@ -35,12 +35,23 @@ export type VoiceeAgentAPI = {
   getStatus: () => Promise<unknown>;
   listBots: () => Promise<unknown>;
   ensureDefaultBot: () => Promise<unknown>;
-  createBot: () => Promise<unknown>;
+  createBot: (input?: {
+    id?: string;
+    name?: string;
+    role?: string;
+    description?: string;
+    model?: string;
+    reasoningEffort?: string;
+    avatarColor?: string;
+    avatarShape?: string;
+  }) => Promise<unknown>;
   updateBot: (input: {
     botId: string;
     name?: string;
     role?: string;
     description?: string;
+    avatarColor?: string;
+    avatarShape?: string;
   }) => Promise<unknown>;
   deleteBot: (botId: string) => Promise<void>;
   sendMessage: (input: {
@@ -50,7 +61,8 @@ export type VoiceeAgentAPI = {
   listQueue: (botId: string) => Promise<unknown>;
   setQueuePaused: (input: { botId: string; paused: boolean }) => Promise<void>;
   interrupt: (input: { botId: string; turnId: string }) => Promise<void>;
-  openBrowser: (url: string) => Promise<unknown>;
+  openBrowser: (url: string, opts?: { fresh?: boolean }) => Promise<unknown>;
+  readActivePageText: () => Promise<{ text: string }>;
   onEvent: (listener: (event: unknown) => void) => () => void;
 };
 
@@ -79,14 +91,16 @@ const agent: VoiceeAgentAPI = {
   getStatus: () => ipcRenderer.invoke("agent:get-status"),
   listBots: () => ipcRenderer.invoke("agent:list-bots"),
   ensureDefaultBot: () => ipcRenderer.invoke("agent:ensure-default-bot"),
-  createBot: () => ipcRenderer.invoke("agent:create-bot"),
+  createBot: (input) => ipcRenderer.invoke("agent:create-bot", input),
   updateBot: (input) => ipcRenderer.invoke("agent:update-bot", input),
   deleteBot: (botId) => ipcRenderer.invoke("agent:delete-bot", botId),
   sendMessage: (input) => ipcRenderer.invoke("agent:send-message", input),
   listQueue: (botId) => ipcRenderer.invoke("agent:list-queue", botId),
   setQueuePaused: (input) => ipcRenderer.invoke("agent:set-queue-paused", input),
   interrupt: (input) => ipcRenderer.invoke("agent:interrupt", input),
-  openBrowser: (url) => ipcRenderer.invoke("browser:open", { url }),
+  openBrowser: (url, opts) =>
+    ipcRenderer.invoke("browser:open", { url, fresh: !!opts?.fresh }),
+  readActivePageText: () => ipcRenderer.invoke("browser:read-active-text"),
   onEvent: (listener) => {
     const handler = (_: Electron.IpcRendererEvent, event: unknown) => listener(event);
     ipcRenderer.on("agent:event", handler);

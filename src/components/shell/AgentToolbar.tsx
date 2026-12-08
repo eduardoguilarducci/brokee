@@ -1,6 +1,7 @@
 import { Phone, Plus, Settings } from "lucide-react";
 import type { AgentExecStatus, OpenBotBotSummary } from "../../state/openBotBots";
 import { isBrowserNavigator } from "../../state/sidebarAgents";
+import { presentToolbarBot } from "../../state/toolbarPresentation";
 import { moodFromAgent, type AvatarMood } from "../CompanionAvatar";
 import { AgentToolbarItem } from "../agents/AgentToolbarItem";
 import { IconButton } from "../ui";
@@ -44,13 +45,28 @@ export function AgentToolbar({
   onCreateBot,
   createBusy = false,
 }: Props) {
+  const homePresentation = presentToolbarBot(
+    mainBot || {
+      id: "main",
+      name: "Brokee",
+      role: "Brokee hub",
+      threadId: null,
+      avatarShape: "blob",
+      avatarColor: "blue",
+    },
+    { home: true },
+  );
+
   return (
     <aside className="agent-toolbar no-drag" aria-label="Brokee agents">
       <div className="agent-toolbar-top">
         <AgentToolbarItem
           id={mainBot?.id || "main"}
           label="Brokee — Home"
-          color="blue"
+          caption={homePresentation.caption}
+          color={homePresentation.color}
+          variant={homePresentation.variant}
+          shape={homePresentation.shape}
           size="toolbar-main"
           mood={mainMood}
           status={mainBot ? botStatuses[mainBot.id] || "idle" : "idle"}
@@ -59,7 +75,9 @@ export function AgentToolbar({
         />
       </div>
 
-      <div className="agent-toolbar-middle" role="list">
+      <div className="agent-toolbar-divider" aria-hidden />
+
+      <div className="agent-toolbar-middle" role="list" aria-label="Specialists">
         {subBots.map((bot) => {
           const status = botStatuses[bot.id] || "idle";
           const mood = moodFromAgent({
@@ -74,12 +92,19 @@ export function AgentToolbar({
               !settingsSelected &&
               !browserSelected &&
               !callsSelected;
+          const presentation = presentToolbarBot(bot);
+          const label = isBrowserNavigator(bot.id)
+            ? "Navigator — Browser"
+            : `${bot.name}${bot.role ? ` · ${bot.role}` : ""}`;
           return (
             <div key={bot.id} role="listitem">
               <AgentToolbarItem
                 id={bot.id}
-                label={`${bot.name}${bot.role ? ` · ${bot.role}` : ""}`}
-                color={bot.avatarColor}
+                label={label}
+                caption={presentation.caption}
+                color={presentation.color}
+                variant="face"
+                shape={presentation.shape}
                 size="toolbar-sub"
                 mood={mood}
                 status={status}
@@ -94,7 +119,9 @@ export function AgentToolbar({
         })}
       </div>
 
-      <div className="agent-toolbar-bottom">
+      <div className="agent-toolbar-divider" aria-hidden />
+
+      <div className="agent-toolbar-bottom" aria-label="Workspace actions">
         <IconButton
           label={callActive ? "Calls — active call" : "Calls"}
           active={callsSelected || callActive}

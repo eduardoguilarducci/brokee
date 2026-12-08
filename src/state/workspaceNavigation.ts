@@ -5,6 +5,7 @@ export type WorkspaceView =
   | { type: "calls" }
   | { type: "browser"; sessionId?: string }
   | { type: "agent"; botId: string }
+  | { type: "agents" }
   | { type: "settings" }
   | { type: "post_call"; sessionId: string };
 
@@ -34,6 +35,10 @@ export function settingsWorkspace(): WorkspaceView {
   return { type: "settings" };
 }
 
+export function agentsWorkspace(): WorkspaceView {
+  return { type: "agents" };
+}
+
 export function postCallWorkspace(sessionId: string): WorkspaceView {
   return { type: "post_call", sessionId };
 }
@@ -44,6 +49,8 @@ export function isSameWorkspace(a: WorkspaceView, b: WorkspaceView): boolean {
       return b.type === "home";
     case "settings":
       return b.type === "settings";
+    case "agents":
+      return b.type === "agents";
     case "calls":
       return b.type === "calls";
     case "post_call":

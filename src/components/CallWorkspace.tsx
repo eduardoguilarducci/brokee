@@ -33,6 +33,7 @@ type Props = {
   quotes: Quote[];
   compare: QuoteCompare | null;
   crmGather?: CrmGatherSnapshot | null;
+  brokerQuoteNumber?: string | null;
   browserOverlay?: ReactNode;
   composer: ReactNode;
   error?: string | null;
@@ -40,7 +41,6 @@ type Props = {
   onHangup: () => void;
   onPTTStart: () => void;
   onPTTEnd: () => void;
-  onOpenCRM: () => void;
 };
 
 const TABS: { id: TabId; label: string; icon: typeof Sparkles }[] = [
@@ -76,6 +76,7 @@ export function CallWorkspace({
   quotes,
   compare,
   crmGather = null,
+  brokerQuoteNumber = null,
   browserOverlay,
   composer,
   error,
@@ -83,7 +84,6 @@ export function CallWorkspace({
   onHangup,
   onPTTStart,
   onPTTEnd,
-  onOpenCRM,
 }: Props) {
   const [notesOpen, setNotesOpen] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
@@ -132,7 +132,9 @@ export function CallWorkspace({
         remoteNumber={remoteNumber}
         quotes={quotes}
         gathering={gathering}
-        onOpenCRM={profile?.recordUrl ? onOpenCRM : undefined}
+        brokerQuoteNumber={
+          brokerQuoteNumber || crmGather?.brokerQuoteNumber || profile?.brokerQuoteNumber
+        }
       />
 
       <div className="workspace-main">

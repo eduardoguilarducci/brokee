@@ -19,7 +19,16 @@ declare module "openbot-apache/runtime" {
       avatarShape?: string;
       avatarColor?: string;
     }>;
-    createBot(): Promise<{
+    createBot(input?: {
+      id?: string;
+      name?: string;
+      role?: string;
+      description?: string;
+      model?: string;
+      reasoningEffort?: string;
+      avatarShape?: string;
+      avatarColor?: string;
+    }): Promise<{
       id: string;
       name?: string;
       role?: string;
@@ -38,6 +47,12 @@ declare module "openbot-apache/runtime" {
     constructor(window: BrowserWindow, downloadsRoot: string, statePath: string);
     restore(): Promise<void>;
     open(url: string): Promise<{ id: string; title: string; url: string; loading: boolean }>;
+    navigate?(url: string): Promise<{ id: string; title: string; url: string; loading: boolean }>;
+    closeAllTabs?(): Promise<void>;
+    close?(tabId: string): Promise<void>;
+    listTabs?(): Array<{ id: string; title: string; url: string; loading: boolean }>;
+    evaluateActive?<T = unknown>(script: string): Promise<T>;
+    waitForActiveLoad?(timeoutMs?: number): Promise<void>;
     setVisible(input: {
       visible: boolean;
       bounds?: { x: number; y: number; width: number; height: number };
@@ -72,7 +87,16 @@ declare module "openbot-apache/runtime" {
       avatarShape?: string;
       avatarColor?: string;
     }>;
-    createBot(): Promise<{
+    createBot(input?: {
+      id?: string;
+      name?: string;
+      role?: string;
+      description?: string;
+      model?: string;
+      reasoningEffort?: string;
+      avatarShape?: string;
+      avatarColor?: string;
+    }): Promise<{
       id: string;
       name?: string;
       role?: string;
@@ -86,6 +110,8 @@ declare module "openbot-apache/runtime" {
       name?: string;
       role?: string;
       description?: string;
+      avatarColor?: string;
+      avatarShape?: string;
     }): Promise<{
       id: string;
       name?: string;

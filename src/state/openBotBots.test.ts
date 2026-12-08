@@ -1,9 +1,15 @@
 import {
+  HUB_AVATAR_COLOR,
+  NAVIGATOR_RESERVED_COLOR,
   normalizeBotList,
   normalizeBotSummary,
+  occupiedAgentColors,
+  pickNextAgentColor,
+  SPECIALIST_AVATAR_COLORS,
   splitMainAndSubBots,
   statusFromAgentUI,
   tintForBotColor,
+  isFriendlySpecialistColor,
 } from "./openBotBots";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -48,5 +54,51 @@ assert(
   statusFromAgentUI("thinking", true, "turn", "main", "other") === "idle",
   "other bot stays idle",
 );
+
+assert(SPECIALIST_AVATAR_COLORS[0] === "orange", "friendly palette starts vivid");
+assert(pickNextAgentColor([]) === "orange", "first specialist color");
+assert(
+  pickNextAgentColor([HUB_AVATAR_COLOR, NAVIGATOR_RESERVED_COLOR]) === "orange",
+  "reserved colors do not block first pick",
+);
+assert(pickNextAgentColor(["orange"]) === "yellow", "skips used color");
+assert(isFriendlySpecialistColor("violet"), "violet friendly");
+assert(!isFriendlySpecialistColor("red"), "red not friendly");
+assert(!isFriendlySpecialistColor("brown"), "brown not friendly");
+assert(!isFriendlySpecialistColor("black"), "black not friendly");
+assert(
+  !([HUB_AVATAR_COLOR, NAVIGATOR_RESERVED_COLOR] as string[]).includes(
+    pickNextAgentColor([...SPECIALIST_AVATAR_COLORS]),
+  ),
+  "exhausted palette still avoids reserved",
+);
+assert(
+  isFriendlySpecialistColor(pickNextAgentColor([...SPECIALIST_AVATAR_COLORS])),
+  "overflow stays friendly",
+);
+
+const occupied = occupiedAgentColors(
+  [
+    {
+      id: "hub",
+      name: "Brokee",
+      role: "Brokee hub",
+      threadId: null,
+      avatarShape: "blob",
+      avatarColor: "blue",
+    },
+    {
+      id: "a",
+      name: "Reviewer",
+      role: "",
+      threadId: null,
+      avatarShape: "blob",
+      avatarColor: "red",
+    },
+  ],
+  "a",
+);
+assert(occupied.includes("blue") && occupied.includes("cyan"), "reserves hub+nav");
+assert(!occupied.includes("red"), "except bot color omitted");
 
 console.log("openBotBots.test.ts OK");

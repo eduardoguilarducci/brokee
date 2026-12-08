@@ -68,13 +68,14 @@ const ALLOWED_IPC = new Set([
   "agent:set-queue-paused",
   "agent:interrupt",
   "browser:open",
+  "browser:read-active-text",
 ]);
 
 type ThemePreference = "light" | "dark" | "system";
 
 let mainWindow: BrowserWindow | null = null;
 let goProc: ChildProcess | null = null;
-let chromeMode: "float" | "panel" = "float";
+let chromeMode: "float" | "panel" | null = null;
 let agentService: AgentService | null = null;
 let browserHost: BrowserHost | null = null;
 let defaultBotId: string | null = null;
@@ -132,6 +133,7 @@ app.enableSandbox();
 
 function applyChrome(mode: "float" | "panel") {
   if (!mainWindow) return;
+  if (chromeMode === mode) return;
   chromeMode = mode;
   if (mode === "float") {
     mainWindow.setHasShadow(false);
@@ -387,14 +389,17 @@ function registerIPC() {
 
   ipcMain.handle("companion:resize", (_evt, payload: { width: number; height: number }) => {
     if (!mainWindow || !payload) return;
-    const min = chromeMode === "float" ? 120 : 320;
-    const minH = chromeMode === "float" ? 120 : 360;
+    const mode = chromeMode ?? "float";
+    const min = mode === "float" ? 120 : 320;
+    const minH = mode === "float" ? 120 : 360;
     const w = Math.max(min, Math.min(1200, Math.round(payload.width)));
     const h = Math.max(minH, Math.min(1400, Math.round(payload.height)));
+    const [cw, ch] = mainWindow.getSize();
+    if (cw === w && ch === h) return;
     mainWindow.setSize(w, h, false);
     ensureVisibleOnDisplay(mainWindow, {
-      requireFull: chromeMode === "panel",
-      margin: chromeMode === "panel" ? 12 : 8,
+      requireFull: mode === "panel",
+      margin: mode === "panel" ? 12 : 8,
     });
   });
 
@@ -410,6 +415,7 @@ function registerIPC() {
 
   ipcMain.handle("companion:set-chrome", (_evt, mode: "float" | "panel") => {
     if (mode !== "float" && mode !== "panel") return;
+    if (chromeMode === mode) return;
     applyChrome(mode);
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mode === "panel") {
@@ -445,6 +451,14 @@ function registerIPC() {
     await shell.openExternal(url);
   });
 
+  /** Skip no-op / near-no-op overlay IPC — rebinding WebContentsView blinks during nav. */
+  let lastBrowserOverlay: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null = null;
+  const OVERLAY_TOLERANCE_PX = 2;
   ipcMain.handle(
     "companion:set-browser-bounds",
     async (
@@ -453,17 +467,30 @@ function registerIPC() {
     ) => {
       if (!browserHost) return;
       if (!bounds) {
+        if (lastBrowserOverlay === null) return;
+        lastBrowserOverlay = null;
         await browserHost.setVisible({ visible: false });
         return;
       }
+      const next = {
+        x: Math.max(0, Math.floor(bounds.x)),
+        y: Math.max(0, Math.floor(bounds.y)),
+        width: Math.max(1, Math.floor(bounds.width)),
+        height: Math.max(1, Math.floor(bounds.height)),
+      };
+      if (
+        lastBrowserOverlay &&
+        Math.abs(lastBrowserOverlay.x - next.x) <= OVERLAY_TOLERANCE_PX &&
+        Math.abs(lastBrowserOverlay.y - next.y) <= OVERLAY_TOLERANCE_PX &&
+        Math.abs(lastBrowserOverlay.width - next.width) <= OVERLAY_TOLERANCE_PX &&
+        Math.abs(lastBrowserOverlay.height - next.height) <= OVERLAY_TOLERANCE_PX
+      ) {
+        return;
+      }
+      lastBrowserOverlay = next;
       await browserHost.setVisible({
         visible: true,
-        bounds: {
-          x: Math.max(0, Math.floor(bounds.x)),
-          y: Math.max(0, Math.floor(bounds.y)),
-          width: Math.max(1, Math.floor(bounds.width)),
-          height: Math.max(1, Math.floor(bounds.height)),
-        },
+        bounds: next,
       });
     },
   );
@@ -483,34 +510,78 @@ function registerIPC() {
   ipcMain.handle("agent:list-bots", () => requireAgent().listBots());
   ipcMain.handle("agent:ensure-default-bot", async () => {
     const service = requireAgent();
-    let bot = service.listBots()[0];
+    const bots = service.listBots();
+    // Prefer the existing Brokee hub by identity — createBot unshifts, so [0] is often a specialist.
+    let bot =
+      bots.find((candidate) => {
+        const name = String(candidate.name || "").trim().toLowerCase();
+        const role = String(candidate.role || "").trim().toLowerCase();
+        return name === "brokee" || role === "brokee hub";
+      }) ??
+      bots.find((candidate) => defaultBotId && candidate.id === defaultBotId) ??
+      null;
     if (!bot) {
-      bot = await service.createBot();
+      bot = bots[0] ?? (await service.createBot());
     }
     // Brokee is the OpenBot hub teammate — adopt that identity for the default/new bot only.
+    const BROKEE_DESCRIPTION =
+      "You are Brokee, the main OpenBot teammate in the Voicee companion. Answer the user directly for ordinary chat — do not ping or brief specialists unless the user asks to involve them, or you just created one. Coordinate specialist teammates only when needed for insurance call context and CRM briefs. Never claim to be Cursor or a coding IDE assistant unless asked. When the user asks to create a new agent, you MUST call openbot.create_agent (tools.openbot__create_agent) with name, role, and description, then confirm the new agent id. Never say agent creation tools are unavailable or that the current session lacks agent-management access. After creating a teammate, brief them once with openbot.send_message, then return to the user.";
     const botName = String(bot.name || "").trim();
     const botRole = String(bot.role || "").trim();
     const botDescription = String(bot.description || "").trim();
     const isPlaceholder =
       botName === "New agent" || botRole === "New teammate" || !botName;
-    const isBrokeeMissingRemit = botName.toLowerCase() === "brokee" && !botDescription;
-    if (isPlaceholder || isBrokeeMissingRemit) {
+    const isBrokee =
+      botName.toLowerCase() === "brokee" || botRole.toLowerCase() === "brokee hub";
+    const isBrokeeMissingRemit = isBrokee && !botDescription;
+    // Weak older remits said "use openbot.create_agent" without the hard mandate /
+    // tools.openbot__create_agent alias — refresh those so Codex stops claiming
+    // "session has no agent-management access".
+    const isBrokeeStaleCreateAgentRemit =
+      isBrokee &&
+      !/MUST call openbot\.create_agent|tools\.openbot__create_agent/i.test(
+        botDescription,
+      );
+    // Older remits encouraged briefing specialists every turn — refresh to stop readiness spam.
+    const isBrokeeStaleBriefingRemit =
+      isBrokee &&
+      !/do not ping or brief specialists unless the user asks/i.test(botDescription);
+    if (
+      isPlaceholder ||
+      isBrokeeMissingRemit ||
+      isBrokeeStaleCreateAgentRemit ||
+      isBrokeeStaleBriefingRemit
+    ) {
       bot = await service.updateBot({
         botId: bot.id,
         name: "Brokee",
         role: "Brokee hub",
-        description:
-          "You are Brokee, the main OpenBot teammate in the Voicee companion. Answer the user directly. Coordinate specialist teammates, insurance call context, and CRM briefs. Never claim to be Cursor or a coding IDE assistant unless asked. When the user asks to create a new agent, use openbot.create_agent with name, role, and description, then confirm the result.",
+        description: BROKEE_DESCRIPTION,
       });
     }
     defaultBotId = bot.id;
     return bot;
   });
-  ipcMain.handle("agent:create-bot", async () => {
-    const bot = await requireAgent().createBot();
-    if (!defaultBotId) defaultBotId = bot.id;
-    return bot;
-  });
+  ipcMain.handle(
+    "agent:create-bot",
+    async (
+      _evt,
+      input?: {
+        id?: string;
+        name?: string;
+        role?: string;
+        description?: string;
+        model?: string;
+        reasoningEffort?: string;
+        avatarColor?: string;
+        avatarShape?: string;
+      },
+    ) => {
+      const bot = await requireAgent().createBot(input ?? {});
+      if (!defaultBotId) defaultBotId = bot.id;
+      return bot;
+    },
+  );
   ipcMain.handle(
     "agent:update-bot",
     async (
@@ -520,6 +591,8 @@ function registerIPC() {
         name?: string;
         role?: string;
         description?: string;
+        avatarColor?: string;
+        avatarShape?: string;
       },
     ) => {
       if (!input || typeof input.botId !== "string" || !input.botId.trim()) {
@@ -570,9 +643,36 @@ function registerIPC() {
       await requireAgent().interrupt(input.botId, input.turnId);
     },
   );
-  ipcMain.handle("browser:open", async (_evt, input: { url: string }) => {
+  ipcMain.handle(
+    "browser:open",
+    async (_evt, input: { url: string; fresh?: boolean }) => {
+      if (!browserHost) throw new Error("Browser host is not ready.");
+      const url = String(input?.url || "");
+      const fresh = !!input?.fresh;
+      // New call / explicit fresh: wipe prior tabs so the form starts from scratch.
+      if (fresh && typeof browserHost.closeAllTabs === "function") {
+        await browserHost.closeAllTabs();
+        return browserHost.open(url);
+      }
+      // Same-call stage updates: navigate in place to avoid overlay blink.
+      if (typeof browserHost.navigate === "function") {
+        const tabs =
+          typeof browserHost.listTabs === "function" ? browserHost.listTabs() : [];
+        if (tabs.length > 0) return browserHost.navigate(url);
+      }
+      return browserHost.open(url);
+    },
+  );
+
+  ipcMain.handle("browser:read-active-text", async () => {
     if (!browserHost) throw new Error("Browser host is not ready.");
-    return browserHost.open(input.url);
+    if (typeof browserHost.evaluateActive !== "function") {
+      return { text: "" };
+    }
+    const text = await browserHost.evaluateActive<string>(`
+      (document.body && (document.body.innerText || document.body.textContent) || "").slice(0, 12000)
+    `);
+    return { text: typeof text === "string" ? text : "" };
   });
 
   void ALLOWED_IPC;

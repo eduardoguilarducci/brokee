@@ -11,6 +11,7 @@ type Props = {
   wsOK: boolean;
   audioAdapter: string;
   fullAccessWarning: boolean;
+  onManageAgents?: () => void;
 };
 
 export function SettingsWorkspace({
@@ -23,11 +24,24 @@ export function SettingsWorkspace({
   wsOK,
   audioAdapter,
   fullAccessWarning,
+  onManageAgents,
 }: Props) {
   return (
     <div className="settings-workspace no-drag">
       <h1 className="home-greeting-title">Settings</h1>
       <p className="sub">Application preferences and connection status.</p>
+
+      {onManageAgents ? (
+        <section className="settings-section">
+          <h2 className="home-section-title">Agents</h2>
+          <div className="settings-row">
+            <span>Cloud-synced teammates</span>
+            <button type="button" className="btn primary" onClick={onManageAgents}>
+              Manage agents
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <section className="settings-section">
         <h2 className="home-section-title">Appearance</h2>

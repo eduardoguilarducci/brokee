@@ -28,6 +28,8 @@ function placeholderFor(type: CommandInputContext, callActive: boolean): string 
       return "What should I do next?";
     case "settings":
       return "Ask Brokee anything…";
+    case "agents":
+      return "Ask Brokee about your agents…";
     case "calls":
       return "Ask Brokee during the call…";
     case "post_call":

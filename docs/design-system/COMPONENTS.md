@@ -33,6 +33,7 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, â
 | `LiveTranscript` | Live bubble lines + jump-to-live |
 | `CustomerProfileCard` | CRM-style profile (detailed / expandable) |
 | `RichMessage` | Markdown agent bubbles |
+| `TypingBubble` | Lean three-dot working/typing indicator in chat strips |
 | `BrowserHostSlot` | WebContentsView overlay slot |
 
 ## Brokee shell
@@ -42,11 +43,12 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, â
 | `ApplicationShell` | Persistent header + main + right toolbar chrome |
 | `ApplicationHeader` | Live dot + minimize + brand on the left; cancel / media on the right |
 | `AgentToolbar` | Main Brokee + executors (Navigator) + OpenBot bots + Calls + settings |
-| `AgentAvatar` / `AgentToolbarItem` | Tinted Brokee avatars with execution status |
+| `AgentAvatar` / `AgentToolbarItem` | Animated tinted faces; Brokee keeps **blob**, specialists use funny silhouettes (cloud / hex / teardrop / wedge / â€¦) + unique tints; short captions |
 | `CommandInput` | Contextual wrapper over `Composer` |
 | `HomeWorkspace` | Greeting, priorities, morning CTA (non-op), quick actions |
 | `DailyPriorities` / `QuickActions` | Compact home building blocks |
-| Workspaces (`Calls` / `Browser` / `Agent` / `Settings` / `PostCall`) | Main content views |
+| Workspaces (`Calls` / `Browser` / `Agent` / `Agents` / `Settings` / `PostCall`) | Main content views |
+| `AgentsWorkspace` | Cloud-synced bot catalog: list hub + specialists, create/edit instructions/delete |
 
 See [docs/brokee-shell.md](../brokee-shell.md) for navigation and multi-bot rules.
 

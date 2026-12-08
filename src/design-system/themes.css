@@ -126,24 +126,27 @@
   --agent-pupil-mid: #c8d8ff;
   --agent-pupil-to: #2e6bff;
 
-  /* OpenBot bot tint accents (toolbar sub-agents) */
+  /* OpenBot bot tint accents (toolbar sub-agents) — vivid friendly only */
   --agent-tint-blue: var(--wi-electric-blue);
-  --agent-tint-brown: var(--wi-cocoa-brown);
-  --agent-tint-red: var(--wi-danger);
-  --agent-tint-orange: var(--wi-warning);
-  --agent-tint-yellow: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-soft-sand));
-  --agent-tint-green: var(--wi-success);
+  --agent-tint-brown: var(--wi-fun-orange);
+  --agent-tint-red: var(--wi-fun-magenta);
+  --agent-tint-orange: var(--wi-fun-orange);
+  --agent-tint-yellow: var(--wi-fun-yellow);
+  --agent-tint-green: var(--wi-fun-green);
   --agent-tint-cyan: var(--wi-teal);
-  --agent-tint-violet: color-mix(in srgb, var(--wi-electric-blue) 40%, var(--wi-danger));
-  --agent-tint-magenta: color-mix(in srgb, var(--wi-danger) 60%, var(--wi-electric-blue));
-  --agent-tint-gray: var(--wi-muted-cocoa);
-  --agent-tint-black: var(--wi-cocoa-brown);
+  --agent-tint-violet: var(--wi-fun-violet);
+  --agent-tint-magenta: var(--wi-fun-magenta);
+  --agent-tint-gray: var(--wi-fun-yellow);
+  --agent-tint-black: var(--wi-fun-violet);
 
   --shell-toolbar-width: var(--wi-shell-toolbar-width);
   --shell-header-height: var(--wi-shell-header-height);
   --shell-main-width: var(--wi-shell-main-width);
   --avatar-toolbar-main: var(--wi-avatar-toolbar-main);
   --avatar-toolbar-sub: var(--wi-avatar-toolbar-sub);
+  --toolbar-caption-size: var(--wi-toolbar-caption-size);
+  --toolbar-caption-line: var(--wi-toolbar-caption-line);
+  --toolbar-caption-max-width: var(--wi-toolbar-caption-max-width);
 
   --palette-command-bg: var(--bg-elevated);
   --palette-command-border: var(--border-default);
@@ -266,22 +269,25 @@
   --agent-pupil-to: #2e6bff;
 
   --agent-tint-blue: var(--wi-electric-blue);
-  --agent-tint-brown: var(--wi-deep-sand);
-  --agent-tint-red: var(--color-danger);
-  --agent-tint-orange: var(--color-warning);
-  --agent-tint-yellow: color-mix(in srgb, var(--color-warning) 75%, var(--wi-blush-sand));
-  --agent-tint-green: var(--color-success);
+  --agent-tint-brown: var(--wi-fun-orange);
+  --agent-tint-red: var(--wi-fun-magenta);
+  --agent-tint-orange: var(--wi-fun-orange);
+  --agent-tint-yellow: var(--wi-fun-yellow);
+  --agent-tint-green: var(--wi-fun-green);
   --agent-tint-cyan: var(--wi-teal);
-  --agent-tint-violet: color-mix(in srgb, var(--wi-electric-blue) 40%, var(--color-danger));
-  --agent-tint-magenta: color-mix(in srgb, var(--color-danger) 60%, var(--wi-electric-blue));
-  --agent-tint-gray: var(--wi-dark-muted-text);
-  --agent-tint-black: var(--wi-blush-sand);
+  --agent-tint-violet: var(--wi-fun-violet);
+  --agent-tint-magenta: var(--wi-fun-magenta);
+  --agent-tint-gray: var(--wi-fun-yellow);
+  --agent-tint-black: var(--wi-fun-violet);
 
   --shell-toolbar-width: var(--wi-shell-toolbar-width);
   --shell-header-height: var(--wi-shell-header-height);
   --shell-main-width: var(--wi-shell-main-width);
   --avatar-toolbar-main: var(--wi-avatar-toolbar-main);
   --avatar-toolbar-sub: var(--wi-avatar-toolbar-sub);
+  --toolbar-caption-size: var(--wi-toolbar-caption-size);
+  --toolbar-caption-line: var(--wi-toolbar-caption-line);
+  --toolbar-caption-max-width: var(--wi-toolbar-caption-max-width);
 
   --palette-command-bg: var(--bg-elevated);
   --palette-command-border: var(--border-default);

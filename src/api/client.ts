@@ -126,6 +126,8 @@ export type CustomerProfile = {
   pendingActions?: string[] | null;
   lastConversationSummary?: string | null;
   crossSellOpportunities?: string[] | null;
+  /** Unique broker-form quote issued during the live on-call gather. */
+  brokerQuoteNumber?: string | null;
   loadState: "loading" | "unknown" | "known" | "partial" | "unavailable";
   recordUrl?: string | null;
   notes?: string | null;
@@ -147,6 +149,44 @@ export type BrowserProgress = {
   url?: string;
   title?: string;
   error?: string;
+};
+
+export type CatalogBotKind = "hub" | "specialist";
+
+export type CatalogBot = {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+  model?: string;
+  reasoningEffort?: string;
+  avatarColor?: string;
+  avatarShape?: string;
+  kind: CatalogBotKind;
+  updatedAt: string;
+  revision: number;
+};
+
+export type CreateCatalogBotInput = {
+  id?: string;
+  name: string;
+  role?: string;
+  description?: string;
+  model?: string;
+  reasoningEffort?: string;
+  avatarColor?: string;
+  avatarShape?: string;
+  kind?: CatalogBotKind;
+};
+
+export type PatchCatalogBotInput = {
+  name?: string;
+  role?: string;
+  description?: string;
+  model?: string;
+  reasoningEffort?: string;
+  avatarColor?: string;
+  avatarShape?: string;
 };
 
 async function parseJSON<T>(res: Response): Promise<T> {
@@ -253,6 +293,17 @@ export function createClient(baseURL: string, options: ClientOptions = {}) {
     agentTurn: (text: string) =>
       api<AgentTurn>("/api/v1/agent/turn", { method: "POST", body: JSON.stringify({ text }) }),
     agentContext: () => api<{ state: string; context: Record<string, unknown> }>("/api/v1/agent/context"),
+    listBots: () => api<{ bots: CatalogBot[] }>("/api/v1/bots"),
+    getBot: (id: string) => api<CatalogBot>(`/api/v1/bots/${encodeURIComponent(id)}`),
+    createBot: (input: CreateCatalogBotInput) =>
+      api<CatalogBot>("/api/v1/bots", { method: "POST", body: JSON.stringify(input) }),
+    patchBot: (id: string, input: PatchCatalogBotInput) =>
+      api<CatalogBot>(`/api/v1/bots/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    deleteBot: (id: string) =>
+      api<void>(`/api/v1/bots/${encodeURIComponent(id)}`, { method: "DELETE" }),
   };
 }
 

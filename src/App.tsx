@@ -12,6 +12,8 @@ import { windowSizeFor } from "./machines/presentation";
 import { headerStatusMessage } from "./state/headerStatus";
 import { chatSpeakerLabel, visibleChatTurns } from "./state/chatVisibility";
 import { mergeExecutionToolbar, NAVIGATOR_ID } from "./state/executionAgents";
+import { occupiedAgentColors } from "./state/openBotBots";
+import { TypingBubble } from "./components/chat/TypingBubble";
 import { RichMessage } from "./components/RichMessage";
 import {
   applyTheme,
@@ -21,6 +23,7 @@ import {
   type ThemePreference,
 } from "./theme/theme";
 import { AgentWorkspace } from "./workspaces/AgentWorkspace";
+import { AgentsWorkspace } from "./workspaces/AgentsWorkspace";
 import { BrowserWorkspace } from "./workspaces/BrowserWorkspace";
 import { CallsWorkspace } from "./workspaces/CallsWorkspace";
 import { PostCallWorkspace } from "./workspaces/PostCallWorkspace";
@@ -70,7 +73,10 @@ export function App() {
   const floatOnly = !session.panelOpen;
 
   useEffect(() => {
-    const size = windowSizeFor(session.presentation, { panelOpen: session.panelOpen });
+    const size = windowSizeFor(session.presentation, {
+      panelOpen: session.panelOpen,
+      callActive: session.callActive,
+    });
     let cancelled = false;
     (async () => {
       // Resize first while still opaque enough to paint, then apply float chrome —
@@ -88,28 +94,28 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [session.presentation, session.panelOpen, floatOnly]);
+  }, [session.presentation, session.panelOpen, session.callActive, floatOnly]);
 
   const floatDrag = useFloatDrag(session.openPanel);
 
-  const browserOwnsBackground = session.browserHostActive;
-  const showMainBusy =
-    session.busy && !(browserOwnsBackground && session.workspace.type === "home");
+  // Background Navigator work must not steal Home focus or pulse the hub chrome.
+  const viewingNavigator = session.workspace.type === "browser";
+  const browserOwnsBackground = viewingNavigator && session.browserHostActive;
+  const showMainBusy = session.busy && !browserOwnsBackground;
 
   const avatarMood = moodFromAgent({
     listening: session.speech.state === "listening" || session.listening,
-    busy: showMainBusy && !browserOwnsBackground,
-    agentState:
-      browserOwnsBackground && session.workspace.type === "home" ? "idle" : session.agentState,
+    busy: showMainBusy,
+    agentState: session.agentState,
   });
 
   const statusMessage = headerStatusMessage({
     backendOK: session.backendOK,
     callActive: session.callActive,
     listening: session.speech.state === "listening" || session.listening,
-    busy: showMainBusy && !browserOwnsBackground,
+    busy: showMainBusy,
     browserNavigating:
-      session.workspace.type === "browser" && session.browserProgress?.phase === "navigating",
+      viewingNavigator && session.browserProgress?.phase === "navigating",
   });
 
   const toolbarSubs = useMemo(
@@ -127,6 +133,13 @@ export function App() {
     [session.botStatuses, session.navigatorAgent, session.browserAgentStatus],
   );
 
+  const showHubTyping =
+    session.busy &&
+    !viewingNavigator &&
+    (session.agentState === "thinking" ||
+      session.agentState === "speaking" ||
+      session.agentState === "tool_calling");
+
   const hubChatStrip = (
     <div className="chat chat-compact chat-rich" aria-live="polite">
       {visibleChatTurns(session.chat).map((m) => (
@@ -135,6 +148,7 @@ export function App() {
           <RichMessage text={m.text} rich={m.role === "agent"} />
         </div>
       ))}
+      {showHubTyping ? <TypingBubble /> : null}
       <div ref={session.chatEndRef} />
     </div>
   );
@@ -225,7 +239,7 @@ export function App() {
       audioAdapter={session.audioAdapter}
       callActive={session.callActive}
       listening={session.speech.state === "listening" || session.listening}
-      busy={showMainBusy && !browserOwnsBackground}
+      busy={showMainBusy}
       activeTurnId={session.activeTurnId}
       onInterrupt={() => void session.interruptAgent()}
       onCollapse={session.collapseToAvatar}
@@ -279,7 +293,7 @@ export function App() {
           prioritiesConfigured={priorities.configured}
           quickActions={quickActions}
           onQuickAction={onQuickAction}
-          busy={session.busy && !browserOwnsBackground}
+          busy={session.busy && !viewingNavigator}
           commandSlot={commandInput}
           chatSlot={hubChatStrip}
           error={session.error || session.speech.error}
@@ -306,6 +320,7 @@ export function App() {
           quotes={session.quotes}
           compare={session.compare}
           crmGather={session.crmGather}
+          brokerQuoteNumber={session.brokerQuoteNumber}
           composer={commandInput}
           error={session.error || session.speech.error}
           onDial={(phone) => void session.runCommand(`call ${phone}`)}
@@ -314,13 +329,6 @@ export function App() {
           onPTTStart={() => void session.togglePTT(true)}
           onPTTEnd={() => void session.togglePTT(false)}
           onDismissEnded={session.dismissEndedCall}
-          onOpenCRM={() => {
-            if (session.profile?.recordUrl) {
-              void session.runCommand(`open ${session.profile.recordUrl}`);
-              return;
-            }
-            void session.runCommand("open https://example.com");
-          }}
         />
       );
       break;
@@ -363,12 +371,29 @@ export function App() {
           chatEndRef={session.chatEndRef}
           composer={commandInput}
           error={session.error}
+          busy={session.busy && session.commandTargetBotId === botId}
           canInterrupt={!!session.activeTurnId}
           onInterrupt={() => void session.interruptAgent()}
+          occupiedColors={occupiedAgentColors(session.bots, botId)}
+          onUpdateIdentity={(input) => session.updateBot(input)}
         />
       );
       break;
     }
+    case "agents":
+      workspaceBody = (
+        <AgentsWorkspace
+          bots={session.bots}
+          mainBotId={session.mainBotId}
+          busy={session.createBusy}
+          error={session.error}
+          onCreate={(input) => session.createSpecialistBot(input)}
+          onUpdate={(input) => session.updateBot(input)}
+          onDelete={(botId) => session.deleteBot(botId)}
+          onOpenChat={(botId) => session.navigateBot(botId)}
+        />
+      );
+      break;
     case "settings":
       workspaceBody = (
         <SettingsWorkspace
@@ -381,6 +406,7 @@ export function App() {
           wsOK={session.wsOK}
           audioAdapter={session.audioAdapter}
           fullAccessWarning={session.fullAccessWarning}
+          onManageAgents={session.navigateAgents}
         />
       );
       break;

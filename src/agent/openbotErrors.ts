@@ -22,6 +22,14 @@ export function formatOpenBotError(raw: string): string {
     return "Claude auth required. Run `claude auth login`, then restart Brokee.";
   }
 
+  if (
+    lower.includes("active writer") ||
+    lower.includes("thread-store conflict") ||
+    lower.includes("failed to create session")
+  ) {
+    return "Codex session was locked (another Codex/ChatGPT process held the thread). Brokee will open a fresh session — try again in a moment.";
+  }
+
   return msg;
 }
 
