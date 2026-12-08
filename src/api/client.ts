@@ -191,9 +191,20 @@ export type PatchCatalogBotInput = {
 
 async function parseJSON<T>(res: Response): Promise<T> {
   const text = await res.text();
-  const body = text ? JSON.parse(text) : null;
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      if (!res.ok) {
+        throw new Error(text.trim() || res.statusText || `HTTP ${res.status}`);
+      }
+      throw new Error(`Invalid JSON response (HTTP ${res.status})`);
+    }
+  }
   if (!res.ok) {
-    const msg = body?.error?.message || res.statusText;
+    const errBody = body as { error?: { message?: string } } | null;
+    const msg = errBody?.error?.message || text.trim() || res.statusText || `HTTP ${res.status}`;
     throw new Error(msg);
   }
   return body as T;
