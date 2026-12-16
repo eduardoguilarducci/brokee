@@ -454,116 +454,275 @@
     })();
   </script>
   <style>
+    /* Page-scoped aliases: one accent per strategic pillar, one tint per horizon. Primitives only, no raw colors. */
+    :root {
+      --pillar-1: var(--wi-electric-blue);
+      --pillar-2: var(--wi-teal);
+      --pillar-3: var(--wi-fun-violet);
+      --pillar-4: var(--wi-fun-magenta);
+      --pillar-5: var(--wi-fun-orange);
+      --horizon-now: var(--color-success);
+      --horizon-next: var(--color-warning);
+      --horizon-later: var(--text-secondary);
+    }
+    [data-theme="dark"] { --horizon-now: var(--wi-fun-green); --horizon-next: var(--wi-fun-yellow); }
+
     * { box-sizing: border-box; }
     body {
-      margin: 0;
-      background: var(--bg-primary);
-      color: var(--text-primary);
-      font-family: var(--wi-font-sans);
-      font-size: var(--wi-text-body);
-      line-height: var(--wi-leading-body);
+      margin: 0; background: var(--bg-primary); color: var(--text-primary);
+      font-family: var(--wi-font-sans); font-size: var(--wi-text-body); line-height: var(--wi-leading-body);
     }
-    a { color: var(--action-primary); }
     :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-    .page { max-width: 1280px; margin: 0 auto; padding: var(--wi-space-8) var(--wi-space-6) var(--wi-space-12); }
-    header { display: flex; flex-wrap: wrap; gap: var(--wi-space-4); align-items: flex-end; justify-content: space-between; margin-bottom: var(--wi-space-6); }
-    h1 { font-size: var(--wi-text-page-title); font-weight: var(--wi-weight-semibold); line-height: var(--wi-leading-tight); margin: 0 0 var(--wi-space-1); }
-    h2 { font-size: var(--wi-text-section); font-weight: var(--wi-weight-semibold); margin: var(--wi-space-8) 0 var(--wi-space-3); }
-    .meta, .muted { color: var(--text-secondary); font-size: var(--wi-text-caption); }
-    .note {
-      background: var(--color-warning-bg); color: var(--text-primary);
-      border: var(--wi-border-width) solid var(--color-warning-border);
-      border-radius: var(--wi-radius-control); padding: var(--wi-space-2) var(--wi-space-3);
-      font-size: var(--wi-text-caption); margin-bottom: var(--wi-space-4);
+    button, select, input { font: inherit; color: inherit; }
+    .page { max-width: 1440px; margin: 0 auto; padding: var(--wi-space-8) var(--wi-space-6) var(--wi-space-12); }
+
+    /* Header */
+    .page > header { display: flex; flex-wrap: wrap; gap: var(--wi-space-4); align-items: flex-start; justify-content: space-between; }
+    .eyebrow { font-size: var(--wi-text-caption); color: var(--text-secondary); letter-spacing: 0.02em; }
+    h1 { font-size: var(--wi-text-display); font-weight: var(--wi-weight-semibold); line-height: var(--wi-leading-tight); margin: var(--wi-space-1) 0; }
+    h2 { font-size: var(--wi-text-section); font-weight: var(--wi-weight-semibold); margin: 0; }
+    h3 { font-size: var(--wi-text-card-title); font-weight: var(--wi-weight-semibold); margin: 0; }
+    .meta { color: var(--text-secondary); font-size: var(--wi-text-caption); display: flex; flex-wrap: wrap; gap: var(--wi-space-1) var(--wi-space-3); }
+    .market { display: inline-flex; gap: var(--wi-space-2); align-items: center; margin-top: var(--wi-space-2);
+      font-size: var(--wi-text-caption); background: var(--bg-surface); border: var(--wi-border-width) solid var(--border-default);
+      border-radius: var(--wi-radius-pill); padding: var(--wi-space-1) var(--wi-space-3); }
+    .note { margin-top: var(--wi-space-3); max-width: 760px; font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .note strong { color: var(--color-warning); font-weight: var(--wi-weight-semibold); }
+    .tools { display: flex; gap: var(--wi-space-2); align-items: center; }
+    .btn {
+      font-size: var(--wi-text-button); font-weight: var(--wi-weight-medium);
+      background: var(--btn-secondary-bg); color: var(--btn-secondary-fg);
+      border: var(--wi-border-width) solid var(--btn-secondary-border); border-radius: var(--wi-radius-control);
+      height: var(--wi-control-height-compact); padding: 0 var(--wi-space-3); cursor: pointer; white-space: nowrap;
     }
-    .controls { display: flex; flex-wrap: wrap; gap: var(--wi-space-2); align-items: center; }
-    .controls label { font-size: var(--wi-text-caption); color: var(--text-secondary); }
-    select, button {
-      font: inherit; font-size: var(--wi-text-button); color: var(--text-primary);
-      background: var(--bg-elevated); border: var(--wi-border-width) solid var(--border-default);
-      border-radius: var(--wi-radius-control); height: var(--wi-control-height-compact); padding: 0 var(--wi-space-3);
-      cursor: pointer;
+    .btn:hover { background: var(--fill-hover); }
+    .btn.primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); border-color: transparent; }
+    .btn.primary:hover { background: var(--btn-primary-bg-hover); }
+    select.btn { padding-right: var(--wi-space-2); }
+
+    /* Pillar overview strip */
+    .pillars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--wi-space-3); margin: var(--wi-space-6) 0 var(--wi-space-4); }
+    @media (max-width: 1000px) { .pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .pillar-tile {
+      position: relative; text-align: left; cursor: pointer; overflow: hidden;
+      background: var(--bg-surface); border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-card);
+      padding: var(--wi-space-3) var(--wi-space-3) var(--wi-space-3) calc(var(--wi-space-3) + 4px);
+      display: flex; flex-direction: column; gap: var(--wi-space-1);
     }
-    button:hover, select:hover { background: var(--fill-hover); }
-    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--wi-space-4); }
+    .pillar-tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent); }
+    .pillar-tile:hover { background: var(--fill-hover); }
+    .pillar-tile[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface)); }
+    .pillars.filtering .pillar-tile[aria-pressed="false"] { opacity: 0.55; }
+    .pillar-tile .pid { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); }
+    .pillar-tile .pname { font-weight: var(--wi-weight-semibold); font-size: var(--wi-text-card-title); line-height: var(--wi-leading-tight); }
+    .pillar-tile .prole { font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .mix { display: flex; gap: 2px; margin-top: var(--wi-space-2); }
+    .mix span { height: 6px; border-radius: var(--wi-radius-pill); }
+    .mix-legend { font-size: var(--wi-text-metadata); color: var(--text-secondary); }
+
+    /* Toolbar */
+    .toolbar { display: flex; flex-wrap: wrap; gap: var(--wi-space-3); align-items: center; justify-content: space-between; margin-bottom: var(--wi-space-4); }
+    .tabs { display: inline-flex; background: var(--bg-surface); border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-pill); padding: 3px; }
+    .tab { border: 0; background: transparent; cursor: pointer; border-radius: var(--wi-radius-pill);
+      padding: var(--wi-space-1) var(--wi-space-4); font-size: var(--wi-text-button); font-weight: var(--wi-weight-medium); color: var(--text-secondary); }
+    .tab[aria-selected="true"] { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--wi-shadow-sm); }
+    [data-theme="dark"] .tab[aria-selected="true"] { box-shadow: var(--wi-shadow-dark-sm); }
+    .filters { display: flex; flex-wrap: wrap; gap: var(--wi-space-2); align-items: center; }
+    .search {
+      height: var(--wi-control-height-compact); min-width: 220px; padding: 0 var(--wi-space-3);
+      background: var(--input-bg); border: var(--wi-border-width) solid var(--input-border); border-radius: var(--wi-radius-control);
+      font-size: var(--wi-text-button);
+    }
+    .search::placeholder { color: var(--input-placeholder); }
+    .search:focus { outline: none; border-color: var(--input-border-focus); box-shadow: var(--input-focus-shadow); }
+    .toggle { display: inline-flex; gap: var(--wi-space-1); align-items: center; font-size: var(--wi-text-caption); color: var(--text-secondary); cursor: pointer; }
+
+    /* Changes bar */
+    .changes { display: none; gap: var(--wi-space-3); align-items: center; flex-wrap: wrap;
+      background: var(--action-primary-muted); border: var(--wi-border-width) solid var(--action-primary);
+      border-radius: var(--wi-radius-card); padding: var(--wi-space-2) var(--wi-space-3); margin-bottom: var(--wi-space-4); font-size: var(--wi-text-caption); }
+    [data-theme="dark"] .changes { background: var(--wi-dark-blue-surface); }
+    .changes.show { display: flex; }
+    .changes .grow { flex: 1; min-width: 240px; }
+
+    /* Board */
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--wi-space-4); align-items: start; }
     @media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
-    .col { background: var(--bg-surface); border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-card); padding: var(--wi-space-4); display: flex; flex-direction: column; gap: var(--wi-space-3); }
-    .col-head h2 { margin: 0; display: flex; gap: var(--wi-space-2); align-items: baseline; }
-    .col-head .tf { font-size: var(--wi-text-caption); font-weight: var(--wi-weight-regular); color: var(--text-secondary); }
-    .goal { font-weight: var(--wi-weight-medium); margin: var(--wi-space-2) 0; }
-    .col.now { border-color: var(--action-primary); }
+    .col { display: flex; flex-direction: column; gap: var(--wi-space-3); min-height: 120px; border-radius: var(--wi-radius-card); }
+    .col-head {
+      border-radius: var(--wi-radius-card); padding: var(--wi-space-4);
+      background: color-mix(in srgb, var(--hz) 14%, var(--bg-surface));
+      border: var(--wi-border-width) solid color-mix(in srgb, var(--hz) 30%, transparent);
+    }
+    .col-head .row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--wi-space-2); }
+    .col-head h2 { color: var(--hz); font-size: var(--wi-text-page-title); }
+    .col-head .count { font-family: var(--wi-font-mono); font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .col-head .tf { font-size: var(--wi-text-caption); color: var(--text-secondary); margin-top: var(--wi-space-1); }
+    .col-head .goal { font-size: var(--wi-text-caption); margin-top: var(--wi-space-2); }
+    .col.drop-target, .cell.drop-target { outline: 2px dashed var(--action-primary); outline-offset: 4px; }
+
+    /* Card */
     .card {
-      background: var(--bg-elevated); border: var(--wi-border-width) solid var(--border-subtle);
-      border-radius: var(--wi-radius-control); padding: var(--wi-space-3);
+      position: relative; cursor: pointer; text-align: left; width: 100%;
+      background: var(--bg-elevated); border: var(--wi-border-width) solid var(--border-subtle); border-radius: var(--wi-radius-card);
+      padding: calc(var(--wi-space-3) + 3px) var(--wi-space-4) var(--wi-space-3); display: flex; flex-direction: column; gap: var(--wi-space-1);
+      box-shadow: var(--wi-shadow-sm); overflow: hidden;
     }
-    .card summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: var(--wi-space-2); align-items: start; }
-    .card summary::-webkit-details-marker { display: none; }
-    .card .id { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); }
-    .card .title { font-weight: var(--wi-weight-medium); font-size: var(--wi-text-card-title); }
-    .score {
-      font-family: var(--wi-font-mono); font-size: var(--wi-text-caption); font-weight: var(--wi-weight-semibold);
-      background: var(--action-primary-muted); color: var(--action-primary);
-      border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); white-space: nowrap;
-    }
-    [data-theme="dark"] .score { background: var(--fill-selected); color: var(--text-primary); }
-    .chips { display: flex; flex-wrap: wrap; gap: var(--wi-space-1); margin-top: var(--wi-space-2); }
-    .chip {
-      font-size: var(--wi-text-metadata); border: var(--wi-border-width) solid var(--border-default);
-      border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); color: var(--text-secondary); background: var(--fill-muted);
-    }
-    .chip.kind { color: var(--color-warning); border-color: var(--color-warning-border); }
-    .chip.done { color: var(--color-success); border-color: var(--color-success-border); background: var(--color-success-bg); }
-    .card.is-done { border-color: var(--color-success-border); }
-    .market { font-size: var(--wi-text-caption); color: var(--text-primary); margin-top: var(--wi-space-1); }
-    .detail { margin-top: var(--wi-space-3); border-top: var(--wi-border-width) solid var(--border-subtle); padding-top: var(--wi-space-2); font-size: var(--wi-text-caption); }
-    .detail p { margin: 0 0 var(--wi-space-2); }
-    .bars { display: grid; grid-template-columns: auto 1fr auto; gap: var(--wi-space-1) var(--wi-space-2); align-items: center; margin: var(--wi-space-2) 0; }
-    .bar { height: 6px; background: var(--fill-muted); border-radius: var(--wi-radius-pill); overflow: hidden; }
-    .bar > span { display: block; height: 100%; background: var(--action-primary); }
-    table { width: 100%; border-collapse: collapse; background: var(--bg-surface); border-radius: var(--wi-radius-card); overflow: hidden; font-size: var(--wi-text-caption); }
-    th, td { text-align: left; padding: var(--wi-space-2) var(--wi-space-3); border-bottom: var(--wi-border-width) solid var(--border-subtle); vertical-align: top; }
-    th { color: var(--text-secondary); font-weight: var(--wi-weight-medium); background: var(--bg-sunken); }
+    [data-theme="dark"] .card { box-shadow: var(--wi-shadow-dark-sm); border-color: var(--border-default); }
+    .card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--accent); }
+    .card:hover { border-color: var(--accent); }
+    .card[draggable="true"] { cursor: grab; }
+    .card.dragging { opacity: 0.4; }
+    .card .plabel { display: flex; align-items: center; gap: var(--wi-space-1); font-size: var(--wi-text-caption); color: var(--text-secondary); font-weight: var(--wi-weight-medium); }
+    .dot { width: 8px; height: 8px; border-radius: var(--wi-radius-full); background: var(--accent); flex: none; display: inline-block; }
+    .card .title { font-weight: var(--wi-weight-semibold); font-size: var(--wi-text-card-title); line-height: var(--wi-leading-tight); margin-top: var(--wi-space-1); }
+    .card .sub { font-size: var(--wi-text-caption); color: var(--text-secondary);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card .outcome { border-top: var(--wi-border-width) solid var(--border-subtle); margin-top: var(--wi-space-2); padding-top: var(--wi-space-2);
+      font-size: var(--wi-text-caption); display: flex; gap: var(--wi-space-2); align-items: baseline; }
+    .card .outcome .oid { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); flex: none; }
+    .card .foot { display: flex; align-items: center; gap: var(--wi-space-1); flex-wrap: wrap; margin-top: var(--wi-space-2); }
+    .card .foot .id { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); margin-right: auto; }
+    .card.compact { padding: calc(var(--wi-space-2) + 3px) var(--wi-space-3) var(--wi-space-2); }
+    .card.compact .sub, .card.compact .outcome, .card.compact .plabel { display: none; }
+    .card.compact .title { margin-top: 0; font-weight: var(--wi-weight-medium); }
+    .card.is-done { opacity: 0.8; }
+    .card.moved { border-color: var(--action-primary); border-style: dashed; }
+
+    .chip { font-size: var(--wi-text-metadata); border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-pill);
+      padding: 0 var(--wi-space-2); color: var(--text-secondary); background: var(--fill-muted); white-space: nowrap; }
+    .chip.warn { color: var(--color-warning); border-color: var(--color-warning-border); background: var(--color-warning-bg); }
+    .chip.ok { color: var(--color-success); border-color: var(--color-success-border); background: var(--color-success-bg); }
+    .chip.info { color: var(--action-primary); border-color: var(--action-primary); background: var(--action-primary-muted); }
+    [data-theme="dark"] .chip.warn, [data-theme="dark"] .chip.ok, [data-theme="dark"] .chip.info { background: var(--fill-muted); }
+    .score { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); font-weight: var(--wi-weight-semibold);
+      border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); background: var(--fill-selected); color: var(--text-primary); }
+    .empty { padding: var(--wi-space-4); text-align: center; color: var(--text-secondary); font-size: var(--wi-text-caption);
+      border: var(--wi-border-width) dashed var(--border-default); border-radius: var(--wi-radius-card); }
+
+    .legend { display: flex; flex-wrap: wrap; gap: var(--wi-space-4); margin-top: var(--wi-space-4); font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .legend span { display: inline-flex; align-items: center; gap: var(--wi-space-1); }
+
+    /* Pillar matrix */
+    .matrix { display: grid; grid-template-columns: 220px repeat(3, minmax(0, 1fr)); gap: var(--wi-space-2); }
+    @media (max-width: 900px) { .matrix { grid-template-columns: 1fr; } .matrix .mh { display: none; } }
+    .matrix .mh { padding: var(--wi-space-2) var(--wi-space-3); font-weight: var(--wi-weight-semibold); color: var(--hz); border-bottom: 2px solid var(--hz); }
+    .matrix .rowhead { background: var(--bg-surface); border-radius: var(--wi-radius-card); padding: var(--wi-space-3); position: relative; overflow: hidden;
+      border: var(--wi-border-width) solid var(--border-default); padding-left: calc(var(--wi-space-3) + 4px); }
+    .matrix .rowhead::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent); }
+    .matrix .rowhead .prole { font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .matrix .rowhead .n { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); margin-top: var(--wi-space-2); }
+    .cell { background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface)); border-radius: var(--wi-radius-card); padding: var(--wi-space-2);
+      display: flex; flex-direction: column; gap: var(--wi-space-2); min-height: 64px; }
+    .cell .none { color: var(--text-disabled); font-size: var(--wi-text-caption); margin: auto; }
+
+    /* Outcomes */
+    .outcomes { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--wi-space-4); }
+    .ogroup { background: var(--bg-surface); border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-card); overflow: hidden; }
+    .ogroup > header { padding: var(--wi-space-3) var(--wi-space-4); border-bottom: 3px solid var(--accent); display: flex; gap: var(--wi-space-2); align-items: center; }
+    .orow { padding: var(--wi-space-3) var(--wi-space-4); border-bottom: var(--wi-border-width) solid var(--border-subtle); display: grid; grid-template-columns: 52px 1fr; gap: var(--wi-space-1) var(--wi-space-3); }
+    .orow:last-child { border-bottom: 0; }
+    .orow .oid { font-family: var(--wi-font-mono); font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .orow .oname { font-weight: var(--wi-weight-medium); }
+    .orow .otarget { grid-column: 2; font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .orow .odrivers { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--wi-space-1); }
+    .orow .odrivers button { cursor: pointer; }
+    .orow .gap { color: var(--color-warning); }
+    .hz-pill { --c: var(--hz); color: var(--c); border-color: color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
+
+    /* Tables */
+    section.block { margin-top: var(--wi-space-8); }
+    section.block > h2 { margin-bottom: var(--wi-space-3); }
     .table-wrap { overflow-x: auto; border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-card); }
-    .empty { padding: var(--wi-space-6); text-align: center; color: var(--text-secondary); }
-    .hidden { display: none; }
-    @media (prefers-reduced-motion: no-preference) { .card { transition: border-color 120ms ease; } }
-    .card:hover { border-color: var(--border-default); }
+    table { width: 100%; border-collapse: collapse; background: var(--bg-surface); font-size: var(--wi-text-caption); }
+    th, td { text-align: left; padding: var(--wi-space-2) var(--wi-space-3); border-bottom: var(--wi-border-width) solid var(--border-subtle); vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    th { color: var(--text-secondary); font-weight: var(--wi-weight-medium); background: var(--bg-sunken); }
+    td.mono { font-family: var(--wi-font-mono); white-space: nowrap; }
+    ul.plain { margin: 0; padding-left: var(--wi-space-4); font-size: var(--wi-text-caption); }
+
+    /* Drawer */
+    .scrim { position: fixed; inset: 0; background: var(--scrim); opacity: 0; pointer-events: none; }
+    .scrim.open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); overflow-y: auto;
+      background: var(--dialog-bg); border-left: var(--wi-border-width) solid var(--dialog-border); box-shadow: var(--dialog-shadow);
+      padding: var(--wi-space-6); transform: translateX(100%); visibility: hidden;
+    }
+    .drawer.open { transform: none; visibility: visible; }
+    @media (prefers-reduced-motion: no-preference) {
+      .drawer { transition: transform var(--wi-duration-standard) var(--wi-ease-standard), visibility var(--wi-duration-standard); }
+      .scrim { transition: opacity var(--wi-duration-standard) var(--wi-ease-standard); }
+      .card { transition: border-color var(--wi-duration-fast) ease, transform var(--wi-duration-fast) ease; }
+      .card:hover { transform: translateY(-1px); }
+    }
+    .drawer .accentbar { margin-right: calc(var(--wi-control-height-compact) + var(--wi-space-4)); height: 4px; border-radius: var(--wi-radius-pill); background: var(--accent); margin-bottom: var(--wi-space-4); }
+    .drawer h2 { font-size: var(--wi-text-page-title); line-height: var(--wi-leading-tight); margin: var(--wi-space-1) 0 var(--wi-space-3); }
+    .drawer .close { position: absolute; top: var(--wi-space-4); right: var(--wi-space-4); width: var(--wi-control-height-compact); padding: 0; }
+    .drawer h4 { font-size: var(--wi-text-caption); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: var(--wi-space-6) 0 var(--wi-space-2); font-weight: var(--wi-weight-semibold); }
+    .drawer p { margin: 0 0 var(--wi-space-2); }
+    .drawer .muted { color: var(--text-secondary); font-size: var(--wi-text-caption); }
+    .drawer .fields { display: grid; grid-template-columns: auto 1fr; gap: var(--wi-space-2) var(--wi-space-3); align-items: center; font-size: var(--wi-text-caption); }
+    .drawer .fields label { color: var(--text-secondary); }
+    .bars { display: grid; grid-template-columns: auto 1fr auto; gap: var(--wi-space-2) var(--wi-space-3); align-items: center; font-size: var(--wi-text-caption); }
+    .bar { height: 6px; background: var(--fill-muted); border-radius: var(--wi-radius-pill); overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: var(--accent); border-radius: var(--wi-radius-pill); }
+    .olist { display: flex; flex-direction: column; gap: var(--wi-space-2); font-size: var(--wi-text-caption); }
+    .olist div { display: grid; grid-template-columns: 44px 1fr; gap: var(--wi-space-2); }
+    .olist .oid { font-family: var(--wi-font-mono); color: var(--text-secondary); }
+    .linkish { background: none; border: 0; padding: 0; color: var(--action-primary); cursor: pointer; text-decoration: underline; font-size: inherit; }
+    .hidden { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   </style>
 </head>
 <body>
   <div class="page">
     <header>
       <div>
+        <div class="eyebrow" id="eyebrow">Product roadmap</div>
         <h1 id="title">Amor — Roadmap</h1>
         <div class="meta" id="meta"></div>
         <div class="market" id="market"></div>
+        <p class="note" id="evidence"></p>
       </div>
-      <div class="controls">
-        <label for="pillar">Pillar</label>
-        <select id="pillar"><option value="">All pillars</option></select>
-        <label for="theme">Theme</label>
-        <select id="theme">
-          <option value="system">System</option>
+      <div class="tools">
+        <label class="sr-only" for="theme">Theme</label>
+        <select id="theme" class="btn" aria-label="Theme">
+          <option value="system">System theme</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
       </div>
     </header>
 
-    <div id="app">
-      <div class="note" id="evidence"></div>
-      <section class="board" id="board" aria-label="Now, Next, Later"></section>
+    <div class="pillars" id="pillars" role="group" aria-label="Filter by strategic pillar"></div>
 
-      <h2>Experiments</h2>
-      <div class="table-wrap"><table id="experiments"></table></div>
-
-      <h2>Decisions</h2>
-      <div class="table-wrap"><table id="decisions"></table></div>
-
-      <h2>How items are scored</h2>
-      <p class="muted" id="scoring"></p>
+    <div class="toolbar">
+      <div class="tabs" role="tablist" aria-label="Views">
+        <button class="tab" role="tab" data-view="board" aria-selected="true">Horizons</button>
+        <button class="tab" role="tab" data-view="matrix" aria-selected="false">Pillars × horizons</button>
+        <button class="tab" role="tab" data-view="outcomes" aria-selected="false">Outcomes</button>
+        <button class="tab" role="tab" data-view="tracking" aria-selected="false">Experiments &amp; decisions</button>
+      </div>
+      <div class="filters">
+        <label class="sr-only" for="q">Search</label>
+        <input id="q" class="search" type="search" placeholder="Search items, outcomes, IDs" autocomplete="off">
+        <label class="toggle"><input type="checkbox" id="showDone" checked> Show done</label>
+        <button class="btn" id="clearFilters" type="button">Clear filters</button>
+      </div>
     </div>
+
+    <div class="changes" id="changes" role="status">
+      <span class="grow" id="changesText"></span>
+      <button class="btn primary" id="download" type="button">Download roadmap.json</button>
+      <button class="btn" id="discard" type="button">Discard changes</button>
+    </div>
+
+    <main id="view"></main>
   </div>
+
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" tabindex="-1"></aside>
 
   <script type="application/json" id="roadmap-data">{
   "title": "Amor — Outcome-driven roadmap",
@@ -1518,104 +1677,317 @@
 }</script>
   <script>
     const LABELS = { impact: "Impact", customer_value: "Customer value", strategic_alignment: "Alignment", confidence: "Confidence", ease: "Ease" };
+    const STORE = "amor-roadmap-edits";
     const el = (tag, attrs = {}, ...kids) => {
       const n = document.createElement(tag);
-      for (const [k, v] of Object.entries(attrs)) k === "class" ? (n.className = v) : n.setAttribute(k, v);
-      for (const k of kids) if (k != null) n.append(k);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === "class") n.className = v;
+        else if (k === "style") n.style.cssText = v;
+        else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+        else n.setAttribute(k, v === true ? "" : v);
+      }
+      for (const k of kids.flat(Infinity)) if (k != null && k !== false) n.append(k);
       return n;
     };
-    let data = null;
 
-    function render() {
-      const pillarFilter = document.getElementById("pillar").value;
-      const pillarName = Object.fromEntries(data.pillars.map(p => [p.id, p.name]));
-      const outcomeName = Object.fromEntries(data.outcomes.map(o => [o.id, `${o.id} ${o.name}: ${o.target}`]));
+    const original = JSON.parse(document.getElementById("roadmap-data").textContent);
+    const data = structuredClone(original);
+    const state = { view: "board", pillars: new Set(), q: "", showDone: true, open: null };
 
-      document.getElementById("title").textContent = data.title;
-      document.getElementById("meta").textContent = `Status: ${data.status} · updated ${data.updated} · ${data.items.length} items`;
-      document.getElementById("evidence").textContent = data.evidence_note;
-      const m = data.first_market;
-      document.getElementById("market").textContent = m
-        ? `First market (${m.decision}, decided ${m.decided}): ${m.country} · ${m.segment} · ${m.lines.join(", ")}`
-        : "";
+    const pillarById = Object.fromEntries(data.pillars.map((p, i) => [p.id, { ...p, color: `var(--pillar-${i + 1})` }]));
+    const outcomeById = Object.fromEntries(data.outcomes.map(o => [o.id, o]));
+    const horizonById = Object.fromEntries(data.horizons.map(h => [h.id, { ...h, color: `var(--horizon-${h.id}, var(--text-secondary))` }]));
+    const accent = p => (pillarById[p] || {}).color || "var(--text-secondary)";
 
-      const board = document.getElementById("board");
-      board.replaceChildren();
-      for (const h of data.horizons) {
-        const items = data.items
-          .filter(i => i.horizon === h.id && (!pillarFilter || i.pillar === pillarFilter))
-          .sort((a, b) => (a.status === "done") === (b.status === "done") ? b.score - a.score : a.status === "done" ? -1 : 1);
-        const col = el("section", { class: `col ${h.id}`, "aria-labelledby": `h-${h.id}` },
-          el("div", { class: "col-head" },
-            el("h2", { id: `h-${h.id}` }, h.label, el("span", { class: "tf" }, h.timeframe)),
-            el("p", { class: "goal" }, h.goal),
-            el("div", { class: "chips" }, ...h.target_outcomes.map(o => el("span", { class: "chip", title: outcomeName[o] || o }, o)))
-          )
-        );
-        if (!items.length) col.append(el("div", { class: "empty" }, "No items for this pillar."));
-        for (const i of items) {
-          const bars = el("div", { class: "bars" });
-          for (const [k, label] of Object.entries(LABELS)) {
-            const v = i.scores[k];
-            const bar = el("div", { class: "bar", role: "img", "aria-label": `${label} ${v} of 5` }, el("span"));
-            bar.firstChild.style.width = `${v * 20}%`;
-            bars.append(el("span", {}, label), bar, el("span", {}, String(v)));
-          }
-          const card = el("details", { class: i.status === "done" ? "card is-done" : "card" },
-            el("summary", {},
-              el("div", {},
-                el("div", { class: "id" }, `${i.id} · Pillar ${i.pillar.slice(1)} · ${pillarName[i.pillar]}`),
-                el("div", { class: "title" }, i.title),
-                el("div", { class: "chips" },
-                  i.status === "done" ? el("span", { class: "chip done" }, i.kind === "decision" ? "decided" : "done") : null,
-                  i.kind !== "initiative" ? el("span", { class: "chip kind" }, i.kind) : null,
-                  i.condition ? el("span", { class: "chip kind" }, `if ${i.condition}`) : null,
-                  el("span", { class: "chip" }, `Effort ${i.effort}`),
-                  ...i.outcomes.map(o => el("span", { class: "chip", title: outcomeName[o] || o }, o))
-                )
-              ),
-              el("span", { class: "score", title: "Weighted priority score, 1 to 5" }, i.score.toFixed(2))
-            ),
-            el("div", { class: "detail" },
-              el("p", {}, i.summary),
-              el("p", { class: "muted" }, i.why_this_horizon),
-              bars,
-              i.depends_on.length ? el("p", {}, el("strong", {}, "Depends on: "), i.depends_on.join(", ")) : null,
-              i.experiments.length ? el("p", {}, el("strong", {}, "Experiments: "), i.experiments.join(", ")) : null,
-              el("p", { class: "muted" }, `Status: ${i.status}`)
-            )
-          );
-          col.append(card);
-        }
-        board.append(col);
+    /* ---------- Edits (moves between horizons and pillars), kept in localStorage until exported ---------- */
+    let edits = {};
+    try { edits = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { edits = {}; }
+    const baseItem = id => original.items.find(i => i.id === id);
+    function applyEdits() {
+      for (const item of data.items) {
+        const base = baseItem(item.id);
+        Object.assign(item, { horizon: base.horizon, pillar: base.pillar, status: base.status }, edits[item.id] || {});
       }
-
-      const exp = document.getElementById("experiments");
-      exp.replaceChildren(el("tr", {}, ...["ID", "Horizon", "Runs in", "Question", "Threshold", "Status"].map(t => el("th", { scope: "col" }, t))));
-      for (const e of data.experiments)
-        exp.append(el("tr", {}, el("td", {}, e.id), el("td", {}, e.horizon), el("td", {}, e.runs_in), el("td", {}, e.question), el("td", {}, e.threshold), el("td", {}, e.status)));
-
-      const dec = document.getElementById("decisions");
-      dec.replaceChildren(el("tr", {}, ...["ID", "Decision", "Status", "Horizon", "Unblocks"].map(t => el("th", { scope: "col" }, t))));
-      for (const d of data.decisions)
-        dec.append(el("tr", {}, el("td", {}, d.id), el("td", {}, d.decision), el("td", {}, d.status || "open"), el("td", {}, d.horizon),
-          el("td", {}, d.settled_by ? `Settled by ${d.settled_by}` : d.unblocks.join(", "))));
-
-      const w = data.scoring.weights;
-      document.getElementById("scoring").textContent =
-        `Each item is scored ${data.scoring.scale} on ` +
-        Object.entries(w).map(([k, v]) => `${LABELS[k].toLowerCase()} (${Math.round(v * 100)} %)`).join(", ") +
-        `. ${data.scoring.note}`;
     }
-
-    function load(json) {
-      data = json;
-      const sel = document.getElementById("pillar");
-      for (const p of data.pillars) sel.append(el("option", { value: p.id }, `${p.id.slice(1)} · ${p.name}`));
+    function setEdit(id, field, value) {
+      const base = baseItem(id);
+      edits[id] = { ...(edits[id] || {}), [field]: value };
+      if (base[field] === value) delete edits[id][field];
+      if (!Object.keys(edits[id]).length) delete edits[id];
+      localStorage.setItem(STORE, JSON.stringify(edits));
+      applyEdits();
       render();
     }
+    function renderChanges() {
+      const ids = Object.keys(edits).filter(baseItem);
+      const bar = document.getElementById("changes");
+      bar.classList.toggle("show", ids.length > 0);
+      if (!ids.length) return;
+      const desc = ids.map(id => {
+        const b = baseItem(id), e = edits[id];
+        return `${id}: ` + Object.keys(e).map(f => `${f} ${label(f, b[f])} → ${label(f, e[f])}`).join(", ");
+      });
+      document.getElementById("changesText").textContent =
+        `${ids.length} change${ids.length > 1 ? "s" : ""} not yet in roadmap.json (${desc.join("; ")}). ` +
+        "Download the file, replace docs/product/roadmap/roadmap.json, update ROADMAP.md to match, and run npm run roadmap:build.";
+    }
+    function label(field, v) {
+      if (field === "horizon") return (horizonById[v] || {}).label || v;
+      if (field === "pillar") return v;
+      return v;
+    }
+    document.getElementById("download").addEventListener("click", () => {
+      const out = structuredClone(original);
+      for (const item of out.items) Object.assign(item, edits[item.id] || {});
+      const blob = new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
+      const a = el("a", { href: URL.createObjectURL(blob), download: "roadmap.json" });
+      document.body.append(a); a.click(); a.remove();
+    });
+    document.getElementById("discard").addEventListener("click", () => {
+      edits = {}; localStorage.removeItem(STORE); applyEdits(); render();
+    });
 
-    document.getElementById("pillar").addEventListener("change", render);
+    /* ---------- Filtering ---------- */
+    function matches(i) {
+      if (state.pillars.size && !state.pillars.has(i.pillar)) return false;
+      if (!state.showDone && i.status === "done") return false;
+      if (!state.q) return true;
+      const hay = [i.id, i.title, i.summary, i.why_this_horizon, i.kind, ...i.outcomes,
+        ...i.outcomes.map(o => (outcomeById[o] || {}).name || ""), (pillarById[i.pillar] || {}).name].join(" ").toLowerCase();
+      return state.q.split(/\s+/).every(t => hay.includes(t));
+    }
+    const order = (a, b) => (a.status === "done") === (b.status === "done") ? b.score - a.score : a.status === "done" ? -1 : 1;
+
+    /* ---------- Card ---------- */
+    function card(i, compact = false) {
+      const p = pillarById[i.pillar] || { name: i.pillar };
+      const first = i.outcomes.map(o => outcomeById[o]).find(Boolean);
+      const sentence = (i.summary.match(/^.*?[.!?](\s|$)/) || [i.summary])[0].trim();
+      const moved = !!edits[i.id];
+      const c = el("button", {
+        type: "button", class: `card${compact ? " compact" : ""}${i.status === "done" ? " is-done" : ""}${moved ? " moved" : ""}`,
+        style: `--accent: ${accent(i.pillar)}`, draggable: "true", "data-id": i.id,
+        "aria-label": `${i.id} ${i.title}, ${p.name}, score ${i.score.toFixed(2)}. Open details`,
+        onclick: () => openDrawer(i.id),
+        ondragstart: e => { e.dataTransfer.setData("text/plain", i.id); e.dataTransfer.effectAllowed = "move"; c.classList.add("dragging"); },
+        ondragend: () => c.classList.remove("dragging"),
+      },
+        el("div", { class: "plabel" }, el("span", { class: "dot" }), `${i.pillar.replace("P", "Pillar ")} · ${p.name}`),
+        el("div", { class: "title" }, i.title),
+        el("div", { class: "sub" }, sentence),
+        first ? el("div", { class: "outcome" }, el("span", { class: "oid" }, first.id), el("span", {}, first.target)) : null,
+        el("div", { class: "foot" },
+          el("span", { class: "id" }, i.id),
+          i.status === "done" ? el("span", { class: "chip ok" }, i.kind === "decision" ? "Decided" : "Done") : null,
+          i.kind !== "initiative" && i.status !== "done" ? el("span", { class: "chip warn" }, i.kind) : null,
+          i.condition ? el("span", { class: "chip warn", title: "Only happens if this condition holds" }, `if ${i.condition}`) : null,
+          moved ? el("span", { class: "chip info" }, "moved") : null,
+          el("span", { class: "chip", title: "Effort" }, i.effort),
+          el("span", { class: "score", title: "Weighted priority score, 1 to 5" }, i.score.toFixed(2))
+        )
+      );
+      return c;
+    }
+    function dropZone(node, onDrop) {
+      node.addEventListener("dragover", e => { e.preventDefault(); node.classList.add("drop-target"); });
+      node.addEventListener("dragleave", e => { if (!node.contains(e.relatedTarget)) node.classList.remove("drop-target"); });
+      node.addEventListener("drop", e => { e.preventDefault(); node.classList.remove("drop-target"); const id = e.dataTransfer.getData("text/plain"); if (id) onDrop(id); });
+    }
+
+    /* ---------- Views ---------- */
+    function viewBoard() {
+      const board = el("section", { class: "board", "aria-label": "Now, Next, Later" });
+      for (const h of data.horizons) {
+        const all = data.items.filter(i => i.horizon === h.id);
+        const items = all.filter(matches).sort(order);
+        const hz = horizonById[h.id].color;
+        const mix = el("div", { class: "mix", "aria-hidden": "true" },
+          data.pillars.map(p => { const n = all.filter(i => i.pillar === p.id).length; return n ? el("span", { style: `flex:${n};background:${accent(p.id)}`, title: `${p.name}: ${n}` }) : null; }));
+        const col = el("div", { class: "col", style: `--hz: ${hz}`, "aria-labelledby": `h-${h.id}` },
+          el("div", { class: "col-head" },
+            el("div", { class: "row" }, el("h2", { id: `h-${h.id}` }, h.label), el("span", { class: "count" }, `${items.length}${items.length !== all.length ? ` of ${all.length}` : ""} items`)),
+            el("div", { class: "tf" }, h.timeframe),
+            el("div", { class: "goal" }, h.goal),
+            mix
+          ),
+          items.length ? items.map(i => card(i)) : el("div", { class: "empty" }, "Nothing here for these filters.")
+        );
+        dropZone(col, id => setEdit(id, "horizon", h.id));
+        board.append(col);
+      }
+      return [board, legend(), el("p", { class: "legend" }, "Drag a card to another horizon to move it, or open it to change its horizon, pillar or status. Moves stay in this browser until you download roadmap.json.")];
+    }
+
+    function viewMatrix() {
+      const m = el("section", { class: "matrix", "aria-label": "Items by pillar and horizon" }, el("div", { class: "mh", style: "--hz: var(--text-secondary)" }, "Pillar"),
+        data.horizons.map(h => el("div", { class: "mh", style: `--hz: ${horizonById[h.id].color}` }, `${h.label} · ${h.timeframe}`)));
+      const pillars = state.pillars.size ? data.pillars.filter(p => state.pillars.has(p.id)) : data.pillars;
+      for (const p of pillars) {
+        const all = data.items.filter(i => i.pillar === p.id);
+        m.append(el("div", { class: "rowhead", style: `--accent: ${accent(p.id)}` },
+          el("h3", {}, `${p.id} · ${p.name}`), el("div", { class: "prole" }, p.role),
+          el("div", { class: "n" }, `${all.length} items · ${data.outcomes.filter(o => o.pillar === p.id).length} outcomes`)));
+        for (const h of data.horizons) {
+          const items = all.filter(i => i.horizon === h.id && matches(i)).sort(order);
+          const cell = el("div", { class: "cell", style: `--accent: ${accent(p.id)}`, "aria-label": `${p.name}, ${h.label}` },
+            items.length ? items.map(i => card(i, true)) : el("span", { class: "none" }, "—"));
+          dropZone(cell, id => { const it = data.items.find(x => x.id === id); if (it.pillar !== p.id) setEdit(id, "pillar", p.id); if (it.horizon !== h.id) setEdit(id, "horizon", h.id); });
+          m.append(cell);
+        }
+      }
+      return [m, el("p", { class: "legend" }, "Empty cells show where a pillar has no work planned in that horizon. Drag a card into another cell to change its pillar or horizon.")];
+    }
+
+    function viewOutcomes() {
+      const wrap = el("section", { class: "outcomes", "aria-label": "Outcomes by pillar" });
+      const pillars = state.pillars.size ? data.pillars.filter(p => state.pillars.has(p.id)) : data.pillars;
+      for (const p of pillars) {
+        const outs = data.outcomes.filter(o => o.pillar === p.id && (!state.q || `${o.id} ${o.name} ${o.target}`.toLowerCase().includes(state.q)));
+        if (!outs.length) continue;
+        wrap.append(el("article", { class: "ogroup", style: `--accent: ${accent(p.id)}` },
+          el("header", {}, el("span", { class: "dot" }), el("h3", {}, `${p.id} · ${p.name}`)),
+          outs.map(o => {
+            const drivers = data.items.filter(i => i.outcomes.includes(o.id)).sort((a, b) => data.horizons.findIndex(h => h.id === a.horizon) - data.horizons.findIndex(h => h.id === b.horizon));
+            const targeted = data.horizons.filter(h => h.target_outcomes.includes(o.id));
+            return el("div", { class: "orow" },
+              el("span", { class: "oid" }, o.id), el("span", { class: "oname" }, o.name),
+              el("span", { class: "otarget" }, `Target: ${o.target}`,
+                targeted.length ? ` · Targeted in ${targeted.map(h => h.label).join(", ")}` : ""),
+              el("div", { class: "odrivers" }, drivers.length
+                ? drivers.map(i => el("button", { type: "button", class: "chip hz-pill", style: `--hz: ${horizonById[i.horizon].color}`, title: `${i.title} (${horizonById[i.horizon].label})`, onclick: () => openDrawer(i.id) }, `${i.id} · ${horizonById[i.horizon].label}`))
+                : el("span", { class: "chip warn" }, "No item moves this outcome yet")));
+          })));
+      }
+      return [wrap];
+    }
+
+    function viewTracking() {
+      const table = (head, rows) => el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, head.map(t => el("th", { scope: "col" }, t)))), el("tbody", {}, rows)));
+      const hzChip = id => horizonById[id] ? el("span", { class: "chip hz-pill", style: `--hz: ${horizonById[id].color}` }, horizonById[id].label) : id;
+      const exps = data.experiments.filter(e => !state.q || JSON.stringify(e).toLowerCase().includes(state.q));
+      const decs = data.decisions.filter(d => !state.q || JSON.stringify(d).toLowerCase().includes(state.q));
+      return [
+        el("section", { class: "block", style: "margin-top:0" }, el("h2", {}, "Experiments"),
+          table(["ID", "Horizon", "Runs in", "Question", "Threshold", "Status"], exps.map(e => el("tr", {},
+            el("td", { class: "mono" }, e.id), el("td", {}, hzChip(e.horizon)), el("td", { class: "mono" }, e.runs_in),
+            el("td", {}, e.question), el("td", {}, e.threshold), el("td", {}, el("span", { class: "chip" }, e.status)))))),
+        el("section", { class: "block" }, el("h2", {}, "Decisions"),
+          table(["ID", "Decision", "Status", "Horizon", "Unblocks"], decs.map(d => el("tr", {},
+            el("td", { class: "mono" }, d.id), el("td", {}, d.decision),
+            el("td", {}, el("span", { class: d.status === "decided" ? "chip ok" : "chip warn" }, d.status || "open")),
+            el("td", {}, hzChip(d.horizon)), el("td", {}, d.settled_by ? `Settled by ${d.settled_by}` : d.unblocks.join(", ")))))),
+        el("section", { class: "block" }, el("h2", {}, "Not doing"), el("ul", { class: "plain" }, (data.not_doing || []).map(t => el("li", {}, t)))),
+        el("section", { class: "block" }, el("h2", {}, "How items are scored"), el("p", { class: "legend", style: "margin-top:0" },
+          `Each item is scored ${data.scoring.scale} on ` +
+          Object.entries(data.scoring.weights).map(([k, v]) => `${LABELS[k].toLowerCase()} (${Math.round(v * 100)} %)`).join(", ") + `. ${data.scoring.note}`)),
+      ];
+    }
+
+    function legend() {
+      return el("div", { class: "legend" }, data.pillars.map(p => el("span", { style: `--accent: ${accent(p.id)}` }, el("span", { class: "dot" }), p.name)));
+    }
+
+    /* ---------- Pillar tiles ---------- */
+    function renderPillars() {
+      const wrap = document.getElementById("pillars");
+      wrap.classList.toggle("filtering", state.pillars.size > 0);
+      wrap.replaceChildren(...data.pillars.map(p => {
+        const items = data.items.filter(i => i.pillar === p.id);
+        const per = data.horizons.map(h => [h, items.filter(i => i.horizon === h.id).length]);
+        return el("button", {
+          type: "button", class: "pillar-tile", style: `--accent: ${accent(p.id)}`, "aria-pressed": String(state.pillars.has(p.id)),
+          onclick: () => { state.pillars.has(p.id) ? state.pillars.delete(p.id) : state.pillars.add(p.id); render(); },
+        },
+          el("span", { class: "pid" }, `${p.id} · ${p.role}`),
+          el("span", { class: "pname" }, p.name),
+          el("span", { class: "mix", "aria-hidden": "true" }, per.map(([h, n]) => n ? el("span", { style: `flex:${n};background:${horizonById[h.id].color}` }) : null)),
+          el("span", { class: "mix-legend" }, per.map(([h, n]) => `${h.label} ${n}`).join(" · ")));
+      }));
+    }
+
+    /* ---------- Drawer ---------- */
+    let lastFocus = null;
+    function openDrawer(id) {
+      const i = data.items.find(x => x.id === id);
+      if (!i) return;
+      state.open = id; lastFocus = document.activeElement;
+      const p = pillarById[i.pillar] || { name: i.pillar };
+      const h = horizonById[i.horizon];
+      const d = document.getElementById("drawer");
+      d.style.setProperty("--accent", accent(i.pillar));
+      const select = (field, opts) => el("select", { class: "btn", id: `f-${field}`, onchange: e => { setEdit(i.id, field, e.target.value); openDrawer(i.id); } },
+        opts.map(([v, t]) => el("option", { value: v, selected: v === i[field] }, t)));
+      const bars = el("div", { class: "bars" }, Object.entries(LABELS).map(([k, label]) => {
+        const v = i.scores[k];
+        return [el("span", {}, label), el("div", { class: "bar", role: "img", "aria-label": `${label} ${v} of 5` }, el("span", { style: `width:${v * 20}%` })), el("span", {}, String(v))];
+      }));
+      const statuses = [...new Set([i.status, "not started", "in progress", "done", ...original.items.map(x => x.status)])];
+      const linkTo = ids => ids.map((x, n) => [n ? ", " : "", data.items.some(y => y.id === x) ? el("button", { type: "button", class: "linkish", onclick: () => openDrawer(x) }, x) : x]);
+      d.replaceChildren(...[
+        el("button", { type: "button", class: "btn close", "aria-label": "Close details", onclick: closeDrawer }, "✕"),
+        el("div", { class: "accentbar" }),
+        el("div", { class: "plabel muted", style: "display:flex;gap:var(--wi-space-1);align-items:center" }, el("span", { class: "dot" }), `${i.id} · ${i.pillar} ${p.name}`),
+        el("h2", { id: "d-title" }, i.title),
+        el("div", { class: "foot", style: "display:flex;gap:var(--wi-space-1);flex-wrap:wrap" },
+          el("span", { class: "chip hz-pill", style: `--hz: ${h.color}` }, `${h.label} · ${h.timeframe}`),
+          el("span", { class: "chip" }, `Effort ${i.effort}`), el("span", { class: "chip" }, i.kind),
+          i.condition ? el("span", { class: "chip warn" }, `if ${i.condition}`) : null,
+          el("span", { class: "score" }, `Score ${i.score.toFixed(2)}`)),
+        el("h4", {}, "What it is"), el("p", {}, i.summary),
+        el("h4", {}, `Why ${h.label}`), el("p", { class: "muted" }, i.why_this_horizon),
+        el("h4", {}, "Outcomes it moves"),
+        el("div", { class: "olist" }, i.outcomes.map(o => { const oc = outcomeById[o]; return el("div", {}, el("span", { class: "oid" }, o), el("span", {}, oc ? `${oc.name}. Target: ${oc.target}` : "")); })),
+        el("h4", {}, "Score"), bars,
+        i.depends_on.length ? [el("h4", {}, "Depends on"), el("p", {}, linkTo(i.depends_on))] : null,
+        i.experiments.length ? [el("h4", {}, "Experiments"), el("p", {}, i.experiments.map(x => { const e = data.experiments.find(y => y.id === x); return el("div", { class: "muted" }, el("strong", {}, x), e ? ` ${e.question}` : ""); }))] : null,
+        el("h4", {}, "Manage"),
+        el("div", { class: "fields" },
+          el("label", { for: "f-horizon" }, "Horizon"), select("horizon", data.horizons.map(x => [x.id, `${x.label} · ${x.timeframe}`])),
+          el("label", { for: "f-pillar" }, "Pillar"), select("pillar", data.pillars.map(x => [x.id, `${x.id} · ${x.name}`])),
+          el("label", { for: "f-status" }, "Status"), select("status", statuses.map(s => [s, s]))),
+        edits[i.id] ? el("p", { class: "muted", style: "margin-top:var(--wi-space-2)" }, "Changed in this browser. Download roadmap.json from the bar above the board to keep it.") : null
+      ].flat(Infinity).filter(x => x != null && x !== false));
+      d.classList.add("open"); document.getElementById("scrim").classList.add("open");
+      d.focus();
+    }
+    function closeDrawer() {
+      state.open = null;
+      document.getElementById("drawer").classList.remove("open");
+      document.getElementById("scrim").classList.remove("open");
+      if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    }
+    document.getElementById("scrim").addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && state.open) closeDrawer(); });
+
+    /* ---------- Render ---------- */
+    function render() {
+      document.getElementById("title").textContent = data.title;
+      document.getElementById("meta").replaceChildren(
+        el("span", {}, `Status: ${data.status}`), el("span", {}, `Updated ${data.updated}`),
+        el("span", {}, `${data.items.length} items · ${data.pillars.length} pillars · ${data.outcomes.length} outcomes`),
+        el("span", {}, `Sources: ${data.sources.join(", ")}`));
+      const m = data.first_market;
+      document.getElementById("market").replaceChildren(...(m ? [el("strong", {}, "First market"), `${m.country} · ${m.segment} · ${m.lines.join(", ")} (${m.decision})`] : []));
+      document.getElementById("market").classList.toggle("hidden", !m);
+      document.getElementById("evidence").replaceChildren(el("strong", {}, "Evidence: "), data.evidence_note);
+
+      renderPillars();
+      renderChanges();
+      for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === state.view));
+      const views = { board: viewBoard, matrix: viewMatrix, outcomes: viewOutcomes, tracking: viewTracking };
+      document.getElementById("view").replaceChildren(...views[state.view]().flat());
+      localStorage.setItem("amor-roadmap-view", state.view);
+    }
+
+    for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => { state.view = t.dataset.view; render(); });
+    document.getElementById("q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
+    document.getElementById("showDone").addEventListener("change", e => { state.showDone = e.target.checked; render(); });
+    document.getElementById("clearFilters").addEventListener("click", () => {
+      state.pillars.clear(); state.q = ""; state.showDone = true;
+      document.getElementById("q").value = ""; document.getElementById("showDone").checked = true; render();
+    });
 
     const themeSel = document.getElementById("theme");
     themeSel.value = localStorage.getItem("amor-roadmap-theme") || "system";
@@ -1628,7 +2000,10 @@
     themeSel.addEventListener("change", applyTheme);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 
-    load(JSON.parse(document.getElementById("roadmap-data").textContent));
+    state.view = localStorage.getItem("amor-roadmap-view") || "board";
+    if (!document.querySelector(`.tab[data-view="${state.view}"]`)) state.view = "board";
+    applyEdits();
+    render();
   </script>
 </body>
 </html>

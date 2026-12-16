@@ -259,6 +259,8 @@ These rules hold for [roadmap/index.html](./roadmap/index.html):
 - `roadmap.json` stays the canonical source. The board is generated from it by `scripts/build-roadmap.mjs` (template in `scripts/roadmap/template.html`) and is never edited by hand.
 - It needs no server, external library or internet connection to render. The build fails if the page would load anything from outside the file.
 - It uses the Warm Intelligence tokens, inlined at build time from `src/design-system/tokens.css` and `themes.css`, and supports light, dark and system themes.
+- Each strategic pillar has its own colour. The pillar tiles at the top filter every view. Views: **Horizons** (Now, Next, Later), **Pillars × horizons** (shows where a pillar has nothing planned), **Outcomes** (which items move each outcome, and which outcomes no item moves) and **Experiments & decisions**.
+- Moving an item: drag its card to another horizon or cell, or open it and change horizon, pillar or status. Moves stay in that browser until you press **Download roadmap.json**; replace the canonical file with it, update this document to match, and run `npm run roadmap:build`.
 
 ## What this roadmap deliberately does not include
 
