@@ -29,6 +29,7 @@ Each of these is built into the current code or plan. None is proven wrong; each
 | C9 | Brokers re-type customer details into several carrier sites (A4/P1). | Many US independent agencies quote auto and home through comparative raters that fill several carriers from one entry. The re-typing Amor removes may be into the rater, the carrier portal to bind, the agency management system or health enrollment sites, not into each carrier. | E1, plus I-12 |
 | C10 | One product fits auto, home and health brokers. | Auto and home are property and casualty lines with raters and carrier portals; health runs on enrollment platforms and open-enrollment seasons, carries health data, and may be a different broker. Leading with all three at once may spread the pilot thin. | E1 |
 | C11 | Navigator only needs Amor's embedded browser. | Brokers' work lives in their own apps and signed-in browser sessions: raters, agency management systems, carrier portals. A computer-use agent that acts on the broker's own Mac during the call, as OpenAI's Sky does for general Mac users, may reach far more of it, at a higher cost in speed, reliability and trust. | E7 |
+| C12 | Open-source agents that are days old are a safe base for L-04. | Freefall and Opensky both started in December 2026. Their interfaces, safety model and maintainers may change or stall, and Freefall's Mac app is not yet signed. Amor may need its own fork and a way to swap either one out. | E7 |
 
 ---
 
@@ -42,7 +43,7 @@ Each of these is built into the current code or plan. None is proven wrong; each
 | E4 | Next | I-05 first carrier site | Generic Navigator or a recorded skill per carrier site? | How I-05 scales to more sites (L-01) | Pick the one with the better p90 time and fewer field errors | Days | Not started |
 | E5 | Next | I-03 concierge pilot | Should Navigator submit, or stop at review? | Decision D-04 | Keep auto-submit only if O4.3 stays ≥ 80 % and field errors are zero | None beyond the pilot | Not started |
 | E6 | Next | I-03 concierge pilot | Will brokers teach Amor themselves? | Whether I-09 leads with self-service capture, or with team-recorded and Navigator-derived skills | Fewer than half record a lesson unprompted by week 3 → lead with team-recorded and Navigator-derived skills | None beyond the pilot | Not started |
-| E7 | Later | L-04 computer-use agent | Can an open-source computer-use agent act on call intent fast and safely enough on a broker's own Mac? | Which open-source base L-04 adopts, and whether Navigator goes beyond the embedded browser | Over 20 scripted calls: intent right on ≥ 90 %, task within O1.1's 60 s median, zero actions outside approved apps | One to two weeks | Not started |
+| E7 | Later | L-04 Navigator on the whole Mac | Can Navigator, built on Freefall and Opensky, act on call intent fast and safely enough in the broker's own apps? | How L-04 splits the work between Freefall and Opensky, and whether Navigator goes beyond the embedded browser | Over 20 scripted calls: intent right on ≥ 90 %, task within O1.1's 60 s median, zero actions outside approved apps | One to two weeks | Not started |
 
 ## Experiment cards
 
@@ -93,13 +94,13 @@ Each of these is built into the current code or plan. None is proven wrong; each
 - **Threshold.** Fewer than half record unprompted by week 3 → I-09 leads with team-recorded and Navigator-derived skills.
 - **Tests.** C5.
 
-### E7 · A computer-use agent that acts on call intent
+### E7 · Navigator on Freefall and Opensky, acting on call intent
 
-- **Hypothesis.** An open-source computer-use agent, driven by intents recognised from the live transcript, can complete a broker's on-call tasks in their own apps fast and safely enough to beat Navigator's embedded browser.
-- **Method.** Shortlist two or three open-source bases (for example Cua, UI-TARS Desktop, Agent S) and check licence, macOS support and where the model runs. Run 20 scripted calls on a pilot broker's Mac against the tasks I-10 measured, with the broker approving the app list.
+- **Hypothesis.** Navigator built on Freefall and Opensky, driven by intents recognised from the live transcript, can complete a broker's on-call tasks in their own apps fast and safely enough to beat Navigator's embedded browser.
+- **Method.** Fork both projects at a tested commit. Wire Opensky's accessibility-first pointing into Amor's Electron main process, and run Freefall's brain as a local sidecar driven through its MCP server. Run 20 scripted calls on a pilot broker's Mac against the tasks I-10 measured, with the broker approving the app list, once with each project leading and once combined. Note how often each fork needed patching to keep up with upstream.
 - **Measure.** Intent recognition accuracy, time from intent to task done (O1.1), field errors (O1.4), actions outside the approved apps, broker interventions (O4.4).
-- **Threshold.** Intent right on at least 90 % of calls, task done within a 60 s median, and zero actions outside approved apps → build L-04 on the winning base. Otherwise Navigator stays browser-only.
-- **Tests.** C11, C8, C9.
+- **Threshold.** Intent right on at least 90 % of calls, task done within a 60 s median, and zero actions outside approved apps → build L-04 on the winning split. Otherwise Navigator stays browser-only and Amor keeps watching both projects.
+- **Tests.** C11, C12, C8, C9.
 
 ## Results log
 

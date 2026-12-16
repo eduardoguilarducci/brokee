@@ -663,7 +663,7 @@
     {
       "id": "L-04",
       "kind": "initiative",
-      "title": "Live-call computer-use agent on the broker's Mac",
+      "title": "Navigator on the broker's whole Mac, built on Freefall and Opensky",
       "pillar": "P1",
       "horizon": "later",
       "outcomes": [
@@ -681,7 +681,7 @@
         "ease": 1
       },
       "score": 3.65,
-      "summary": "A Sky-style assistant (the Mac assistant OpenAI acquired in 2025): Amor listens to the call, recognises the broker's intent (\"let me get you a quote\", \"I'll update your address\") and acts for the broker in the apps on their own Mac, such as filling rater, carrier portal and agency management forms or researching quotes across sites, while the broker watches and can stop it. Built on an open-source computer-use agent on top of Amor's existing desktop control.",
+      "summary": "The ambition for Navigator: from one embedded browser to every app on the broker's Mac. Amor listens to the call, recognises the broker's intent (\"let me get you a quote\", \"I'll update your address\") and acts in the rater, carrier portals and agency management system the broker already uses, while the broker watches and can stop it. Built on two open-source, MIT-licensed voice-and-screen agents for the Mac instead of a new agent loop: Opensky (Electron and Node, like Amor) for accessibility-first pointing and clicking, numbered controls and saved workflows; Freefall (Python brain with a Swift app) for its streaming planner, fast decision model, safety gate and per-action latency log, run as a local sidecar that Amor's agent drives through its MCP server.",
       "depends_on": [
         "I-05",
         "I-11",
@@ -691,7 +691,7 @@
       "experiments": [
         "E7"
       ],
-      "why_this_horizon": "It widens Navigator from one embedded browser to any app on the broker's Mac, which multiplies the failure and trust surface. It needs one carrier site working (I-05), trust checks (I-11), the event log (I-01), a measured list of repetitive tasks (I-10), and E1 confirming that brokers work on Macs.",
+      "why_this_horizon": "It widens Navigator from one embedded browser to any app on the broker's Mac, which multiplies the failure and trust surface. It needs one carrier site working (I-05), trust checks (I-11), the event log (I-01), a measured list of repetitive tasks (I-10), and E1 confirming that brokers work on Macs. Both projects started in December 2026, so E7 also checks that they hold up before Amor depends on them.",
       "status": "not started"
     },
     {
@@ -865,16 +865,17 @@
     },
     {
       "id": "E7",
-      "question": "Can an open-source computer-use agent act on call intent fast and safely enough on a broker's own Mac?",
+      "question": "Can Navigator, built on Freefall and Opensky, act on call intent fast and safely enough in the broker's own apps on their Mac?",
       "horizon": "later",
       "runs_in": "L-04",
       "tests": [
         "C11",
+        "C12",
         "C8",
         "C9"
       ],
-      "decides": "Which open-source base L-04 adopts, and whether Navigator goes beyond the embedded browser",
-      "threshold": "Over 20 scripted calls on a pilot broker's Mac: intent recognised correctly on at least 90 % of them, the task done within O1.1's 60 s median, and zero actions outside the apps the broker approved. Otherwise Navigator stays browser-only.",
+      "decides": "How L-04 splits the work between Freefall and Opensky (or adopts only one), and whether Navigator goes beyond the embedded browser",
+      "threshold": "Over 20 scripted calls on a pilot broker's Mac: intent recognised correctly on at least 90 % of them, the task done within O1.1's 60 s median, and zero actions outside the apps the broker approved. Otherwise Navigator stays browser-only and Amor keeps watching both projects.",
       "status": "not started"
     }
   ],
