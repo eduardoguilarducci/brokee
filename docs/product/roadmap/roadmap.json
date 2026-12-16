@@ -1,0 +1,855 @@
+{
+  "title": "Amor — Outcome-driven roadmap",
+  "status": "draft for review",
+  "updated": "2026-12-16",
+  "sources": [
+    "VISION.md",
+    "STRATEGY.md",
+    "OUTCOMES.md",
+    "EXPERIMENTS.md"
+  ],
+  "evidence_note": "The repository holds no customer evidence. Every score is a judgement from the product documents, and confidence is low by design until the Now horizon reports.",
+  "scoring": {
+    "scale": "1 (low) to 5 (high)",
+    "weights": {
+      "impact": 0.3,
+      "customer_value": 0.25,
+      "strategic_alignment": 0.2,
+      "confidence": 0.15,
+      "ease": 0.1
+    },
+    "formula": "score = sum(weight × criterion); ease is the inverse of effort",
+    "note": "Score orders items within a horizon. Dependencies decide the horizon."
+  },
+  "pillars": [
+    {
+      "id": "P1",
+      "name": "Win the live call",
+      "role": "The wedge"
+    },
+    {
+      "id": "P2",
+      "name": "Know the customer, close the loop",
+      "role": "Makes Amor daily"
+    },
+    {
+      "id": "P3",
+      "name": "Teach once, automate forever",
+      "role": "The long-term moat"
+    },
+    {
+      "id": "P4",
+      "name": "Trust by design",
+      "role": "The floor"
+    },
+    {
+      "id": "P5",
+      "name": "Prove it with real brokers",
+      "role": "Sets the order"
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "O1.1",
+      "pillar": "P1",
+      "name": "Quotes are ready while the customer is still talking",
+      "target": "Median ≤ 60 s, p90 ≤ 120 s per carrier site"
+    },
+    {
+      "id": "O1.2",
+      "pillar": "P1",
+      "name": "Fewer quotes need a callback",
+      "target": "≥ 70 % of quote requests completed on the call"
+    },
+    {
+      "id": "O1.3",
+      "pillar": "P1",
+      "name": "Broker time saved per quote",
+      "target": "≥ 50 % less than the manual baseline"
+    },
+    {
+      "id": "O1.4",
+      "pillar": "P1",
+      "name": "Forms are filled correctly",
+      "target": "≤ manual error rate, zero invented values"
+    },
+    {
+      "id": "O1.5",
+      "pillar": "P1",
+      "name": "The app never stalls during a call",
+      "target": "≤ 1 % of calls with a stall over 250 ms"
+    },
+    {
+      "id": "O2.1",
+      "pillar": "P2",
+      "name": "Brokers start the call prepared",
+      "target": "Profile from real data on ≥ 80 % of calls to existing customers"
+    },
+    {
+      "id": "O2.2",
+      "pillar": "P2",
+      "name": "Less time spent preparing for calls",
+      "target": "≥ 50 % less than the shadowing baseline"
+    },
+    {
+      "id": "O2.3",
+      "pillar": "P2",
+      "name": "Post-call notes are trustworthy",
+      "target": "≥ 70 % of action items kept unedited"
+    },
+    {
+      "id": "O2.4",
+      "pillar": "P2",
+      "name": "Follow-ups happen on time",
+      "target": "≥ 90 % of renewals contacted before due date"
+    },
+    {
+      "id": "O2.5",
+      "pillar": "P2",
+      "name": "Amor becomes the place the day starts",
+      "target": "Home opened before first call on ≥ 4 of 5 workdays"
+    },
+    {
+      "id": "O3.1",
+      "pillar": "P3",
+      "name": "A demonstration becomes a working skill",
+      "target": "≥ 60 % first-try approval"
+    },
+    {
+      "id": "O3.2",
+      "pillar": "P3",
+      "name": "Skills run reliably",
+      "target": "≥ 90 % of replays finish unaided"
+    },
+    {
+      "id": "O3.3",
+      "pillar": "P3",
+      "name": "Skills are used, not just created",
+      "target": "≥ 3 skills per broker in weekly use by pilot week 4"
+    },
+    {
+      "id": "O3.4",
+      "pillar": "P3",
+      "name": "Repetitive work goes away",
+      "target": "≥ 2 hours saved per broker per week"
+    },
+    {
+      "id": "O4.1",
+      "pillar": "P4",
+      "name": "The AI never drops a call",
+      "target": "Zero calls ended by anything but an explicit hangup"
+    },
+    {
+      "id": "O4.2",
+      "pillar": "P4",
+      "name": "Sensitive data never leaks",
+      "target": "Zero sensitive values in captures, logs, prompts or replays"
+    },
+    {
+      "id": "O4.3",
+      "pillar": "P4",
+      "name": "Brokers keep automation on",
+      "target": "≥ 80 % of pilot brokers keep Navigator and replay on"
+    },
+    {
+      "id": "O4.4",
+      "pillar": "P4",
+      "name": "Brokers see and control what agents do",
+      "target": "100 % pass the task-based test"
+    },
+    {
+      "id": "O4.5",
+      "pillar": "P4",
+      "name": "Safety is not a reason to say no",
+      "target": "≤ 10 % of prospects cite data safety"
+    },
+    {
+      "id": "O5.1",
+      "pillar": "P5",
+      "name": "The roadmap rests on direct observation",
+      "target": "5 to 8 brokers shadowed, 10 interviews"
+    },
+    {
+      "id": "O5.2",
+      "pillar": "P5",
+      "name": "The assumptions register shrinks",
+      "target": "≥ 6 of 10 assumptions resolved"
+    },
+    {
+      "id": "O5.3",
+      "pillar": "P5",
+      "name": "Real brokers use Amor on real calls",
+      "target": "3 to 5 active brokers for 4 consecutive weeks"
+    },
+    {
+      "id": "O5.4",
+      "pillar": "P5",
+      "name": "Someone will pay",
+      "target": "≥ 2 brokers or brokerages paying or signed"
+    },
+    {
+      "id": "O5.5",
+      "pillar": "P5",
+      "name": "Priorities follow evidence",
+      "target": "Problems P1 to P7 ranked; pillar order reviewed"
+    }
+  ],
+  "horizons": [
+    {
+      "id": "now",
+      "label": "Now",
+      "timeframe": "Next 2 to 4 weeks",
+      "goal": "Know the baselines and make Amor safe to put in front of real brokers",
+      "target_outcomes": [
+        "O5.1",
+        "O5.2",
+        "O5.5",
+        "O1.4",
+        "O1.5"
+      ],
+      "exit_criteria": "First market confirmed; at least 5 brokers shadowed; baselines for O1.2, O1.3 and O2.2 recorded; no invented intake values; pilot event log answers every OUTCOMES.md metric on internal calls."
+    },
+    {
+      "id": "next",
+      "label": "Next",
+      "timeframe": "Pilot setup plus a 4-week pilot (about 6 to 8 weeks)",
+      "goal": "Real brokers use Amor on real calls, and at least two of them pay",
+      "target_outcomes": [
+        "O5.3",
+        "O5.4",
+        "O1.1",
+        "O1.2",
+        "O2.1",
+        "O2.3",
+        "O4.1",
+        "O4.2",
+        "O4.3",
+        "O4.4"
+      ],
+      "exit_criteria": "3 to 5 brokers active for 4 weeks; pilot readout with results of E2 to E6; a paid plan or letter of intent from at least 2 brokers, or a clear reason why not."
+    },
+    {
+      "id": "later",
+      "label": "Later",
+      "timeframe": "After the pilot readout",
+      "goal": "Scale what the pilot proved: more carrier sites, the follow-up loop, and taught routines",
+      "target_outcomes": [
+        "O1.1",
+        "O1.3",
+        "O2.4",
+        "O2.5",
+        "O3.1",
+        "O3.2",
+        "O3.3",
+        "O3.4"
+      ],
+      "exit_criteria": "Set at the pilot readout, from the outcome readings the pilot produced."
+    }
+  ],
+  "items": [
+    {
+      "id": "D-01",
+      "kind": "decision",
+      "title": "Confirm the first market",
+      "pillar": "P5",
+      "horizon": "now",
+      "outcomes": [
+        "O5.1",
+        "O5.2"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 5,
+        "customer_value": 3,
+        "strategic_alignment": 5,
+        "confidence": 5,
+        "ease": 5
+      },
+      "score": 4.5,
+      "summary": "Founder confirms or changes Brazil as the first market. It sets the data rules, carrier sites and interview pool.",
+      "depends_on": [],
+      "experiments": [],
+      "why_this_horizon": "Blocks shadowing, trust checks, the competitive review and the event log's data rules.",
+      "status": "not started"
+    },
+    {
+      "id": "I-02",
+      "kind": "initiative",
+      "title": "Broker shadowing and interview kit",
+      "pillar": "P5",
+      "horizon": "now",
+      "outcomes": [
+        "O5.1",
+        "O5.2",
+        "O5.5"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 5,
+        "customer_value": 3,
+        "strategic_alignment": 5,
+        "confidence": 4,
+        "ease": 5
+      },
+      "score": 4.35,
+      "summary": "Observation sheet and interview guide covering every unknown baseline and challenges C1, C4, C5, C8. Shadow 5 to 8 brokers, interview 10.",
+      "depends_on": [
+        "D-01"
+      ],
+      "experiments": [
+        "E1"
+      ],
+      "why_this_horizon": "Highest score among startable items; every target in OUTCOMES.md that says relative depends on it.",
+      "status": "not started"
+    },
+    {
+      "id": "I-04",
+      "kind": "initiative",
+      "title": "Remove invented values from intake",
+      "pillar": "P1",
+      "horizon": "now",
+      "outcomes": [
+        "O1.4",
+        "O4.3"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 3,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 5,
+        "ease": 5
+      },
+      "score": 3.95,
+      "summary": "Delete defaultBrokerDob from the intake path; leave missing fields empty and tell the broker; add a test that fails on untraced values.",
+      "depends_on": [],
+      "experiments": [],
+      "why_this_horizon": "Days of work, fully in our control, and a hard blocker for any pilot.",
+      "status": "not started"
+    },
+    {
+      "id": "I-01",
+      "kind": "initiative",
+      "title": "Pilot event log",
+      "pillar": "P5",
+      "horizon": "now",
+      "outcomes": [
+        "O1.1",
+        "O1.2",
+        "O1.5",
+        "O2.1",
+        "O2.3",
+        "O3.2",
+        "O4.1",
+        "O5.3"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 2,
+        "strategic_alignment": 5,
+        "confidence": 4,
+        "ease": 3
+      },
+      "score": 3.6,
+      "summary": "Extend the existing backend call journal with Amor events (profile source, quote timing, call-end reason, action-item edits, replay outcomes, long tasks). Weekly export per broker.",
+      "depends_on": [
+        "D-01"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Every pilot outcome is unmeasurable without it, so it has to exist before the pilot starts.",
+      "status": "not started"
+    },
+    {
+      "id": "I-12",
+      "kind": "initiative",
+      "title": "Competitive and channel review",
+      "pillar": "P5",
+      "horizon": "now",
+      "outcomes": [
+        "O4.5",
+        "O5.5"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 3,
+        "customer_value": 2,
+        "strategic_alignment": 4,
+        "confidence": 4,
+        "ease": 5
+      },
+      "score": 3.3,
+      "summary": "Desk research on the quoting, CRM and messaging tools brokers in the first market use, and whether any carrier offers an API.",
+      "depends_on": [
+        "D-01"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Cheap, and its answer changes I-05 (API vs browser) and I-07 (which data source).",
+      "status": "not started"
+    },
+    {
+      "id": "I-06",
+      "kind": "initiative",
+      "title": "Prove the app stays responsive during calls",
+      "pillar": "P1",
+      "horizon": "now",
+      "outcomes": [
+        "O1.5"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 2,
+        "customer_value": 3,
+        "strategic_alignment": 3,
+        "confidence": 4,
+        "ease": 4
+      },
+      "score": 2.95,
+      "summary": "Renderer long-task logging into the event log, plus a before/after reading for each remaining refactor step.",
+      "depends_on": [
+        "I-01"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Lowest-scoring Now item, kept here because the O1.5 baseline must come from daily use before the pilot.",
+      "status": "not started"
+    },
+    {
+      "id": "I-03",
+      "kind": "initiative",
+      "title": "Concierge pilot",
+      "pillar": "P5",
+      "horizon": "next",
+      "outcomes": [
+        "O5.3",
+        "O5.4",
+        "O1.2",
+        "O2.3",
+        "O2.4"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 5,
+        "customer_value": 5,
+        "strategic_alignment": 5,
+        "confidence": 3,
+        "ease": 2
+      },
+      "score": 4.4,
+      "summary": "3 to 5 brokers use Amor on real calls; a team member does what automation cannot yet do reliably. Small fee from week one.",
+      "depends_on": [
+        "I-01",
+        "I-04",
+        "I-11",
+        "D-01",
+        "D-02",
+        "D-05"
+      ],
+      "experiments": [
+        "E3",
+        "E5",
+        "E6"
+      ],
+      "why_this_horizon": "Top-scoring item overall, placed in Next only because it depends on the Now work.",
+      "status": "not started"
+    },
+    {
+      "id": "I-05",
+      "kind": "initiative",
+      "title": "First real carrier site, with a recorded success rate",
+      "pillar": "P1",
+      "horizon": "next",
+      "outcomes": [
+        "O1.1",
+        "O1.2",
+        "O1.3",
+        "O1.4"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 5,
+        "customer_value": 5,
+        "strategic_alignment": 5,
+        "confidence": 2,
+        "ease": 2
+      },
+      "score": 4.25,
+      "summary": "Replace the demo intake URL with the site pilot brokers quote on most; record each run's time, outcome and field errors.",
+      "depends_on": [
+        "D-01",
+        "D-02",
+        "I-01",
+        "I-04"
+      ],
+      "experiments": [
+        "E4",
+        "E5"
+      ],
+      "why_this_horizon": "Highest impact on the wedge, but low confidence until shadowing names the site; the concierge pilot covers the gap meanwhile.",
+      "status": "not started"
+    },
+    {
+      "id": "I-11",
+      "kind": "initiative",
+      "title": "Trust checks before the pilot",
+      "pillar": "P4",
+      "horizon": "next",
+      "outcomes": [
+        "O4.1",
+        "O4.2",
+        "O4.4",
+        "O4.5"
+      ],
+      "effort": "S–M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 3,
+        "strategic_alignment": 5,
+        "confidence": 4,
+        "ease": 3
+      },
+      "score": 3.85,
+      "summary": "Sensitive-data scan each release, call-end reason logged, first-market recording and data rules reviewed, five-minute control test at onboarding.",
+      "depends_on": [
+        "D-01",
+        "I-01"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Must be finished before the first pilot call; starts once the market is confirmed.",
+      "status": "not started"
+    },
+    {
+      "id": "I-07",
+      "kind": "initiative",
+      "title": "Real customer context via spreadsheet import",
+      "pillar": "P2",
+      "horizon": "next",
+      "outcomes": [
+        "O2.1",
+        "O2.2",
+        "O2.5"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 3,
+        "ease": 4
+      },
+      "score": 3.85,
+      "summary": "Replace demo contacts and priorities with one real source per broker, starting with a CSV import of customers, policies and renewal dates.",
+      "depends_on": [
+        "I-02",
+        "D-03"
+      ],
+      "experiments": [
+        "E2"
+      ],
+      "why_this_horizon": "Needs interviews to confirm what brokers keep their customers in.",
+      "status": "not started"
+    },
+    {
+      "id": "I-08",
+      "kind": "initiative",
+      "title": "Real post-call notes and follow-ups",
+      "pillar": "P2",
+      "horizon": "next",
+      "outcomes": [
+        "O2.3",
+        "O2.4",
+        "O2.5"
+      ],
+      "effort": "S–M",
+      "scores": {
+        "impact": 3,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 3,
+        "ease": 3
+      },
+      "score": 3.45,
+      "summary": "Confirm whether backend insights are real; if so use them, if not generate them from the transcript. Log keep/edit/delete; feed follow-ups into Home.",
+      "depends_on": [
+        "I-01",
+        "I-07"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Needs the event log and real customer data to be measurable.",
+      "status": "not started"
+    },
+    {
+      "id": "I-10",
+      "kind": "initiative",
+      "title": "Measure repetitive work before automating it",
+      "pillar": "P3",
+      "horizon": "next",
+      "outcomes": [
+        "O3.4"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 2,
+        "customer_value": 2,
+        "strategic_alignment": 3,
+        "confidence": 4,
+        "ease": 5
+      },
+      "score": 2.8,
+      "summary": "Pilot brokers list and time their three most repetitive weekly tasks before the pilot and again in week 4.",
+      "depends_on": [
+        "I-02"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Low score, but it is a pre-pilot baseline that costs almost nothing.",
+      "status": "not started"
+    },
+    {
+      "id": "L-01",
+      "kind": "initiative",
+      "title": "Multi-carrier fan-out",
+      "pillar": "P1",
+      "horizon": "later",
+      "outcomes": [
+        "O1.1",
+        "O1.3"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 5,
+        "strategic_alignment": 4,
+        "confidence": 2,
+        "ease": 2
+      },
+      "score": 3.75,
+      "summary": "Fill the same details into two or three carrier sites in parallel and present the comparison.",
+      "depends_on": [
+        "I-05"
+      ],
+      "experiments": [
+        "E4"
+      ],
+      "why_this_horizon": "Multiplies the failure surface; only after one site works and E4 says how to scale.",
+      "status": "not started"
+    },
+    {
+      "id": "L-03",
+      "kind": "initiative",
+      "title": "Send the follow-up to the customer",
+      "pillar": "P2",
+      "horizon": "later",
+      "outcomes": [
+        "O2.4",
+        "O2.3"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 3,
+        "customer_value": 4,
+        "strategic_alignment": 3,
+        "confidence": 2,
+        "ease": 3
+      },
+      "score": 3.1,
+      "summary": "Amor sends the customer the quote and next step by message for the broker, instead of only reminding the broker.",
+      "depends_on": [
+        "I-08"
+      ],
+      "experiments": [
+        "E1"
+      ],
+      "why_this_horizon": "Needs E1's answer on which channel customers use.",
+      "status": "not started"
+    },
+    {
+      "id": "L-02",
+      "kind": "initiative",
+      "title": "CRM API integration",
+      "pillar": "P2",
+      "horizon": "later",
+      "outcomes": [
+        "O2.1",
+        "O2.4"
+      ],
+      "effort": "L",
+      "scores": {
+        "impact": 3,
+        "customer_value": 4,
+        "strategic_alignment": 3,
+        "confidence": 2,
+        "ease": 1
+      },
+      "score": 2.9,
+      "summary": "Integrate with the one CRM interviews show is most common.",
+      "depends_on": [
+        "I-07"
+      ],
+      "experiments": [
+        "E2"
+      ],
+      "why_this_horizon": "Conditional: only if the spreadsheet import fails E2.",
+      "status": "not started",
+      "condition": "E2 fails"
+    },
+    {
+      "id": "I-09",
+      "kind": "initiative",
+      "title": "Close the Lessons loop with review and approval",
+      "pillar": "P3",
+      "horizon": "later",
+      "outcomes": [
+        "O3.1",
+        "O3.2",
+        "O3.3"
+      ],
+      "effort": "M–L",
+      "scores": {
+        "impact": 3,
+        "customer_value": 3,
+        "strategic_alignment": 4,
+        "confidence": 2,
+        "ease": 1
+      },
+      "score": 2.85,
+      "summary": "Build the Learn and approval slices from docs/lessons.md and record replay outcomes. Seed skills from Navigator runs or team recordings.",
+      "depends_on": [
+        "I-02",
+        "I-10",
+        "I-01"
+      ],
+      "experiments": [
+        "E6"
+      ],
+      "why_this_horizon": "Low confidence until E6 shows whether brokers will teach, and A3 (Mac) is tested in E1.",
+      "status": "not started"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "E1",
+      "question": "Where do broker conversations happen, and on what hardware?",
+      "horizon": "now",
+      "runs_in": "I-02",
+      "tests": [
+        "C1",
+        "C8",
+        "A3"
+      ],
+      "decides": "Whether Amor must reach calls it does not place; whether Lessons can stay macOS-only",
+      "threshold": "Under half of customer conversations on phone calls means re-scope Pillar 1 around messages",
+      "status": "not started"
+    },
+    {
+      "id": "E2",
+      "question": "Is a spreadsheet import enough customer context?",
+      "horizon": "next",
+      "runs_in": "I-07",
+      "tests": [
+        "C4"
+      ],
+      "decides": "Whether to build a CRM integration (L-02) at all",
+      "threshold": "Profile populated on ≥ 80 % of calls to existing customers (O2.1)",
+      "status": "not started"
+    },
+    {
+      "id": "E3",
+      "question": "Does quoting during the call matter, and will brokers pay?",
+      "horizon": "next",
+      "runs_in": "I-03",
+      "tests": [
+        "C2",
+        "C3",
+        "P3"
+      ],
+      "decides": "Whether the 15-second live constraint is worth its cost; first reading of O5.4",
+      "threshold": "On-call quotes convert ≥ 10 points better or brokers strongly prefer them; ≥ 2 of 5 brokers pay",
+      "status": "not started"
+    },
+    {
+      "id": "E4",
+      "question": "Generic Navigator or a recorded skill per carrier site?",
+      "horizon": "next",
+      "runs_in": "I-05",
+      "tests": [],
+      "decides": "How I-05 scales to more sites (L-01)",
+      "threshold": "Pick the one with better p90 time and fewer field errors over the same 20 quotes",
+      "status": "not started"
+    },
+    {
+      "id": "E5",
+      "question": "Should Navigator submit, or stop at review?",
+      "horizon": "next",
+      "runs_in": "I-03",
+      "tests": [
+        "C6"
+      ],
+      "decides": "Decision D-04",
+      "threshold": "Keep auto-submit only if O4.3 stays ≥ 80 % and field errors are zero",
+      "status": "not started"
+    },
+    {
+      "id": "E6",
+      "question": "Will brokers teach Amor themselves?",
+      "horizon": "next",
+      "runs_in": "I-03",
+      "tests": [
+        "C5"
+      ],
+      "decides": "Whether I-09 leads with self-service capture or team-recorded and Navigator-derived skills",
+      "threshold": "Fewer than half record a lesson unprompted by week 3 means lead with team-recorded skills",
+      "status": "not started"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D-01",
+      "decision": "Confirm the first market (Brazil is an inference from the code)",
+      "unblocks": [
+        "I-01",
+        "I-02",
+        "I-11",
+        "I-12"
+      ],
+      "horizon": "now"
+    },
+    {
+      "id": "D-02",
+      "decision": "Name the first carrier or comparison sites",
+      "unblocks": [
+        "I-05",
+        "E4"
+      ],
+      "horizon": "next"
+    },
+    {
+      "id": "D-03",
+      "decision": "Choose the first customer data source",
+      "unblocks": [
+        "I-07",
+        "E2"
+      ],
+      "horizon": "next"
+    },
+    {
+      "id": "D-04",
+      "decision": "Navigator submits or stops at review",
+      "unblocks": [],
+      "horizon": "next",
+      "settled_by": "E5"
+    },
+    {
+      "id": "D-05",
+      "decision": "Concierge pilot, paid or free",
+      "unblocks": [
+        "I-03"
+      ],
+      "horizon": "next"
+    }
+  ],
+  "not_doing": [
+    "More integrations before the first real one works",
+    "Windows support before E1 answers the hardware question",
+    "Further performance refactoring without measurements from I-06",
+    "Anything that sends call content or broker activity to a third party for analytics"
+  ]
+}

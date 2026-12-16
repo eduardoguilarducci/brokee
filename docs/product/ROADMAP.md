@@ -1,0 +1,225 @@
+# Amor — Roadmap
+
+Status: draft for review · December 2026
+
+This is Amor's outcome-driven roadmap. It takes the vision in [VISION.md](./VISION.md), the five pillars in [STRATEGY.md](./STRATEGY.md) and the measurable outcomes in [OUTCOMES.md](./OUTCOMES.md), and orders the initiatives that deliver them into **Now**, **Next** and **Later**. The experiments that test each bet are in [EXPERIMENTS.md](./EXPERIMENTS.md).
+
+The same roadmap is in machine-readable form in [roadmap/roadmap.json](./roadmap/roadmap.json), and [roadmap/index.html](./roadmap/index.html) renders it as a board.
+
+## How to read this
+
+- **Each horizon has an outcome goal.** Items are there because they move a named outcome (O1.1 … O5.5 from OUTCOMES.md), not because they are features on a list. A horizon is done when its exit criteria are met, not when its items ship.
+- **Horizons are sequences, not dates.** Now is roughly the next 2 to 4 weeks. Next is pilot setup plus a four-week pilot, about 6 to 8 weeks. Later starts after the pilot readout.
+- **Effort** is a rough size for one builder: **S** is days, **M** is one to three weeks, **L** is more.
+- **Evidence.** The repository holds no customer evidence: no interviews, analytics or pilot results. Every score below is a judgement from the product documents, and confidence is deliberately low wherever an item rests on an untested assumption. The Now horizon exists to replace these judgements with observations.
+
+## How items are prioritized
+
+Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted sum is its priority score.
+
+| Criterion | Weight | What a 5 means |
+|---|---|---|
+| Impact | 30 % | Moves a horizon's target outcome directly, or unblocks several outcomes |
+| Customer value | 25 % | A broker would notice and value it in their day |
+| Strategic alignment | 20 % | Serves the pillar order in STRATEGY.md: Pillar 5 gates, Pillar 1 is the wedge, Pillar 4 is the floor |
+| Confidence | 15 % | Evidence or code shows it will work and matter |
+| Ease | 10 % | Small effort, few dependencies, fully in the team's control |
+
+**Score orders items inside a horizon. Dependencies decide the horizon.** That is why the concierge pilot (I-03), the highest-scoring initiative, sits in Next: it cannot start until the event log, the intake fix and the trust checks are done.
+
+---
+
+## Roadmap at a glance
+
+| | Now | Next | Later |
+|---|---|---|---|
+| **Outcome goal** | Know the baselines and make Amor safe to put in front of real brokers | Real brokers use Amor on real calls, and at least two of them pay | Scale what the pilot proved: more carrier sites, the follow-up loop, and taught routines |
+| **Target outcomes** | O5.1, O5.2, O5.5, O1.4, O1.5 | O5.3, O5.4, O1.1, O1.2, O2.1, O2.3, O4.1 to O4.4 | O1.1, O1.3, O2.4, O2.5, O3.1 to O3.4 |
+| **Items, by score** | D-01 (4.50), I-02 (4.35), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95) | I-03 (4.40), I-05 (4.25), I-11 (3.85), I-07 (3.85), I-08 (3.45), I-10 (2.80) | L-01 (3.75), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85) |
+| **Experiments** | E1 | E2, E3, E4, E5, E6 | Re-run on new sites as needed |
+
+---
+
+## Now — Know the baselines and make Amor safe to pilot
+
+**Timeframe.** Next 2 to 4 weeks.
+
+**Why this goal.** Most targets in OUTCOMES.md are relative to baselines nobody has measured, and the demo intake still invents data. Until both are fixed, a pilot would produce numbers we cannot read and a risk we cannot accept.
+
+**Exit criteria.** First market confirmed; at least 5 brokers shadowed; baselines for O1.2, O1.3 and O2.2 recorded; no invented intake values; the pilot event log answers every OUTCOMES.md metric on internal calls.
+
+| Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | D-01 Confirm the first market (decision) | 5 | O5.1, O5.2 | S | 5 | 3 | 5 | 5 | 5 | **4.50** |
+| 2 | I-02 Broker shadowing and interview kit | 5 | O5.1, O5.2, O5.5 | S | 5 | 3 | 5 | 4 | 5 | **4.35** |
+| 3 | I-04 Remove invented values from intake | 1 | O1.4, O4.3 | S | 3 | 4 | 4 | 5 | 5 | **3.95** |
+| 4 | I-01 Pilot event log | 5 | O1.1, O1.2, O1.5, O2.1, O2.3, O3.2, O4.1, O5.3 | M | 4 | 2 | 5 | 4 | 3 | **3.60** |
+| 5 | I-12 Competitive and channel review | 5 | O4.5, O5.5 | S | 3 | 2 | 4 | 4 | 5 | **3.30** |
+| 6 | I-06 Prove the app stays responsive during calls | 1 | O1.5 | S | 2 | 3 | 3 | 4 | 4 | **2.95** |
+
+**Experiment in this horizon:** E1 (where conversations happen, and on what hardware), run inside I-02.
+
+## Next — Real brokers on real calls, and two who pay
+
+**Timeframe.** Pilot setup plus a four-week pilot, about 6 to 8 weeks.
+
+**Why this goal.** Pillar 5 gates investment in the other four. A small paid pilot tests demand, willingness to pay and the value of quoting on the call before the hardest engineering, reliable automation on many carrier sites, is paid for.
+
+**Exit criteria.** 3 to 5 brokers active for four consecutive weeks; a pilot readout with the results of E2 to E6; a paid plan or letter of intent from at least 2 brokers, or a clear reason why not.
+
+| Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | I-03 Concierge pilot | 5 | O5.3, O5.4, O1.2, O2.3, O2.4 | M | 5 | 5 | 5 | 3 | 2 | **4.40** |
+| 2 | I-05 First real carrier site, with a recorded success rate | 1 | O1.1 to O1.4 | M | 5 | 5 | 5 | 2 | 2 | **4.25** |
+| 3 | I-11 Trust checks before the pilot | 4 | O4.1, O4.2, O4.4, O4.5 | S–M | 4 | 3 | 5 | 4 | 3 | **3.85** |
+| 4 | I-07 Real customer context via spreadsheet import | 2 | O2.1, O2.2, O2.5 | S | 4 | 4 | 4 | 3 | 4 | **3.85** |
+| 5 | I-08 Real post-call notes and follow-ups | 2 | O2.3, O2.4, O2.5 | S–M | 3 | 4 | 4 | 3 | 3 | **3.45** |
+| 6 | I-10 Measure repetitive work before automating it | 3 | O3.4 | S | 2 | 2 | 3 | 4 | 5 | **2.80** |
+
+I-11 ranks third by score but is a gate: it must be finished before the first pilot call. I-10 ranks last but costs almost nothing and its baseline must be taken before the pilot starts.
+
+**Experiments in this horizon:** E2 (inside I-07), E3, E5 and E6 (inside I-03), E4 (inside I-05).
+
+**Decisions due:** D-02 first carrier sites, D-03 first customer data source, D-05 paid or free pilot. D-04 (submit or stop at review) is settled by E5.
+
+## Later — Scale what the pilot proved
+
+**Timeframe.** After the pilot readout. The order below is today's best guess; the readout re-scores every item.
+
+| Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | L-01 Multi-carrier fan-out | 1 | O1.1, O1.3 | M | 4 | 5 | 4 | 2 | 2 | **3.75** |
+| 2 | L-03 Send the follow-up to the customer | 2 | O2.4, O2.3 | M | 3 | 4 | 3 | 2 | 3 | **3.10** |
+| 3 | L-02 CRM API integration (only if E2 fails) | 2 | O2.1, O2.4 | L | 3 | 4 | 3 | 2 | 1 | **2.90** |
+| 4 | I-09 Close the Lessons loop with review and approval | 3 | O3.1, O3.2, O3.3 | M–L | 3 | 3 | 4 | 2 | 1 | **2.85** |
+
+**Conditional re-scopes.** If E1 shows that under half of customer conversations are phone calls, Pillar 1 is re-scoped around messaging before more telephony is built. If E1 shows brokers mostly use Windows, Navigator work continues but Lessons (I-09) waits.
+
+---
+
+## Initiatives in detail
+
+### D-01 · Confirm the first market (decision)
+
+Brazil is an inference from the code (+55 numbers, Portuguese intents), not a confirmed decision. The founder confirms or changes it. It sets the data rules for the event log, the interview pool, the carrier sites and the legal review. **Unblocks:** I-01, I-02, I-11, I-12.
+
+### I-01 · Pilot event log
+
+- **What:** Extend the backend's existing call journal (`/calls/history`, `/calls/{id}/transcript`, `/metrics`, `/events` in [src/api/client.ts](../../src/api/client.ts)) with Amor events: profile source and load time, quote requested and read back, on-call or callback flag, call-end reason, action items kept, edited or deleted, lesson capture, approval and replay outcome, renderer long tasks over 250 ms. One weekly export per broker.
+- **Alternatives:** a third-party analytics SDK, rejected because it sends broker activity to another party (Pillar 4); manual tally sheets, fine for shadowing but too lossy for a four-week pilot.
+- **Depends on:** D-01, Pillar 4 redaction rules.
+
+### I-02 · Broker shadowing and interview kit
+
+- **What:** A one-page observation sheet and interview guide covering every unknown baseline in OUTCOMES.md, plus the challenge questions C1, C4, C5 and C8 in EXPERIMENTS.md. A shared folder for notes, and an update to VISION.md's assumptions register after each round.
+- **Alternative:** a survey. Faster, but self-reported minutes per quote are unreliable, and P1 is about observed time.
+- **Depends on:** D-01. Preparation takes days; the sessions take two to four weeks.
+
+### I-03 · Concierge pilot
+
+- **What:** 3 to 5 brokers use Amor with real customer data. A person on the team does whatever automation cannot yet do reliably (fill the carrier form, correct post-call notes, enter follow-ups). The broker sees the same interface either way. A small fee from week one tests O5.4 early.
+- **Alternatives:** wait until Navigator is reliable on real sites (slower, and risks building for sites that do not matter); a free pilot (easier to recruit, but O5.4 stays unknown).
+- **Depends on:** I-01, I-04, I-11, D-01, D-02, D-05.
+
+### I-04 · Remove invented values from intake
+
+- **What:** `defaultBrokerDob` derives a birth date from a hash of the customer's name ([src/state/brokerForm.ts](../../src/state/brokerForm.ts)), and the CRM simulation sends it to the Navigator form. Delete it from the intake path, leave missing fields empty and tell the broker what is missing, and add a test that fails if any intake field is not traced to call context or customer data.
+
+### I-05 · First real carrier site, with a recorded success rate
+
+- **What:** Replace `DEMO_INTAKE_URL` with a per-broker list of target sites, starting with the site pilot brokers quote on most. Record each run's time, outcome and field errors through I-01.
+- **Alternatives:** multi-carrier fan-out (L-01, do it second); a recorded Lesson per carrier site instead of the generic Navigator (tested by E4); carrier or comparison APIs, if I-12 finds any.
+- **Depends on:** D-01, D-02, I-01, I-04. Effort is M per site, falling with each one.
+
+### I-06 · Prove the app stays responsive during calls
+
+- **What:** The performance refactor is mostly done (HotUI, Domain and Chrome stores exist); its proof is not. Add renderer long-task logging into I-01 and take a before/after reading for each remaining strangler step in [companion-performance-design.md](../companion-performance-design.md).
+
+### I-07 · Real customer context via spreadsheet import
+
+- **What:** Replace `DEMO_RECENT_CONTACTS`, the CRM fixtures and `DEV_DEMO_PRIORITIES` with one real source per broker, cheapest first: a CSV import of customers, policies and renewal dates; then Navigator reading the broker's existing system in the browser; then an API integration with one CRM (L-02) only if interviews show a common CRM and E2 fails.
+- **Depends on:** I-02, D-03.
+
+### I-08 · Real post-call notes and follow-ups
+
+- **What:** The session hook already polls `/calls/{id}/insights` ([src/hooks/useCompanionSession.ts](../../src/hooks/useCompanionSession.ts)) but labels every result simulated. Confirm in the Go backend whether insights are real; if so, prefer them and drop the label; if not, generate them from the final transcript. Log keep, edit and delete on each action item, and feed due follow-ups and renewals into Home's daily priorities.
+- **Depends on:** I-01, I-07.
+
+### I-09 · Close the Lessons loop with review and approval
+
+- **What:** Build the Learn and approval slices still to come in [lessons.md](../lessons.md), and record each replay's outcome.
+- **Alternatives:** skills saved from successful Navigator runs; team-recorded starter skills during onboarding. E6 decides which leads.
+- **Depends on:** I-02, I-10, I-01, and A3 (brokers use Macs) answered by E1.
+
+### I-10 · Measure repetitive work before automating it
+
+- **What:** Each pilot broker lists and times their three most repetitive weekly tasks before the pilot and again in week 4. The first skills come from that list.
+
+### I-11 · Trust checks before the pilot
+
+- **What:** An automated scan of stored captures, lesson traces and logs for passwords, payment numbers and government IDs each release; call-end reason logged so "the AI never drops a call" is measured; a review of first-market rules on call recording and personal data (for Brazil, including the LGPD, to be confirmed after D-01); a five-minute onboarding test, "show me what the agent is doing and stop it".
+- **Depends on:** D-01, I-01.
+
+### I-12 · Competitive and channel review
+
+- **What:** Desk research on the tools brokers in the first market already use for quoting, CRM and customer messaging, and whether any carrier or comparison service offers an API to brokers. Informs C1, C4 and I-05's API alternative.
+
+### L-01 · Multi-carrier fan-out
+
+Fill the same details into two or three carrier sites in parallel tabs and present the comparison. Higher value per call if brokers quote on several sites (A4), but it multiplies the failure surface. After I-05 works and E4 says how to scale.
+
+### L-02 · CRM API integration (conditional)
+
+Integrate with the one CRM interviews show is most common. Only if the spreadsheet import fails E2.
+
+### L-03 · Send the follow-up to the customer
+
+Amor sends the customer the quote and next step by message for the broker, instead of only reminding the broker. Closes the loop in one step; needs E1's answer on which channel customers use.
+
+---
+
+## Where the repository starts from
+
+Reading the code turned up four facts that shape the items above:
+
+1. **The backend already keeps a call journal** (history, transcript, metrics, events). Call timing likely exists in the Voicee Go backend; what is missing is the Amor-side events and a place that joins them. This makes I-01 an extension, not a new system.
+2. **The backend already has a post-call insights path**, but the companion labels every result simulated. If the Go backend produces real summaries, I-08 is a wiring change.
+3. **The demo intake invents a date of birth.** Harmless in a demo, but it contradicts O1.4 and Navigator's own "never invent" rule. I-04 removes it before any pilot.
+4. **The performance refactor is mostly done; its proof is not.** I-06 adds the measurement.
+
+## Dependencies and sequence
+
+```
+D-01 market ──┬─> I-02 shadowing ─────┬─> I-07 customer context ─> I-08 post-call ─> L-03 follow-up to customer
+              │        (E1)           │        (E2)                                  L-02 CRM API (if E2 fails)
+              │                       ├─> I-10 repetitive-task baseline ──────────> I-09 Lessons loop (E6)
+              │                       └─> D-02 carrier sites ─> I-05 carrier site ─> L-01 multi-carrier fan-out
+              ├─> I-12 competitive review                          (E4)
+              └─> I-11 trust checks ──┐
+I-04 no invented values ──────────────┼─> I-03 concierge pilot (E3, E5, E6)
+I-01 pilot event log ─────────────────┤
+I-06 responsiveness ──────────────────┘
+```
+
+## Decisions this roadmap depends on
+
+| ID | Decision | Due | Unblocks |
+|---|---|---|---|
+| D-01 | Confirm the first market (Brazil is an inference from the code) | Now | I-01 data rules, I-02, I-11, I-12 |
+| D-02 | Name the first carrier or comparison sites | Next, after shadowing | I-05, E4 |
+| D-03 | Choose the first customer data source | Next, after shadowing | I-07, E2 |
+| D-04 | Navigator submits or stops at review | Settled by E5 in the pilot | Trust (O4.3) vs speed (O1.1) |
+| D-05 | Concierge pilot, paid or free | Next, before recruiting | I-03, O5.4 |
+
+## How this roadmap changes
+
+- **End of Now.** Re-score every item with the baselines and interview results. Confidence scores should rise or fall on evidence; if interviews rank follow-up loss (P5) above re-typing (P1), Pillar 2 items move ahead of Pillar 1 items, as STRATEGY.md says.
+- **Pilot readout.** Each experiment's threshold in EXPERIMENTS.md says what moves. Later is re-planned from the readout.
+- **Keep the two files in step.** When an item, score or horizon changes here, change [roadmap/roadmap.json](./roadmap/roadmap.json) in the same commit.
+
+## What this roadmap deliberately does not include
+
+- More integrations before the first real one works.
+- Windows support before E1 answers the hardware question.
+- Further performance refactoring without measurements from I-06.
+- Anything that sends call content or broker activity to a third party for analytics.
