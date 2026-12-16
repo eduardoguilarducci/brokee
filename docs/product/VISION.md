@@ -55,8 +55,11 @@ What the repository supports (**Evidence**):
 
 What is assumed (**Assumption**):
 
-- **A1.** The buyer and the user are the same person: an independent broker or a small brokerage of a few people, not a large carrier call center. The single-desk Electron app, local CLI agents and one-person consent model suggest this, but nothing confirms who would pay.
-- **A2.** Brazil is the first market. Demo numbers use +55, intent routing understands Portuguese ("ligar", "desligar"), the intake parser reads "número da cotação" and the Navigator clicks "Enviar". Demo contacts in the US and Spain show the market is not settled.
+- **A1.** The customer is a small or medium brokerage, not a large carrier call center. In a one-person agency the buyer and the user are the same person; in a medium agency the owner buys and producers or account managers use it. The single-desk Electron app, local CLI agents and one-person consent model suggest the smaller end, but nothing confirms who would pay.
+
+**Decided (founder, December 2026):**
+
+- **A2. The first market is the United States: small and medium insurance brokerages working auto, home and health insurance.** This replaces the earlier inference that Brazil came first. The code still reflects that inference and has to change for US brokers: the dialer turns any 10- or 11-digit number into a +55 Brazilian number ([src/agent/voiceeShortcuts.ts](../../src/agent/voiceeShortcuts.ts)), phone placeholders and demo contacts use +55 numbers, intent routing understands Portuguese ("ligar") and the Navigator is told to click "Enviar".
 - **A3.** The broker works on a Mac. Lessons and desktop control currently need macOS Screen Recording and Accessibility permissions.
 - **A4.** The broker quotes on several carrier or comparison websites that have no usable API, so browser automation is the practical way in.
 
@@ -115,13 +118,13 @@ None of these has supporting customer evidence yet. Ordered by how much of the v
 
 | ID | Assumption | Why it matters | How to validate |
 |---|---|---|---|
-| A4 / P1 | Brokers quote on several carrier sites without APIs and lose meaningful time re-typing. | Core of the Navigator value. | Shadow 5 to 8 brokers for a morning; count forms and minutes per quote. |
+| A4 / P1 | Brokers quote on several carrier sites without APIs and lose meaningful time re-typing. | Core of the Navigator value. | Shadow 5 to 8 brokers for a morning; count forms and minutes per quote. In the US, many independent agencies already quote auto and home through comparative raters that fill several carriers from one entry, so observe where re-typing still happens (into the rater, the carrier portal to bind, the agency management system, health enrollment sites). |
 | P3 | Quoting while the customer is on the line raises conversion or satisfaction. | Justifies the live, 15-second design. | Ask brokers how often quotes need a callback today and what happens to those leads. |
 | A1 | Independent brokers or small brokerages are the buyer and the user. | Sets pricing, onboarding and sales motion. | Interviews with independent brokers and small-agency owners; ask who pays for tools today. |
-| A2 | Brazil is the first market. | Sets language, carriers, regulation and telephony. | Founder decision, then confirm with local broker interviews. |
+| A2 | **Decided:** the first market is the US, small and medium brokerages working auto, home and health. | Sets language, carriers, regulation and telephony. | Settled by founder decision (December 2026). Interviews should still confirm which of the three lines to lead with. |
 | P2, P5 | Brokers lack customer context at call start and lose follow-ups after. | Drives CRM integration priority. | Ask which CRM or spreadsheet they use and how they prepare for a call. |
 | P6 | Brokerages have repetitive desktop routines they would teach an AI by demonstration. | Justifies Lessons investment. | Ask brokers to list their three most repetitive weekly tasks; test one demo-to-skill run. |
-| P7 | Data safety is a buying criterion, and the current consent model is acceptable. | Agents get full browser and telephony access. | Ask what would stop them installing it; check local data-protection rules for recorded calls. |
+| P7 | Data safety is a buying criterion, and the current consent model is acceptable. | Agents get full browser and telephony access. | Ask what would stop them installing it; review US rules for recorded calls (consent rules differ by state) and for insurance and health data. |
 | A3 | Target brokers use Macs. | Lessons and desktop control are macOS-only today. | Ask about hardware in the first interviews. |
 | — | Brokers will trust an AI to submit forms on their behalf. | Navigator submits without a confirmation step. | Observe reactions in a supervised pilot. |
 | — | Amor is meaningfully different from existing broker CRMs and call tools. | Positioning. | Run a competitive review of tools brokers already use in the target market. |

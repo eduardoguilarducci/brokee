@@ -25,7 +25,9 @@ Each of these is built into the current code or plan. None is proven wrong; each
 | C5 | Brokers will teach Lessons by demonstration. | Brokers may not have the time or patience to demonstrate tasks. The first skills could come from Navigator runs that already succeeded, or be recorded by the team during onboarding. | E6 |
 | C6 | Navigator should submit the form. | Stopping at the final review screen, with the broker clicking Submit, may raise trust (O4.3) at a small cost in speed (O1.1), and removes the risk of a wrong submission to a carrier. | E5 |
 | C7 | We need analytics before the pilot. | A local, append-only event log extending the backend journal is enough for 3 to 5 brokers. A third-party analytics product would also conflict with Pillar 4. | Build the minimal log (I-01) and check it answers every OUTCOMES.md metric |
-| C8 | The broker uses a Mac (A3). | Lessons and desktop control are macOS-only. If brokers in the first market mostly use Windows, Pillar 3 is blocked for them, but Navigator (browser-only) is not. | E1 |
+| C8 | The broker uses a Mac (A3). | Lessons and desktop control are macOS-only. If US brokers mostly use Windows, Pillar 3 is blocked for them, but Navigator (browser-only) is not. | E1 |
+| C9 | Brokers re-type customer details into several carrier sites (A4/P1). | Many US independent agencies quote auto and home through comparative raters that fill several carriers from one entry. The re-typing Amor removes may be into the rater, the carrier portal to bind, the agency management system or health enrollment sites, not into each carrier. | E1, plus I-12 |
+| C10 | One product fits auto, home and health brokers. | Auto and home are property and casualty lines with raters and carrier portals; health runs on enrollment platforms and open-enrollment seasons, carries health data, and may be a different broker. Leading with all three at once may spread the pilot thin. | E1 |
 
 ---
 
@@ -33,7 +35,7 @@ Each of these is built into the current code or plan. None is proven wrong; each
 
 | ID | Horizon | Runs inside | Question | Decides | Threshold | Cost | Status |
 |---|---|---|---|---|---|---|---|
-| E1 | Now | I-02 shadowing and interviews | Where do broker conversations happen, and on what hardware? | Whether Amor must reach calls it does not place; whether Lessons can stay macOS-only | Under half of customer conversations on phone calls → re-scope Pillar 1 around messages before building more telephony | None beyond I-02 | Not started |
+| E1 | Now | I-02 shadowing and interviews | Where do US broker conversations happen, on what hardware, with which quoting tools, and in which lines? | Whether Amor must reach calls it does not place; whether Lessons can stay macOS-only; where re-typing really happens; which line leads the pilot | Under half of customer conversations on phone calls → re-scope Pillar 1 around messages. Pilot leads with the line where observed re-typing minutes per quote are highest | None beyond I-02 | Not started |
 | E2 | Next | I-07 customer context | Is a spreadsheet import enough customer context? | Whether to build a CRM integration (L-02) at all | Profile populated on ≥ 80 % of calls to existing customers (O2.1) | Days | Not started |
 | E3 | Next | I-03 concierge pilot | Does quoting during the call matter, and will brokers pay? | Whether the 15-second live constraint is worth its cost; first reading of O5.4 | On-call quotes convert at least 10 points better, or brokers strongly prefer them; ≥ 2 of 5 brokers pay | Team time over 4 weeks | Not started |
 | E4 | Next | I-05 first carrier site | Generic Navigator or a recorded skill per carrier site? | How I-05 scales to more sites (L-01) | Pick the one with the better p90 time and fewer field errors | Days | Not started |
@@ -42,13 +44,13 @@ Each of these is built into the current code or plan. None is proven wrong; each
 
 ## Experiment cards
 
-### E1 · Channels and hardware
+### E1 · Channels, hardware, tools and lines
 
-- **Hypothesis.** Most of a broker's customer conversations happen on phone calls, on a Mac.
-- **Method.** Two questions in every I-02 session: "Which channel did your last 20 customer conversations happen on?" and "What computer do you work on?" Also ask which tools hold their customers (feeds C4 and D-03).
-- **Measure.** Share of conversations by channel; share of brokers on macOS.
-- **Threshold.** Under half on phone calls → re-scope Pillar 1 around messaging. Most brokers on Windows → Navigator continues, Lessons (I-09) waits.
-- **Tests.** C1, C8, A3.
+- **Hypothesis.** Most of a US broker's customer conversations happen on phone calls, on a Mac, and quoting still involves re-typing the same details into several systems.
+- **Method.** In every I-02 session with a small or medium US brokerage: "Which channel did your last 20 customer conversations happen on?", "What computer do you work on?", "Which rater, agency management system or enrollment site do you quote in?", and the split of their book across auto, home and health. Observe where details are typed more than once.
+- **Measure.** Share of conversations by channel; share of brokers on macOS; tools by line; re-typing minutes per quote by line.
+- **Threshold.** Under half on phone calls → re-scope Pillar 1 around messaging. Most brokers on Windows → Navigator continues, Lessons (I-09) waits. The pilot leads with the line that shows the most re-typing per quote.
+- **Tests.** C1, C8, C9, C10, A3.
 
 ### E2 · Spreadsheet import as customer context
 

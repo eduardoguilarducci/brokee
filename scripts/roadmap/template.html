@@ -75,6 +75,9 @@
       border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); color: var(--text-secondary); background: var(--fill-muted);
     }
     .chip.kind { color: var(--color-warning); border-color: var(--color-warning-border); }
+    .chip.done { color: var(--color-success); border-color: var(--color-success-border); background: var(--color-success-bg); }
+    .card.is-done { border-color: var(--color-success-border); }
+    .market { font-size: var(--wi-text-caption); color: var(--text-primary); margin-top: var(--wi-space-1); }
     .detail { margin-top: var(--wi-space-3); border-top: var(--wi-border-width) solid var(--border-subtle); padding-top: var(--wi-space-2); font-size: var(--wi-text-caption); }
     .detail p { margin: 0 0 var(--wi-space-2); }
     .bars { display: grid; grid-template-columns: auto 1fr auto; gap: var(--wi-space-1) var(--wi-space-2); align-items: center; margin: var(--wi-space-2) 0; }
@@ -96,6 +99,7 @@
       <div>
         <h1 id="title">Amor — Roadmap</h1>
         <div class="meta" id="meta"></div>
+        <div class="market" id="market"></div>
       </div>
       <div class="controls">
         <label for="pillar">Pillar</label>
@@ -143,13 +147,17 @@
       document.getElementById("title").textContent = data.title;
       document.getElementById("meta").textContent = `Status: ${data.status} · updated ${data.updated} · ${data.items.length} items`;
       document.getElementById("evidence").textContent = data.evidence_note;
+      const m = data.first_market;
+      document.getElementById("market").textContent = m
+        ? `First market (${m.decision}, decided ${m.decided}): ${m.country} · ${m.segment} · ${m.lines.join(", ")}`
+        : "";
 
       const board = document.getElementById("board");
       board.replaceChildren();
       for (const h of data.horizons) {
         const items = data.items
           .filter(i => i.horizon === h.id && (!pillarFilter || i.pillar === pillarFilter))
-          .sort((a, b) => b.score - a.score);
+          .sort((a, b) => (a.status === "done") === (b.status === "done") ? b.score - a.score : a.status === "done" ? -1 : 1);
         const col = el("section", { class: `col ${h.id}`, "aria-labelledby": `h-${h.id}` },
           el("div", { class: "col-head" },
             el("h2", { id: `h-${h.id}` }, h.label, el("span", { class: "tf" }, h.timeframe)),
@@ -166,12 +174,13 @@
             bar.firstChild.style.width = `${v * 20}%`;
             bars.append(el("span", {}, label), bar, el("span", {}, String(v)));
           }
-          const card = el("details", { class: "card" },
+          const card = el("details", { class: i.status === "done" ? "card is-done" : "card" },
             el("summary", {},
               el("div", {},
                 el("div", { class: "id" }, `${i.id} · Pillar ${i.pillar.slice(1)} · ${pillarName[i.pillar]}`),
                 el("div", { class: "title" }, i.title),
                 el("div", { class: "chips" },
+                  i.status === "done" ? el("span", { class: "chip done" }, i.kind === "decision" ? "decided" : "done") : null,
                   i.kind !== "initiative" ? el("span", { class: "chip kind" }, i.kind) : null,
                   i.condition ? el("span", { class: "chip kind" }, `if ${i.condition}`) : null,
                   el("span", { class: "chip" }, `Effort ${i.effort}`),
@@ -200,9 +209,9 @@
         exp.append(el("tr", {}, el("td", {}, e.id), el("td", {}, e.horizon), el("td", {}, e.runs_in), el("td", {}, e.question), el("td", {}, e.threshold), el("td", {}, e.status)));
 
       const dec = document.getElementById("decisions");
-      dec.replaceChildren(el("tr", {}, ...["ID", "Decision", "Horizon", "Unblocks"].map(t => el("th", { scope: "col" }, t))));
+      dec.replaceChildren(el("tr", {}, ...["ID", "Decision", "Status", "Horizon", "Unblocks"].map(t => el("th", { scope: "col" }, t))));
       for (const d of data.decisions)
-        dec.append(el("tr", {}, el("td", {}, d.id), el("td", {}, d.decision), el("td", {}, d.horizon),
+        dec.append(el("tr", {}, el("td", {}, d.id), el("td", {}, d.decision), el("td", {}, d.status || "open"), el("td", {}, d.horizon),
           el("td", {}, d.settled_by ? `Settled by ${d.settled_by}` : d.unblocks.join(", "))));
 
       const w = data.scoring.weights;
