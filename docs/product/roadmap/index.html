@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Amor — Roadmap</title>
+  <!-- Warm Intelligence tokens, read straight from the app's design system -->
+  <link rel="stylesheet" href="../../../src/design-system/tokens.css">
+  <link rel="stylesheet" href="../../../src/design-system/themes.css">
+  <script>
+    (function () {
+      var saved = localStorage.getItem("amor-roadmap-theme") || "system";
+      var dark = saved === "dark" || (saved === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--wi-font-sans);
+      font-size: var(--wi-text-body);
+      line-height: var(--wi-leading-body);
+    }
+    a { color: var(--action-primary); }
+    :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .page { max-width: 1280px; margin: 0 auto; padding: var(--wi-space-8) var(--wi-space-6) var(--wi-space-12); }
+    header { display: flex; flex-wrap: wrap; gap: var(--wi-space-4); align-items: flex-end; justify-content: space-between; margin-bottom: var(--wi-space-6); }
+    h1 { font-size: var(--wi-text-page-title); font-weight: var(--wi-weight-semibold); line-height: var(--wi-leading-tight); margin: 0 0 var(--wi-space-1); }
+    h2 { font-size: var(--wi-text-section); font-weight: var(--wi-weight-semibold); margin: var(--wi-space-8) 0 var(--wi-space-3); }
+    .meta, .muted { color: var(--text-secondary); font-size: var(--wi-text-caption); }
+    .note {
+      background: var(--color-warning-bg); color: var(--text-primary);
+      border: var(--wi-border-width) solid var(--color-warning-border);
+      border-radius: var(--wi-radius-control); padding: var(--wi-space-2) var(--wi-space-3);
+      font-size: var(--wi-text-caption); margin-bottom: var(--wi-space-4);
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: var(--wi-space-2); align-items: center; }
+    .controls label { font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    select, button {
+      font: inherit; font-size: var(--wi-text-button); color: var(--text-primary);
+      background: var(--bg-elevated); border: var(--wi-border-width) solid var(--border-default);
+      border-radius: var(--wi-radius-control); height: var(--wi-control-height-compact); padding: 0 var(--wi-space-3);
+      cursor: pointer;
+    }
+    button:hover, select:hover { background: var(--fill-hover); }
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--wi-space-4); }
+    @media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
+    .col { background: var(--bg-surface); border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-card); padding: var(--wi-space-4); display: flex; flex-direction: column; gap: var(--wi-space-3); }
+    .col-head h2 { margin: 0; display: flex; gap: var(--wi-space-2); align-items: baseline; }
+    .col-head .tf { font-size: var(--wi-text-caption); font-weight: var(--wi-weight-regular); color: var(--text-secondary); }
+    .goal { font-weight: var(--wi-weight-medium); margin: var(--wi-space-2) 0; }
+    .col.now { border-color: var(--action-primary); }
+    .card {
+      background: var(--bg-elevated); border: var(--wi-border-width) solid var(--border-subtle);
+      border-radius: var(--wi-radius-control); padding: var(--wi-space-3);
+    }
+    .card summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: var(--wi-space-2); align-items: start; }
+    .card summary::-webkit-details-marker { display: none; }
+    .card .id { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); }
+    .card .title { font-weight: var(--wi-weight-medium); font-size: var(--wi-text-card-title); }
+    .score {
+      font-family: var(--wi-font-mono); font-size: var(--wi-text-caption); font-weight: var(--wi-weight-semibold);
+      background: var(--action-primary-muted); color: var(--action-primary);
+      border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); white-space: nowrap;
+    }
+    [data-theme="dark"] .score { background: var(--fill-selected); color: var(--text-primary); }
+    .chips { display: flex; flex-wrap: wrap; gap: var(--wi-space-1); margin-top: var(--wi-space-2); }
+    .chip {
+      font-size: var(--wi-text-metadata); border: var(--wi-border-width) solid var(--border-default);
+      border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); color: var(--text-secondary); background: var(--fill-muted);
+    }
+    .chip.kind { color: var(--color-warning); border-color: var(--color-warning-border); }
+    .detail { margin-top: var(--wi-space-3); border-top: var(--wi-border-width) solid var(--border-subtle); padding-top: var(--wi-space-2); font-size: var(--wi-text-caption); }
+    .detail p { margin: 0 0 var(--wi-space-2); }
+    .bars { display: grid; grid-template-columns: auto 1fr auto; gap: var(--wi-space-1) var(--wi-space-2); align-items: center; margin: var(--wi-space-2) 0; }
+    .bar { height: 6px; background: var(--fill-muted); border-radius: var(--wi-radius-pill); overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: var(--action-primary); }
+    table { width: 100%; border-collapse: collapse; background: var(--bg-surface); border-radius: var(--wi-radius-card); overflow: hidden; font-size: var(--wi-text-caption); }
+    th, td { text-align: left; padding: var(--wi-space-2) var(--wi-space-3); border-bottom: var(--wi-border-width) solid var(--border-subtle); vertical-align: top; }
+    th { color: var(--text-secondary); font-weight: var(--wi-weight-medium); background: var(--bg-sunken); }
+    .table-wrap { overflow-x: auto; border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-card); }
+    .empty { padding: var(--wi-space-6); text-align: center; color: var(--text-secondary); }
+    .hidden { display: none; }
+    @media (prefers-reduced-motion: no-preference) { .card { transition: border-color 120ms ease; } }
+    .card:hover { border-color: var(--border-default); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div>
+        <h1 id="title">Amor — Roadmap</h1>
+        <div class="meta" id="meta">Loading roadmap.json…</div>
+      </div>
+      <div class="controls">
+        <label for="pillar">Pillar</label>
+        <select id="pillar"><option value="">All pillars</option></select>
+        <label for="theme">Theme</label>
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </header>
+
+    <div id="load-error" class="note hidden">
+      This page reads <code>roadmap.json</code> from the same folder, and the browser blocks that when the file is opened directly.
+      Serve the repository root (for example <code>npx serve .</code>, then open <code>/docs/product/roadmap/</code>) or choose the file:
+      <input type="file" id="file" accept="application/json,.json" aria-label="Choose roadmap.json">
+    </div>
+
+    <div id="app" class="hidden">
+      <div class="note" id="evidence"></div>
+      <section class="board" id="board" aria-label="Now, Next, Later"></section>
+
+      <h2>Experiments</h2>
+      <div class="table-wrap"><table id="experiments"></table></div>
+
+      <h2>Decisions</h2>
+      <div class="table-wrap"><table id="decisions"></table></div>
+
+      <h2>How items are scored</h2>
+      <p class="muted" id="scoring"></p>
+    </div>
+  </div>
+
+  <script>
+    const LABELS = { impact: "Impact", customer_value: "Customer value", strategic_alignment: "Alignment", confidence: "Confidence", ease: "Ease" };
+    const el = (tag, attrs = {}, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) k === "class" ? (n.className = v) : n.setAttribute(k, v);
+      for (const k of kids) if (k != null) n.append(k);
+      return n;
+    };
+    let data = null;
+
+    function render() {
+      const pillarFilter = document.getElementById("pillar").value;
+      const pillarName = Object.fromEntries(data.pillars.map(p => [p.id, p.name]));
+      const outcomeName = Object.fromEntries(data.outcomes.map(o => [o.id, `${o.id} ${o.name}: ${o.target}`]));
+
+      document.getElementById("title").textContent = data.title;
+      document.getElementById("meta").textContent = `Status: ${data.status} · updated ${data.updated} · ${data.items.length} items`;
+      document.getElementById("evidence").textContent = data.evidence_note;
+
+      const board = document.getElementById("board");
+      board.replaceChildren();
+      for (const h of data.horizons) {
+        const items = data.items
+          .filter(i => i.horizon === h.id && (!pillarFilter || i.pillar === pillarFilter))
+          .sort((a, b) => b.score - a.score);
+        const col = el("section", { class: `col ${h.id}`, "aria-labelledby": `h-${h.id}` },
+          el("div", { class: "col-head" },
+            el("h2", { id: `h-${h.id}` }, h.label, el("span", { class: "tf" }, h.timeframe)),
+            el("p", { class: "goal" }, h.goal),
+            el("div", { class: "chips" }, ...h.target_outcomes.map(o => el("span", { class: "chip", title: outcomeName[o] || o }, o)))
+          )
+        );
+        if (!items.length) col.append(el("div", { class: "empty" }, "No items for this pillar."));
+        for (const i of items) {
+          const bars = el("div", { class: "bars" });
+          for (const [k, label] of Object.entries(LABELS)) {
+            const v = i.scores[k];
+            const bar = el("div", { class: "bar", role: "img", "aria-label": `${label} ${v} of 5` }, el("span"));
+            bar.firstChild.style.width = `${v * 20}%`;
+            bars.append(el("span", {}, label), bar, el("span", {}, String(v)));
+          }
+          const card = el("details", { class: "card" },
+            el("summary", {},
+              el("div", {},
+                el("div", { class: "id" }, `${i.id} · Pillar ${i.pillar.slice(1)} · ${pillarName[i.pillar]}`),
+                el("div", { class: "title" }, i.title),
+                el("div", { class: "chips" },
+                  i.kind !== "initiative" ? el("span", { class: "chip kind" }, i.kind) : null,
+                  i.condition ? el("span", { class: "chip kind" }, `if ${i.condition}`) : null,
+                  el("span", { class: "chip" }, `Effort ${i.effort}`),
+                  ...i.outcomes.map(o => el("span", { class: "chip", title: outcomeName[o] || o }, o))
+                )
+              ),
+              el("span", { class: "score", title: "Weighted priority score, 1 to 5" }, i.score.toFixed(2))
+            ),
+            el("div", { class: "detail" },
+              el("p", {}, i.summary),
+              el("p", { class: "muted" }, i.why_this_horizon),
+              bars,
+              i.depends_on.length ? el("p", {}, el("strong", {}, "Depends on: "), i.depends_on.join(", ")) : null,
+              i.experiments.length ? el("p", {}, el("strong", {}, "Experiments: "), i.experiments.join(", ")) : null,
+              el("p", { class: "muted" }, `Status: ${i.status}`)
+            )
+          );
+          col.append(card);
+        }
+        board.append(col);
+      }
+
+      const exp = document.getElementById("experiments");
+      exp.replaceChildren(el("tr", {}, ...["ID", "Horizon", "Runs in", "Question", "Threshold", "Status"].map(t => el("th", { scope: "col" }, t))));
+      for (const e of data.experiments)
+        exp.append(el("tr", {}, el("td", {}, e.id), el("td", {}, e.horizon), el("td", {}, e.runs_in), el("td", {}, e.question), el("td", {}, e.threshold), el("td", {}, e.status)));
+
+      const dec = document.getElementById("decisions");
+      dec.replaceChildren(el("tr", {}, ...["ID", "Decision", "Horizon", "Unblocks"].map(t => el("th", { scope: "col" }, t))));
+      for (const d of data.decisions)
+        dec.append(el("tr", {}, el("td", {}, d.id), el("td", {}, d.decision), el("td", {}, d.horizon),
+          el("td", {}, d.settled_by ? `Settled by ${d.settled_by}` : d.unblocks.join(", "))));
+
+      const w = data.scoring.weights;
+      document.getElementById("scoring").textContent =
+        `Each item is scored ${data.scoring.scale} on ` +
+        Object.entries(w).map(([k, v]) => `${LABELS[k].toLowerCase()} (${Math.round(v * 100)} %)`).join(", ") +
+        `. ${data.scoring.note}`;
+    }
+
+    function load(json) {
+      data = json;
+      const sel = document.getElementById("pillar");
+      for (const p of data.pillars) sel.append(el("option", { value: p.id }, `${p.id.slice(1)} · ${p.name}`));
+      document.getElementById("load-error").classList.add("hidden");
+      document.getElementById("app").classList.remove("hidden");
+      render();
+    }
+
+    document.getElementById("pillar").addEventListener("change", render);
+
+    const themeSel = document.getElementById("theme");
+    themeSel.value = localStorage.getItem("amor-roadmap-theme") || "system";
+    const applyTheme = () => {
+      const v = themeSel.value;
+      localStorage.setItem("amor-roadmap-theme", v);
+      const dark = v === "dark" || (v === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    };
+    themeSel.addEventListener("change", applyTheme);
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+    document.getElementById("file").addEventListener("change", async (ev) => {
+      const f = ev.target.files[0];
+      if (f) load(JSON.parse(await f.text()));
+    });
+
+    fetch("./roadmap.json")
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(load)
+      .catch(() => {
+        document.getElementById("meta").textContent = "Could not load roadmap.json.";
+        document.getElementById("load-error").classList.remove("hidden");
+      });
+  </script>
+</body>
+</html>

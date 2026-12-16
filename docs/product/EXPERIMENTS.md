@@ -1,0 +1,96 @@
+# Amor — Experiments
+
+Status: draft for review · December 2026
+
+This document lists the assumptions in Amor's current code and plans that deserve a cheap test, and the experiments that test them. Each experiment names the roadmap item it runs inside, the question it answers, what it decides and the threshold that decides it. The items themselves are in [ROADMAP.md](./ROADMAP.md); the outcomes (O1.1 … O5.5) are in [OUTCOMES.md](./OUTCOMES.md); problem (P1 to P7) and assumption (A1 to A4) IDs come from [VISION.md](./VISION.md).
+
+## How to use this
+
+- **Run the experiment before building out the item it tests.** Every roadmap initiative is a bet; the experiment is the cheapest way to learn whether to invest further.
+- **Write the threshold down before the result comes in**, and do not move it afterwards. If the result lands near the threshold, say so in the readout rather than re-drawing the line.
+- **Record the result here.** Update the status and result columns, link the notes that support it, update VISION.md's assumptions register where an assumption is settled, and re-score the affected items in ROADMAP.md and [roadmap/roadmap.json](./roadmap/roadmap.json).
+
+---
+
+## Assumptions worth challenging
+
+Each of these is built into the current code or plan. None is proven wrong; each deserves a cheap test before more is built on it.
+
+| # | Assumption in the current plan | Challenge | Tested by |
+|---|---|---|---|
+| C1 | Amor must be the phone. Calls go through Amor's own SIP line via Voicee. | Brokers may run their customer conversations on their own mobile number or messaging apps, and switching numbers is a large adoption cost. If so, Amor's value has to reach calls it does not place. | E1 |
+| C2 | Navigator has to be fast enough to quote during the call. | The value of quoting on the call (P3) is untested. A quote ready two minutes after hang-up, sent by message, may convert just as well and remove the 15-second constraint. | E3 |
+| C3 | Automation is the product. | For the first pilot, a person can do the Navigator and follow-up work behind Amor's interface. That tests whether brokers want the outcome before we pay for reliable automation on each carrier site. | E3 (the concierge pilot itself) |
+| C4 | Customer context needs a CRM integration. | Many small brokers may keep customers in spreadsheets or carrier portals. A CSV import, or Navigator reading the broker's existing system in the browser, may beat an API integration. | E2, plus the tools question in E1 |
+| C5 | Brokers will teach Lessons by demonstration. | Brokers may not have the time or patience to demonstrate tasks. The first skills could come from Navigator runs that already succeeded, or be recorded by the team during onboarding. | E6 |
+| C6 | Navigator should submit the form. | Stopping at the final review screen, with the broker clicking Submit, may raise trust (O4.3) at a small cost in speed (O1.1), and removes the risk of a wrong submission to a carrier. | E5 |
+| C7 | We need analytics before the pilot. | A local, append-only event log extending the backend journal is enough for 3 to 5 brokers. A third-party analytics product would also conflict with Pillar 4. | Build the minimal log (I-01) and check it answers every OUTCOMES.md metric |
+| C8 | The broker uses a Mac (A3). | Lessons and desktop control are macOS-only. If brokers in the first market mostly use Windows, Pillar 3 is blocked for them, but Navigator (browser-only) is not. | E1 |
+
+---
+
+## Experiments
+
+| ID | Horizon | Runs inside | Question | Decides | Threshold | Cost | Status |
+|---|---|---|---|---|---|---|---|
+| E1 | Now | I-02 shadowing and interviews | Where do broker conversations happen, and on what hardware? | Whether Amor must reach calls it does not place; whether Lessons can stay macOS-only | Under half of customer conversations on phone calls → re-scope Pillar 1 around messages before building more telephony | None beyond I-02 | Not started |
+| E2 | Next | I-07 customer context | Is a spreadsheet import enough customer context? | Whether to build a CRM integration (L-02) at all | Profile populated on ≥ 80 % of calls to existing customers (O2.1) | Days | Not started |
+| E3 | Next | I-03 concierge pilot | Does quoting during the call matter, and will brokers pay? | Whether the 15-second live constraint is worth its cost; first reading of O5.4 | On-call quotes convert at least 10 points better, or brokers strongly prefer them; ≥ 2 of 5 brokers pay | Team time over 4 weeks | Not started |
+| E4 | Next | I-05 first carrier site | Generic Navigator or a recorded skill per carrier site? | How I-05 scales to more sites (L-01) | Pick the one with the better p90 time and fewer field errors | Days | Not started |
+| E5 | Next | I-03 concierge pilot | Should Navigator submit, or stop at review? | Decision D-04 | Keep auto-submit only if O4.3 stays ≥ 80 % and field errors are zero | None beyond the pilot | Not started |
+| E6 | Next | I-03 concierge pilot | Will brokers teach Amor themselves? | Whether I-09 leads with self-service capture, or with team-recorded and Navigator-derived skills | Fewer than half record a lesson unprompted by week 3 → lead with team-recorded and Navigator-derived skills | None beyond the pilot | Not started |
+
+## Experiment cards
+
+### E1 · Channels and hardware
+
+- **Hypothesis.** Most of a broker's customer conversations happen on phone calls, on a Mac.
+- **Method.** Two questions in every I-02 session: "Which channel did your last 20 customer conversations happen on?" and "What computer do you work on?" Also ask which tools hold their customers (feeds C4 and D-03).
+- **Measure.** Share of conversations by channel; share of brokers on macOS.
+- **Threshold.** Under half on phone calls → re-scope Pillar 1 around messaging. Most brokers on Windows → Navigator continues, Lessons (I-09) waits.
+- **Tests.** C1, C8, A3.
+
+### E2 · Spreadsheet import as customer context
+
+- **Hypothesis.** A CSV of customers, policies and renewal dates gives brokers enough context at call start.
+- **Method.** Import one or two brokers' spreadsheets and run for a week.
+- **Measure.** O2.1: share of calls to existing customers with a profile populated from real data before the call connects.
+- **Threshold.** ≥ 80 % → keep the import and skip L-02. Below → build L-02 for the CRM interviews show is most common.
+- **Tests.** C4.
+
+### E3 · Quoting on the call, and willingness to pay
+
+- **Hypothesis.** Quotes returned during the call convert better than quotes sent shortly after, and brokers will pay for the result.
+- **Method.** Inside the concierge pilot, alternate quote requests: half returned on the call, half sent by message within 10 minutes after hang-up. Charge a small fee from week one.
+- **Measure.** Conversion by mode; broker preference in the exit interview; brokers who pay or sign a letter of intent (O5.4).
+- **Threshold.** On-call converts ≥ 10 points better or brokers strongly prefer it → keep the 15-second live constraint. ≥ 2 of 5 brokers pay → proceed to Later.
+- **Tests.** C2, C3, P3.
+
+### E4 · Generic Navigator versus a recorded skill per site
+
+- **Hypothesis.** On a carrier site that rarely changes, a recorded Lesson is faster and more predictable than the model working the page out each time.
+- **Method.** Run both on the first real carrier site for the same 20 quotes.
+- **Measure.** p90 time and field errors per run.
+- **Threshold.** Pick the one with the better p90 time and fewer field errors; it becomes the approach for L-01.
+
+### E5 · Submit, or stop at review
+
+- **Hypothesis.** Stopping at the review screen raises trust more than it costs in speed.
+- **Method.** Alternate the two modes per broker week in the pilot.
+- **Measure.** O4.3 (brokers who keep automation on), field errors per submitted form, O1.1 time.
+- **Threshold.** Keep auto-submit only if O4.3 stays ≥ 80 % and field errors are zero. Settles D-04.
+- **Tests.** C6.
+
+### E6 · Will brokers teach Amor themselves
+
+- **Hypothesis.** Brokers will record lessons unprompted once they see one replay.
+- **Method.** Offer Lessons to pilot brokers, and also offer to record a routine for them.
+- **Measure.** Brokers who record a lesson unprompted, against those who accept one recorded for them.
+- **Threshold.** Fewer than half record unprompted by week 3 → I-09 leads with team-recorded and Navigator-derived skills.
+- **Tests.** C5.
+
+## Results log
+
+| Date | Experiment | Result | Decision taken | Notes |
+|---|---|---|---|---|
+| — | — | No experiment has run yet | — | — |

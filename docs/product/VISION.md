@@ -8,14 +8,14 @@ This document states who Amor is for, what problem it solves, where it is headin
 
 What was reviewed:
 
-- Product and engineering docs: [README.md](./README.md), [AGENTS.md](./AGENTS.md), [SMOKE.md](./SMOKE.md), [docs/amor-shell.md](./docs/amor-shell.md), [docs/lessons.md](./docs/lessons.md), [docs/companion-performance-design.md](./docs/companion-performance-design.md), [docs/design-system/](./docs/design-system/README.md).
-- Source code that encodes the domain: data types in [src/api/client.ts](./src/api/client.ts), intake flow in [src/state/brokerForm.ts](./src/state/brokerForm.ts) and [src/state/crmScrapeSimulation.ts](./src/state/crmScrapeSimulation.ts), home and call workspaces, Navigator premise in [src/agent/browserAutomationPremise.ts](./src/agent/browserAutomationPremise.ts), hub agent prompt in [electron/main.ts](./electron/main.ts).
+- Product and engineering docs: [README.md](../../README.md), [AGENTS.md](../../AGENTS.md), [SMOKE.md](../../SMOKE.md), [docs/amor-shell.md](../amor-shell.md), [docs/lessons.md](../lessons.md), [docs/companion-performance-design.md](../companion-performance-design.md), [docs/design-system/](../design-system/README.md).
+- Source code that encodes the domain: data types in [src/api/client.ts](../../src/api/client.ts), intake flow in [src/state/brokerForm.ts](../../src/state/brokerForm.ts) and [src/state/crmScrapeSimulation.ts](../../src/state/crmScrapeSimulation.ts), home and call workspaces, Navigator premise in [src/agent/browserAutomationPremise.ts](../../src/agent/browserAutomationPremise.ts), hub agent prompt in [electron/main.ts](../../electron/main.ts).
 - Git history: nine commits between 2026-11-29 and 2026-12-16.
 
 What was **not** found:
 
-- **No direct customer evidence.** There are no interview notes, survey results, support tickets, usage analytics, sales notes, pilot reports or customer quotes in the repository. The only user feedback on record is the builder's own report that "the app is slow in daily use" ([docs/companion-performance-design.md](./docs/companion-performance-design.md)).
-- **No real customer data.** Customers, quotes, insights and daily priorities shown in the UI are demo fixtures or flagged `simulated` ([src/state/recentContacts.ts](./src/state/recentContacts.ts), [src/components/home/DailyPriorities.tsx](./src/components/home/DailyPriorities.tsx), [src/workspaces/PostCallWorkspace.tsx](./src/workspaces/PostCallWorkspace.tsx)).
+- **No direct customer evidence.** There are no interview notes, survey results, support tickets, usage analytics, sales notes, pilot reports or customer quotes in the repository. The only user feedback on record is the builder's own report that "the app is slow in daily use" ([docs/companion-performance-design.md](../companion-performance-design.md)).
+- **No real customer data.** Customers, quotes, insights and daily priorities shown in the UI are demo fixtures or flagged `simulated` ([src/state/recentContacts.ts](../../src/state/recentContacts.ts), [src/components/home/DailyPriorities.tsx](../../src/components/home/DailyPriorities.tsx), [src/workspaces/PostCallWorkspace.tsx](../../src/workspaces/PostCallWorkspace.tsx)).
 - **Sibling repositories were not reviewed.** The Voicee Go backend (`../voicee/app/voicee`) and the OpenBot fork (`../openbot-apache`) are referenced but are not in this repository.
 
 So this vision describes the product the code is clearly aimed at. It does not yet describe a validated market. The register at the end lists what to test first.
@@ -26,15 +26,15 @@ So this vision describes the product the code is clearly aimed at. It does not y
 
 | Capability | What it does | Source |
 |---|---|---|
-| Telephony desk | Dial, mute, hang up and search contacts over SIP through the Voicee Go backend; live transcript during the call | [README.md](./README.md), [docs/amor-shell.md](./docs/amor-shell.md) |
-| Customer context on call | A customer insurance profile: current and previous policies, carrier, renewal date, annual premium, open quotes, pending actions, last conversation summary, cross-sell opportunities | `CustomerProfile` in [src/api/client.ts](./src/api/client.ts) |
-| On-call intake (Navigator) | While the customer is on the line, an AI agent drives an embedded browser to fill an intake or quote form from call context and read back the quote number, with a 15-second target | [src/state/brokerForm.ts](./src/state/brokerForm.ts), [src/agent/browserAutomationPremise.ts](./src/agent/browserAutomationPremise.ts) |
-| Quotes and post-call | Quote comparison across carriers (premium, deductible, coverage) and a post-call summary with action items and sentiment, currently simulated | `Quote`, `QuoteCompare`, `InsightsSnapshot` in [src/api/client.ts](./src/api/client.ts) |
-| Daily priorities | Home shows renewals due, pending proposals and new leads; not yet connected to a data source | [src/components/home/DailyPriorities.tsx](./src/components/home/DailyPriorities.tsx) |
-| AI teammates | A hub agent named Amor that answers the user and can create specialist agents | [docs/amor-shell.md](./docs/amor-shell.md), [electron/main.ts](./electron/main.ts) |
-| Lessons (teach by demo) | The user demonstrates a desktop task once (up to 10 minutes); Amor turns it into a reviewed, parameterized skill it can replay | [docs/lessons.md](./docs/lessons.md) |
+| Telephony desk | Dial, mute, hang up and search contacts over SIP through the Voicee Go backend; live transcript during the call | [README.md](../../README.md), [docs/amor-shell.md](../amor-shell.md) |
+| Customer context on call | A customer insurance profile: current and previous policies, carrier, renewal date, annual premium, open quotes, pending actions, last conversation summary, cross-sell opportunities | `CustomerProfile` in [src/api/client.ts](../../src/api/client.ts) |
+| On-call intake (Navigator) | While the customer is on the line, an AI agent drives an embedded browser to fill an intake or quote form from call context and read back the quote number, with a 15-second target | [src/state/brokerForm.ts](../../src/state/brokerForm.ts), [src/agent/browserAutomationPremise.ts](../../src/agent/browserAutomationPremise.ts) |
+| Quotes and post-call | Quote comparison across carriers (premium, deductible, coverage) and a post-call summary with action items and sentiment, currently simulated | `Quote`, `QuoteCompare`, `InsightsSnapshot` in [src/api/client.ts](../../src/api/client.ts) |
+| Daily priorities | Home shows renewals due, pending proposals and new leads; not yet connected to a data source | [src/components/home/DailyPriorities.tsx](../../src/components/home/DailyPriorities.tsx) |
+| AI teammates | A hub agent named Amor that answers the user and can create specialist agents | [docs/amor-shell.md](../amor-shell.md), [electron/main.ts](../../electron/main.ts) |
+| Lessons (teach by demo) | The user demonstrates a desktop task once (up to 10 minutes); Amor turns it into a reviewed, parameterized skill it can replay | [docs/lessons.md](../lessons.md) |
 
-Product rules the team has already committed to (**Evidence**, [AGENTS.md](./AGENTS.md), [docs/lessons.md](./docs/lessons.md)):
+Product rules the team has already committed to (**Evidence**, [AGENTS.md](../../AGENTS.md), [docs/lessons.md](../lessons.md)):
 
 - Stopping the AI never hangs up a call. Only an explicit hangup ends it.
 - Navigation never interrupts calls, browser tabs or agent turns.
@@ -48,9 +48,9 @@ Product rules the team has already committed to (**Evidence**, [AGENTS.md](./AGE
 
 What the repository supports (**Evidence**):
 
-- The domain model is insurance brokerage: policies, carriers, renewals, premiums, quotes across carriers, cross-sell ([src/api/client.ts](./src/api/client.ts)).
-- The home screen is organized around a broker's day: renewals, pending proposals, new leads ([src/components/home/DailyPriorities.tsx](./src/components/home/DailyPriorities.tsx)).
-- Agents are told they work "on a LIVE insurance call" and that the hub coordinates "insurance call context and CRM briefs" ([src/agent/browserAutomationPremise.ts](./src/agent/browserAutomationPremise.ts), [electron/main.ts](./electron/main.ts)).
+- The domain model is insurance brokerage: policies, carriers, renewals, premiums, quotes across carriers, cross-sell ([src/api/client.ts](../../src/api/client.ts)).
+- The home screen is organized around a broker's day: renewals, pending proposals, new leads ([src/components/home/DailyPriorities.tsx](../../src/components/home/DailyPriorities.tsx)).
+- Agents are told they work "on a LIVE insurance call" and that the hub coordinates "insurance call context and CRM briefs" ([src/agent/browserAutomationPremise.ts](../../src/agent/browserAutomationPremise.ts), [electron/main.ts](../../electron/main.ts)).
 - Code names use "broker" (`brokerForm`, `brokerQuoteNumber`); the repository is named `brokee`.
 
 What is assumed (**Assumption**):
@@ -66,13 +66,13 @@ Each problem below is what the product is built to solve. None has been confirme
 
 | # | Problem | Implied by |
 |---|---|---|
-| P1 | Re-typing the same customer details into several carrier or intake forms during or after a call is slow and causes errors. | On-call Navigator intake with a 15-second target and a rule never to invent an ID ([src/agent/browserAutomationPremise.ts](./src/agent/browserAutomationPremise.ts)) |
-| P2 | The broker lacks the customer's full picture at the moment the call starts: policies, renewal date, open quotes, last conversation. | Customer profile card loaded on call ([src/components/CustomerProfileCard.tsx](./src/components/CustomerProfileCard.tsx)) |
-| P3 | Customers wait on the phone, or get called back later, while the broker builds a quote. | Quote read back to the call in seconds; Navigator warmed as the call starts ([src/hooks/useCompanionSession.ts](./src/hooks/useCompanionSession.ts)) |
-| P4 | Renewals, open proposals and new leads slip because nothing surfaces them each day. | "Today's focus" on Home ([src/components/home/DailyPriorities.tsx](./src/components/home/DailyPriorities.tsx)) |
-| P5 | Call notes, follow-ups and cross-sell openings are lost after the call. | Post-call summary, action items, cross-sell field ([src/workspaces/PostCallWorkspace.tsx](./src/workspaces/PostCallWorkspace.tsx), `CustomerProfile`) |
-| P6 | Each brokerage has its own repetitive back-office routines that no off-the-shelf tool automates, and the broker cannot write code. | Lessons: teach once by demonstration, review, replay ([docs/lessons.md](./docs/lessons.md)) |
-| P7 | Brokers handle sensitive personal and payment data and cannot risk an assistant leaking or misusing it. | Capture-time redaction, consent notice, cancel never hangs up ([docs/lessons.md](./docs/lessons.md), [AGENTS.md](./AGENTS.md)) |
+| P1 | Re-typing the same customer details into several carrier or intake forms during or after a call is slow and causes errors. | On-call Navigator intake with a 15-second target and a rule never to invent an ID ([src/agent/browserAutomationPremise.ts](../../src/agent/browserAutomationPremise.ts)) |
+| P2 | The broker lacks the customer's full picture at the moment the call starts: policies, renewal date, open quotes, last conversation. | Customer profile card loaded on call ([src/components/CustomerProfileCard.tsx](../../src/components/CustomerProfileCard.tsx)) |
+| P3 | Customers wait on the phone, or get called back later, while the broker builds a quote. | Quote read back to the call in seconds; Navigator warmed as the call starts ([src/hooks/useCompanionSession.ts](../../src/hooks/useCompanionSession.ts)) |
+| P4 | Renewals, open proposals and new leads slip because nothing surfaces them each day. | "Today's focus" on Home ([src/components/home/DailyPriorities.tsx](../../src/components/home/DailyPriorities.tsx)) |
+| P5 | Call notes, follow-ups and cross-sell openings are lost after the call. | Post-call summary, action items, cross-sell field ([src/workspaces/PostCallWorkspace.tsx](../../src/workspaces/PostCallWorkspace.tsx), `CustomerProfile`) |
+| P6 | Each brokerage has its own repetitive back-office routines that no off-the-shelf tool automates, and the broker cannot write code. | Lessons: teach once by demonstration, review, replay ([docs/lessons.md](../lessons.md)) |
+| P7 | Brokers handle sensitive personal and payment data and cannot risk an assistant leaking or misusing it. | Capture-time redaction, consent notice, cancel never hangs up ([docs/lessons.md](../lessons.md), [AGENTS.md](../../AGENTS.md)) |
 
 Evidence of severity, frequency or willingness to pay for any of these: **none in the repository.**
 
@@ -88,7 +88,7 @@ Over time, a broker should be able to:
 4. **Teach Amor anything repetitive.** Show a task once; Amor turns it into a skill the broker reviews, then runs it on request, safely and without replaying secrets.
 5. **Stay in control.** The broker can stop the AI at any moment without dropping the customer, and sees what each agent is doing.
 
-Direction of travel (**Assumption**, inferred from roadmap notes such as "later slice" in [docs/lessons.md](./docs/lessons.md) and "not configured yet" on Home): replace demo data with real CRM, carrier and calendar sources; move post-call insights from simulated to real; finish Learn and skill approval; and make performance feel instant in daily use ([docs/companion-performance-design.md](./docs/companion-performance-design.md)).
+Direction of travel (**Assumption**, inferred from roadmap notes such as "later slice" in [docs/lessons.md](../lessons.md) and "not configured yet" on Home): replace demo data with real CRM, carrier and calendar sources; move post-call insights from simulated to real; finish Learn and skill approval; and make performance feel instant in daily use ([docs/companion-performance-design.md](../companion-performance-design.md)).
 
 ## Value proposition
 

@@ -32,7 +32,7 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 
 **What it rests on.** P1 (re-typing across carrier forms is slow and error-prone), P3 (customers wait or get called back while a quote is built), A4 (carrier sites have no usable API, so browser automation is the practical way in).
 
-**Where we are.** The Navigator fills one sample Google Form against a 15-second target and reads back the quote number ([src/agent/browserAutomationPremise.ts](./src/agent/browserAutomationPremise.ts)). The builder reports the app is slow in daily use ([docs/companion-performance-design.md](./docs/companion-performance-design.md)).
+**Where we are.** The Navigator fills one sample Google Form against a 15-second target and reads back the quote number ([src/agent/browserAutomationPremise.ts](../../src/agent/browserAutomationPremise.ts)). The builder reports the app is slow in daily use ([docs/companion-performance-design.md](../companion-performance-design.md)).
 
 **Strategic moves.**
 
@@ -52,7 +52,7 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 
 **What it rests on.** P2 (missing context at call start), P4 (renewals, proposals and leads slip), P5 (notes, follow-ups and cross-sell openings are lost after the call).
 
-**Where we are.** The data model and UI exist: `CustomerProfile` in [src/api/client.ts](./src/api/client.ts), the profile card, Home's "Today's focus", and the post-call workspace. All of it runs on demo or simulated data.
+**Where we are.** The data model and UI exist: `CustomerProfile` in [src/api/client.ts](../../src/api/client.ts), the profile card, Home's "Today's focus", and the post-call workspace. All of it runs on demo or simulated data.
 
 **Strategic moves.**
 
@@ -72,7 +72,7 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 
 **What it rests on.** P6 (repetitive back-office routines the broker cannot automate), plus A3 (brokers use Macs), since Lessons need macOS Screen Recording and Accessibility permissions today.
 
-**Where we are.** Lesson capture, upload and replay exist; Learn and skill approval are still to come ([docs/lessons.md](./docs/lessons.md)).
+**Where we are.** Lesson capture, upload and replay exist; Learn and skill approval are still to come ([docs/lessons.md](../lessons.md)).
 
 **Strategic moves.**
 
@@ -92,7 +92,7 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 
 **What it rests on.** P7 (brokers handle sensitive personal and payment data), and the open assumption that brokers will trust an AI to submit forms for them.
 
-**Where we are.** Already committed and implemented ([AGENTS.md](./AGENTS.md), [docs/lessons.md](./docs/lessons.md), [SMOKE.md](./SMOKE.md)): stopping the AI never hangs up a call; navigation never interrupts a call or agent turn; passwords, payment numbers and government IDs are redacted at capture and never replayed; a consent notice is required; no continuous screen recording.
+**Where we are.** Already committed and implemented ([AGENTS.md](../../AGENTS.md), [docs/lessons.md](../lessons.md), [SMOKE.md](../../SMOKE.md)): stopping the AI never hangs up a call; navigation never interrupts a call or agent turn; passwords, payment numbers and government IDs are redacted at capture and never replayed; a consent notice is required; no continuous screen recording.
 
 **Strategic moves.**
 
