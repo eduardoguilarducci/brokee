@@ -37,8 +37,8 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 |---|---|---|---|
 | **Outcome goal** | Know the baselines and make Amor safe to put in front of real brokers | Real brokers use Amor on real calls, and at least two of them pay | Scale what the pilot proved: more carrier sites, the follow-up loop, and taught routines |
 | **Target outcomes** | O5.1, O5.2, O5.5, O1.4, O1.5 | O5.3, O5.4, O1.1, O1.2, O2.1, O2.3, O4.1 to O4.4 | O1.1, O1.3, O2.4, O2.5, O3.1 to O3.4 |
-| **Items, by score** | I-02 (4.35), I-13 (4.15), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-05 (4.25), I-11 (3.85), I-07 (3.85), I-08 (3.45), I-10 (2.80) | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85) |
-| **Experiments** | E1 | E2, E3, E4, E5, E6 | E7, and re-run earlier ones on new sites as needed |
+| **Items, by score** | I-02 (4.35), I-13 (4.15), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85) |
+| **Experiments** | E1 | E2, E3, E4, E5, E6, E8 | E7, and re-run earlier ones on new sites as needed |
 
 ---
 
@@ -74,16 +74,22 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | I-03 Concierge pilot | 5 | O5.3, O5.4, O1.2, O2.3, O2.4 | M | 5 | 5 | 5 | 3 | 2 | **4.40** |
 | 2 | I-05 First real carrier site, with a recorded success rate | 1 | O1.1 to O1.4 | M | 5 | 5 | 5 | 2 | 2 | **4.25** |
-| 3 | I-11 Trust checks before the pilot | 4 | O4.1, O4.2, O4.4, O4.5 | S–M | 4 | 3 | 5 | 4 | 3 | **3.85** |
-| 4 | I-07 Real customer context via spreadsheet import | 2 | O2.1, O2.2, O2.5 | S | 4 | 4 | 4 | 3 | 4 | **3.85** |
-| 5 | I-08 Real post-call notes and follow-ups | 2 | O2.3, O2.4, O2.5 | S–M | 3 | 4 | 4 | 3 | 3 | **3.45** |
-| 6 | I-10 Measure repetitive work before automating it | 3 | O3.4 | S | 2 | 2 | 3 | 4 | 5 | **2.80** |
+| 3 | I-15 CRM autofill on the live call, in Amor's browser | 2 | O2.1, O1.3, O1.4, O4.4 | M–L | 5 | 5 | 4 | 2 | 2 | **4.05** |
+| 4 | I-14 Easy onboarding: email code, verified phone, microphone | 5 | O5.3, O4.5 | M | 4 | 4 | 4 | 4 | 3 | **3.90** |
+| — | ~~D-06 CRM is web-based, set in Settings~~ **Decided** | 2 | O2.1 | — | | | | | | done |
+| — | ~~D-07 CRM work runs in Amor's embedded browser~~ **Decided**, revisit with E8 | 2 | O1.1, O4.2 | — | | | | | | done |
+| 5 | I-11 Trust checks before the pilot | 4 | O4.1, O4.2, O4.4, O4.5 | S–M | 4 | 3 | 5 | 4 | 3 | **3.85** |
+| 6 | I-07 Real customer context via spreadsheet import | 2 | O2.1, O2.2, O2.5 | S | 4 | 4 | 4 | 3 | 4 | **3.85** |
+| 7 | I-08 Real post-call notes and follow-ups | 2 | O2.3, O2.4, O2.5 | S–M | 3 | 4 | 4 | 3 | 3 | **3.45** |
+| 8 | I-10 Measure repetitive work before automating it | 3 | O3.4 | S | 2 | 2 | 3 | 4 | 5 | **2.80** |
 
-I-11 ranks third by score but is a gate: it must be finished before the first pilot call. I-10 ranks last but costs almost nothing and its baseline must be taken before the pilot starts.
+I-11 ranks fifth by score but is a gate: it must be finished before the first pilot call. I-10 ranks last but costs almost nothing and its baseline must be taken before the pilot starts.
 
-**Experiments in this horizon:** E2 (inside I-07), E3, E5 and E6 (inside I-03), E4 (inside I-05).
+I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is built toward is *a broker calls a customer, sees the transcript live, and the customer's details appear in their CRM without being typed*. Onboarding (I-14) gets a new broker to that first call with three steps and no macOS System Settings trips; I-15 makes the CRM part real. The founder locked the direction and asked to revisit it once implementation shows how it performs: E8 is that checkpoint. Implementation detail is in [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md).
 
-**Decisions due:** D-02 first carrier sites, D-03 first customer data source, D-05 paid or free pilot. D-04 (submit or stop at review) is settled by E5.
+**Experiments in this horizon:** E2 (inside I-07), E3, E5 and E6 (inside I-03), E4 (inside I-05), E8 (inside I-15).
+
+**Decisions due:** D-02 first carrier sites, D-03 first customer data source, D-05 paid or free pilot. D-04 (submit or stop at review) is settled by E5. D-06 and D-07 are decided (see below) and are revisited by E8.
 
 ## Later — Scale what the pilot proved
 
@@ -115,6 +121,35 @@ I-11 ranks third by score but is a gate: it must be finished before the first pi
 - **Product readiness (I-13):** the code still assumes Brazil and has to change before a US pilot.
 
 **Unblocks:** I-01, I-02, I-11, I-12, I-13.
+
+### D-06 · CRM is web-based, set in Settings — decided
+
+**Decision (founder, 2026-12-16):** assume every broker's CRM is a web application. The broker connects it in **Settings → CRM** (paste the link, sign in inside Amor), not during onboarding. Amor also asks for it at the end of the broker's first call, when the value is on screen. **Revisit** if shadowing (I-02, E1) finds brokers on desktop-only agency systems; those would go through L-04.
+
+### D-07 · CRM work runs in Amor's embedded browser — decided, revisit with E8
+
+**Decision (founder, 2026-12-16):** CRM lookups and fills run in Amor's own embedded browser, driven through the page structure, with recorded lookups that replay without a model. Amor borrows Freefall's and Opensky's speed techniques (act while the plan is still being written, a fast model for yes-or-no checks, saved workflows, per-action timing) but not their screen streaming. Freefall and Opensky remain the base for work outside the CRM (L-04).
+
+- **Why:** the model's time per decision is the same either way. Streaming the screen adds frame capture, pixel reading and synthetic input, and sends the whole screen to the model. The embedded browser reads the page directly, acts in milliseconds, sends only the CRM tab, and needs no macOS Accessibility or Screen Recording permission.
+- **Revisit:** if E8 shows screen streaming more than 30 % faster at the median, or the embedded browser cannot drive a pilot broker's CRM, CRM work moves onto L-04.
+
+### I-14 · Easy onboarding: email code, verified phone, microphone
+
+- **What:** Three steps, one screen each, no trips to macOS System Settings: (1) sign in with a 6-digit code sent to the broker's email, no password and no magic link (a link opened on the phone can't sign in the Mac app); (2) verify the broker's business number with Twilio Verify, by SMS or a voice call for desk and VoIP lines, so Amor's outbound calls show the broker's own number; (3) allow the microphone. Accessibility and Screen Recording are asked later, only for features that control other Mac apps. Onboarding ends on Home with "Make your first call".
+- **Why:** the first value is a helped call, not a finished setup. Every step before it costs brokers.
+- **Measure:** time from first launch to first completed call, and the share of new brokers who call in their first session (through I-01).
+- **Alternatives:** a magic link (fails when email is read on the phone); asking for the CRM and all Mac permissions up front (Screen Recording usually forces a restart, and the CRM path doesn't need it).
+- **Depends on:** I-13 (US numbers), the Voicee backend (email codes, Twilio verification, verified caller ID), I-11 (recording consent per call, sign-in rules).
+- **Spec:** [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md), section 3.
+
+### I-15 · CRM autofill on the live call, in Amor's browser
+
+- **What:** The broker connects their web CRM once (D-06). Amor learns how to find a customer by phone number in that CRM and saves it as a recorded workflow. When a call rings, Amor replays the lookup in a background tab, so the record is open before the broker says "let me find your record". The broker's own phrases trigger actions ("let me update your address"); Amor stages values from the transcript into the matching fields, shows numbers with the words they came from, and waits for the broker's confirm. Reading is automatic; writing is confirmed, and Amor never presses the CRM's own Save. If the CRM signs the broker out, Amor hands the tab back instead of getting stuck.
+- **Why:** it is the moment Amor is built toward, and it removes re-typing (P1) in the system brokers use most, not only in carrier sites.
+- **Outcomes:** O2.1 (calls start with the real record), O1.3 (broker time saved), O1.4 (fields filled correctly, nothing invented), O4.4 (the broker sees and controls every action).
+- **Alternatives:** Freefall or Opensky driving the CRM by streaming the screen (L-04; E8 compares them); a CRM API integration (L-02, still conditional on E2); a CSV import (I-07, which stays as the fallback for brokers without a web CRM).
+- **Depends on:** D-06, D-07, I-04 (no invented values), I-13, I-11, I-01. E8 runs before the write path is built.
+- **Spec:** [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md), section 4.
 
 ### I-01 · Pilot event log
 
@@ -198,6 +233,7 @@ Integrate with the one CRM interviews show is most common. Only if the spreadshe
 
 - **What:** The same kind of feature as Sky, the Mac assistant OpenAI acquired in October 2025, which reads what is on screen and acts in the user's apps. Amor listens to the call, recognises the broker's intent as it happens ("let me get you a quote", "I'll update your address") and acts for the broker on their own Mac: fills the comparative rater, carrier portal and agency management system, researches quotes across sites, and looks up the customer, while the broker watches and can stop it at any moment. It reaches the apps and signed-in browser sessions the broker already uses, not only Amor's embedded browser.
 - **Ambition:** This is where Navigator is headed: from one embedded browser to every app on the broker's Mac, driven by what is said on the call.
+- **Not the CRM path, for now:** web CRM lookups and fills run in Amor's embedded browser (D-07, I-15). L-04 covers desktop apps and anything outside the CRM, and takes over the CRM only if E8 says so.
 - **How:** Build on two open-source voice-and-screen agents for the Mac, both MIT-licensed, instead of writing the agent loop from scratch, and keep Amor's own desktop control ([electron/desktopControl.ts](../../electron/desktopControl.ts): accessibility tree first, screenshot when the tree is blind, synthetic input last) as the layer that touches the Mac.
   - [Opensky](https://github.com/saadkamal/opensky) is Electron and Node like Amor, so its modules can be ported into Amor's main process with no new runtime: local accessibility-tree pointing and clicking without a new screenshot, numbered controls the broker can pick by number, saved workflows that Lessons (I-09) can reuse, and local Whisper and Ollama paths for the data rules.
   - [Freefall](https://github.com/walidboulanouar/freefall) is a Python brain with a Swift macOS app. Amor would run its brain as a local sidecar and drive it through its MCP server (`freefall mcp`) or its WebSocket brain server: a planner that runs each command as it streams, a fast decision model for bounded questions (is this speech for me, is the step done, is this risky), a safety gate that asks before sending, deleting, paying or entering a password, and a per-action latency log in six clocks that feeds I-01 and O1.1.
@@ -233,7 +269,9 @@ D-01 US ✓ ────┬─> I-02 shadowing ─────┬─> I-07 custo
               │                                                     (E4)          └─> L-04 Navigator on the whole Mac (E7)
               ├─> I-12 competitive review
               ├─> I-13 US-ready ──────┤
-              └─> I-11 trust checks ──┤
+              ├─> I-11 trust checks ──┤
+              └─> D-06 web CRM ✓, D-07 embedded browser ✓ ─> I-15 CRM autofill (E8) ─> I-03
+I-13 US-ready ─> I-14 onboarding ──────────────────────────────────────────────────> I-03
 I-04 no invented values ──────────────┼─> I-03 concierge pilot (E3, E5, E6)
 I-01 pilot event log ─────────────────┤
 I-06 responsiveness ──────────────────┘
@@ -248,6 +286,8 @@ I-06 responsiveness ──────────────────┘
 | D-03 | Choose the first customer data source | Next, after shadowing | I-07, E2 |
 | D-04 | Navigator submits or stops at review | Settled by E5 in the pilot | Trust (O4.3) vs speed (O1.1) |
 | D-05 | Concierge pilot, paid or free | Next, before recruiting | I-03, O5.4 |
+| D-06 | Where the CRM comes from | **Decided 2026-12-16:** every broker's CRM is web-based, connected in Settings, not in onboarding | I-15 |
+| D-07 | Where CRM automation runs | **Decided 2026-12-16:** Amor's embedded browser, page structure plus recorded lookups. Revisited by E8 | I-15, E8 |
 
 ## How this roadmap changes
 
