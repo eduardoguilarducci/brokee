@@ -1228,6 +1228,40 @@
       "status": "not started"
     },
     {
+      "id": "L-04",
+      "kind": "initiative",
+      "title": "Live-call computer-use agent on the broker's Mac",
+      "pillar": "P1",
+      "horizon": "later",
+      "outcomes": [
+        "O1.1",
+        "O1.3",
+        "O3.4",
+        "O4.4"
+      ],
+      "effort": "L",
+      "scores": {
+        "impact": 4,
+        "customer_value": 5,
+        "strategic_alignment": 4,
+        "confidence": 2,
+        "ease": 1
+      },
+      "score": 3.65,
+      "summary": "A Sky-style assistant (the Mac assistant OpenAI acquired in 2025): Amor listens to the call, recognises the broker's intent (\"let me get you a quote\", \"I'll update your address\") and acts for the broker in the apps on their own Mac, such as filling rater, carrier portal and agency management forms or researching quotes across sites, while the broker watches and can stop it. Built on an open-source computer-use agent on top of Amor's existing desktop control.",
+      "depends_on": [
+        "I-05",
+        "I-11",
+        "I-01",
+        "I-10"
+      ],
+      "experiments": [
+        "E7"
+      ],
+      "why_this_horizon": "It widens Navigator from one embedded browser to any app on the broker's Mac, which multiplies the failure and trust surface. It needs one carrier site working (I-05), trust checks (I-11), the event log (I-01), a measured list of repetitive tasks (I-10), and E1 confirming that brokers work on Macs.",
+      "status": "not started"
+    },
+    {
       "id": "L-03",
       "kind": "initiative",
       "title": "Send the follow-up to the customer",
@@ -1394,6 +1428,20 @@
       ],
       "decides": "Whether I-09 leads with self-service capture or team-recorded and Navigator-derived skills",
       "threshold": "Fewer than half record a lesson unprompted by week 3 means lead with team-recorded skills",
+      "status": "not started"
+    },
+    {
+      "id": "E7",
+      "question": "Can an open-source computer-use agent act on call intent fast and safely enough on a broker's own Mac?",
+      "horizon": "later",
+      "runs_in": "L-04",
+      "tests": [
+        "C11",
+        "C8",
+        "C9"
+      ],
+      "decides": "Which open-source base L-04 adopts, and whether Navigator goes beyond the embedded browser",
+      "threshold": "Over 20 scripted calls on a pilot broker's Mac: intent recognised correctly on at least 90 % of them, the task done within O1.1's 60 s median, and zero actions outside the apps the broker approved. Otherwise Navigator stays browser-only.",
       "status": "not started"
     }
   ],
