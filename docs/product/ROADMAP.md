@@ -4,7 +4,7 @@ Status: draft for review · December 2026
 
 This is Amor's outcome-driven roadmap. It takes the vision in [VISION.md](./VISION.md), the five pillars in [STRATEGY.md](./STRATEGY.md) and the measurable outcomes in [OUTCOMES.md](./OUTCOMES.md), and orders the initiatives that deliver them into **Now**, **Next** and **Later**. The experiments that test each bet are in [EXPERIMENTS.md](./EXPERIMENTS.md).
 
-The same roadmap is in machine-readable form in [roadmap/roadmap.json](./roadmap/roadmap.json), and [roadmap/index.html](./roadmap/index.html) renders it as a board.
+The same roadmap is in machine-readable form in [roadmap/roadmap.json](./roadmap/roadmap.json), which is the canonical source. [roadmap/index.html](./roadmap/index.html) is the interactive board generated from it: open the file directly in any browser.
 
 ## How to read this
 
@@ -215,7 +215,16 @@ I-06 responsiveness ──────────────────┘
 
 - **End of Now.** Re-score every item with the baselines and interview results. Confidence scores should rise or fall on evidence; if interviews rank follow-up loss (P5) above re-typing (P1), Pillar 2 items move ahead of Pillar 1 items, as STRATEGY.md says.
 - **Pilot readout.** Each experiment's threshold in EXPERIMENTS.md says what moves. Later is re-planned from the readout.
-- **Keep the two files in step.** When an item, score or horizon changes here, change [roadmap/roadmap.json](./roadmap/roadmap.json) in the same commit.
+- **Keep the files in step.** When an item, score or horizon changes here, change [roadmap/roadmap.json](./roadmap/roadmap.json) in the same commit, then run `npm run roadmap:build` to regenerate the board. `npm run roadmap:check` fails if the board is out of date.
+
+## The interactive board
+
+These rules hold for [roadmap/index.html](./roadmap/index.html):
+
+- It is one self-contained HTML file with inline CSS, inline JavaScript and the roadmap data embedded.
+- `roadmap.json` stays the canonical source. The board is generated from it by `scripts/build-roadmap.mjs` (template in `scripts/roadmap/template.html`) and is never edited by hand.
+- It needs no server, external library or internet connection to render. The build fails if the page would load anything from outside the file.
+- It uses the Warm Intelligence tokens, inlined at build time from `src/design-system/tokens.css` and `themes.css`, and supports light, dark and system themes.
 
 ## What this roadmap deliberately does not include
 
