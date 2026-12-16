@@ -92,14 +92,14 @@ I-11 ranks third by score but is a gate: it must be finished before the first pi
 | Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | L-01 Multi-carrier fan-out | 1 | O1.1, O1.3 | M | 4 | 5 | 4 | 2 | 2 | **3.75** |
-| 2 | L-04 Live-call computer-use agent on the broker's Mac | 1 | O1.1, O1.3, O3.4, O4.4 | L | 4 | 5 | 4 | 2 | 1 | **3.65** |
+| 2 | L-04 Navigator on the broker's whole Mac, built on Freefall and Opensky | 1 | O1.1, O1.3, O3.4, O4.4 | L | 4 | 5 | 4 | 2 | 1 | **3.65** |
 | 3 | L-03 Send the follow-up to the customer | 2 | O2.4, O2.3 | M | 3 | 4 | 3 | 2 | 3 | **3.10** |
 | 4 | L-02 CRM API integration (only if E2 fails) | 2 | O2.1, O2.4 | L | 3 | 4 | 3 | 2 | 1 | **2.90** |
 | 5 | I-09 Close the Lessons loop with review and approval | 3 | O3.1, O3.2, O3.3 | M–L | 3 | 3 | 4 | 2 | 1 | **2.85** |
 
-**Experiment in this horizon:** E7 (an open-source computer-use agent acting on call intent), run inside L-04.
+**Experiment in this horizon:** E7 (Navigator on Freefall and Opensky acting on call intent), run inside L-04.
 
-**Conditional re-scopes.** If E1 shows that under half of customer conversations are phone calls, Pillar 1 is re-scoped around messaging before more telephony is built. If E1 shows brokers mostly use Windows, Navigator work continues but Lessons (I-09) and the computer-use agent (L-04) wait.
+**Conditional re-scopes.** If E1 shows that under half of customer conversations are phone calls, Pillar 1 is re-scoped around messaging before more telephony is built. If E1 shows brokers mostly use Windows, Navigator work continues but Lessons (I-09) and Navigator on the whole Mac (L-04) wait.
 
 ---
 
@@ -194,10 +194,14 @@ Fill the same details into two or three carrier sites in parallel tabs and prese
 
 Integrate with the one CRM interviews show is most common. Only if the spreadsheet import fails E2.
 
-### L-04 · Live-call computer-use agent on the broker's Mac
+### L-04 · Navigator on the broker's whole Mac, built on Freefall and Opensky
 
 - **What:** The same kind of feature as Sky, the Mac assistant OpenAI acquired in October 2025, which reads what is on screen and acts in the user's apps. Amor listens to the call, recognises the broker's intent as it happens ("let me get you a quote", "I'll update your address") and acts for the broker on their own Mac: fills the comparative rater, carrier portal and agency management system, researches quotes across sites, and looks up the customer, while the broker watches and can stop it at any moment. It reaches the apps and signed-in browser sessions the broker already uses, not only Amor's embedded browser.
-- **How:** Build on an open-source computer-use agent rather than writing the agent loop from scratch, and run it on top of Amor's own desktop control ([electron/desktopControl.ts](../../electron/desktopControl.ts): accessibility tree first, screenshot when the tree is blind, synthetic input last). Candidates to compare in E7 include Cua, UI-TARS Desktop and Agent S; the pick weighs licence, macOS support, speed and whether the model can run under Amor's data rules.
+- **Ambition:** This is where Navigator is headed: from one embedded browser to every app on the broker's Mac, driven by what is said on the call.
+- **How:** Build on two open-source voice-and-screen agents for the Mac, both MIT-licensed, instead of writing the agent loop from scratch, and keep Amor's own desktop control ([electron/desktopControl.ts](../../electron/desktopControl.ts): accessibility tree first, screenshot when the tree is blind, synthetic input last) as the layer that touches the Mac.
+  - [Opensky](https://github.com/saadkamal/opensky) is Electron and Node like Amor, so its modules can be ported into Amor's main process with no new runtime: local accessibility-tree pointing and clicking without a new screenshot, numbered controls the broker can pick by number, saved workflows that Lessons (I-09) can reuse, and local Whisper and Ollama paths for the data rules.
+  - [Freefall](https://github.com/walidboulanouar/freefall) is a Python brain with a Swift macOS app. Amor would run its brain as a local sidecar and drive it through its MCP server (`freefall mcp`) or its WebSocket brain server: a planner that runs each command as it streams, a fast decision model for bounded questions (is this speech for me, is the step done, is this risky), a safety gate that asks before sending, deleting, paying or entering a password, and a per-action latency log in six clocks that feeds I-01 and O1.1.
+  - Both started in December 2026 and move fast (Freefall about 50 commits, Opensky about 400, in their first two days; Freefall's Mac app is not yet signed). Amor pins a fork at a tested commit, tracks upstream deliberately, and keeps its own interfaces so either can be swapped out (C12). E7 decides the split.
 - **Guardrails:** The broker approves which apps the agent may touch. Every action is shown live and logged through I-01 (O4.4). It never submits, binds, pays or signs without the broker's click (D-04). It never hangs up or mutes a call. Screenshots and call content go to no third party beyond the model provider the trust checks (I-11) approve, and Social Security numbers, driver's license numbers and health details stay under the existing redaction rules.
 - **Outcomes:** O1.1 and O1.3 (quotes ready during the call, broker time saved), O3.4 (repetitive work goes away), O4.4 (brokers see and control what agents do).
 - **Depends on:** I-05 (one quoting site works through Navigator), I-11, I-01, I-10, and A3 (brokers use Macs) answered by E1. Lessons (I-09) can later replay the same desktop skills.
@@ -226,7 +230,7 @@ D-01 US ✓ ────┬─> I-02 shadowing ─────┬─> I-07 custo
               │        (E1)           │        (E2)                                  L-02 CRM API (if E2 fails)
               │                       ├─> I-10 repetitive-task baseline ──────────> I-09 Lessons loop (E6)
               │                       └─> D-02 carrier sites ─> I-05 carrier site ─┬─> L-01 multi-carrier fan-out
-              │                                                     (E4)          └─> L-04 computer-use agent (E7)
+              │                                                     (E4)          └─> L-04 Navigator on the whole Mac (E7)
               ├─> I-12 competitive review
               ├─> I-13 US-ready ──────┤
               └─> I-11 trust checks ──┤
