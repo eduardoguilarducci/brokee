@@ -51,8 +51,8 @@ export function nextPresentation(args: {
   return "idle";
 }
 
-/** Floating avatar-only buddy (no chrome) — room for aura + bob. */
-export const FLOAT_WINDOW = { width: 168, height: 168 } as const;
+/** Floating buddy — large enough that the still heart fills the click plate. */
+export const FLOAT_WINDOW = { width: 220, height: 220 } as const;
 
 /** Interactive companion sizes — large enough for text + voice controls. */
 export function windowSizeFor(
@@ -67,7 +67,7 @@ export function windowSizeFor(
     return { width: FLOAT_WINDOW.width, height: FLOAT_WINDOW.height };
   }
 
-  /** Brokee panel shell — ~155% of the original compact workspace. */
+  /** Amor panel shell — ~155% of the original compact workspace. */
   const SHELL = { width: 650, height: 960 } as const;
   const CALL_SHELL = { width: 650, height: 1115 } as const;
 

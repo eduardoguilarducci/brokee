@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  // Relative asset URLs so Electron file:// loads of dist/ resolve.
+  base: "./",
   server: {
     host: "127.0.0.1",
     port: 5174,

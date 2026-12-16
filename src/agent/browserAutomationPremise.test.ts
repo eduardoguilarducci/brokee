@@ -10,7 +10,7 @@ assert.ok(/Clear form|Start over/i.test(BROWSER_AUTOMATION_PREMISE), "draft clea
 assert.ok(/Never invent/i.test(BROWSER_AUTOMATION_PREMISE), "no invent");
 
 const wrapped = withBrowserAutomationPremise("Open example.com and click Login");
-assert.ok(wrapped.startsWith("PREMISE — Brokee Navigator"), "premise first");
+assert.ok(wrapped.startsWith("PREMISE — Amor Navigator"), "premise first");
 assert.ok(wrapped.includes("Open example.com and click Login"), "task kept");
 
 const once = withBrowserAutomationPremise(wrapped);

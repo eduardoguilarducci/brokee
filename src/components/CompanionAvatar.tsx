@@ -7,7 +7,7 @@ export type AvatarMood = "idle" | "listening" | "thinking" | "speaking" | "error
 type Props = {
   mood?: AvatarMood;
   size?: "sm" | "lg";
-  /** Silhouette form — Brokee stays blob; specialists use distinct funny shapes. */
+  /** Silhouette form — hub Amor heart; specialists use distinct funny shapes. */
   shape?: BotAvatarShape;
   className?: string;
 };
@@ -15,7 +15,7 @@ type Props = {
 export function CompanionAvatar({
   mood = "idle",
   size = "lg",
-  shape = "blob",
+  shape = "heart",
   className = "",
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -33,19 +33,22 @@ export function CompanionAvatar({
       <div className="avatar-aura" />
       <div className="avatar-bob">
         <div className="avatar-body">
+          {shape === "heart" ? (
+            <div className="avatar-crystal" aria-hidden>
+              <span className="avatar-facet avatar-facet-a" />
+              <span className="avatar-facet avatar-facet-b" />
+              <span className="avatar-facet avatar-facet-c" />
+              <span className="avatar-facet avatar-facet-core" />
+            </div>
+          ) : null}
           <div className="avatar-shine" />
           <div className="avatar-face">
+            {/* Grok-inspired: white tilted pills; gaze moves the eye, blink squashes the mark */}
             <div className="avatar-eye left" data-eye>
-              <span className="avatar-lid" />
-              <span className="avatar-pupil">
-                <span className="avatar-glint" />
-              </span>
+              <span className="avatar-eye-mark" />
             </div>
             <div className="avatar-eye right" data-eye>
-              <span className="avatar-lid" />
-              <span className="avatar-pupil">
-                <span className="avatar-glint" />
-              </span>
+              <span className="avatar-eye-mark" />
             </div>
           </div>
         </div>

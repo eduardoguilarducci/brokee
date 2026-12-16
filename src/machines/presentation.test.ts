@@ -19,11 +19,11 @@ for (const state of states) {
 
 assert(
   windowSizeFor("idle", { panelOpen: true }).width === 650,
-  "Brokee idle panel width 650",
+  "Amor idle panel width 650",
 );
 assert(
   windowSizeFor("idle", { panelOpen: true }).height === 960,
-  "Brokee idle panel height 960",
+  "Amor idle panel height 960",
 );
 assert(
   windowSizeFor("listening", { panelOpen: true }).height === 960,

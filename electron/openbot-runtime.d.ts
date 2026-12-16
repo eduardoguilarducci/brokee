@@ -46,12 +46,20 @@ declare module "openbot-apache/runtime" {
   export class BrowserHost {
     constructor(window: BrowserWindow, downloadsRoot: string, statePath: string);
     restore(): Promise<void>;
-    open(url: string): Promise<{ id: string; title: string; url: string; loading: boolean }>;
+    open(
+      url: string,
+      ownerThreadId?: string | null,
+      ownerBotId?: string | null,
+    ): Promise<{ id: string; title: string; url: string; loading: boolean }>;
     navigate?(url: string): Promise<{ id: string; title: string; url: string; loading: boolean }>;
     closeAllTabs?(): Promise<void>;
-    close?(tabId: string): Promise<void>;
-    listTabs?(): Array<{ id: string; title: string; url: string; loading: boolean }>;
+    close(tabId: string): Promise<void>;
+    listTabs(): Array<{ id: string; title: string; url: string; loading: boolean }>;
+    readonly activeTabId: string | null;
     evaluateActive?<T = unknown>(script: string): Promise<T>;
+    snapshot(tabId: string): Promise<unknown>;
+    act(tabId: string, revision: number, action: unknown): Promise<unknown>;
+    screenshot(tabId: string): Promise<string>;
     waitForActiveLoad?(timeoutMs?: number): Promise<void>;
     setVisible(input: {
       visible: boolean;

@@ -12,6 +12,7 @@ import type {
 } from "../api/client";
 import {
   isBotAvatarColor,
+  isHubIdentity,
   type BotAvatarColor,
   type BotAvatarShape,
   type OpenBotBotSummary,
@@ -41,9 +42,7 @@ export type LocalBotOps = {
 };
 
 export function isHubBot(bot: Pick<OpenBotBotSummary, "name" | "role">): boolean {
-  const name = bot.name.trim().toLowerCase();
-  const role = bot.role.trim().toLowerCase();
-  return name === "brokee" || role === "brokee hub";
+  return isHubIdentity(bot.name, bot.role);
 }
 
 export function cloudIsNewer(cloud: CatalogBot, localUpdatedAt: string | null | undefined): boolean {
@@ -115,7 +114,7 @@ export async function seedCloudFromLocalIfNeeded(
 
 /**
  * Pull cloud catalog and mirror into local BotStore.
- * Hub is matched by identity (Brokee), not id. Specialists match by stable id.
+ * Hub is matched by identity (Amor), not id. Specialists match by stable id.
  */
 export async function reconcileFromCloud(
   client: VoiceeClient,
@@ -141,7 +140,7 @@ export async function reconcileFromCloud(
 
   if (hubLocal && hubCloud && cloudIsNewer(hubCloud, hubLocal.updatedAt)) {
     const fields = portableFieldsFromCloud(hubCloud);
-    // Hub name/role stay Brokee locally; description + avatar may sync.
+    // Hub name/role stay Amor locally; description + avatar may sync.
     await ops.updateBot({
       botId: hubLocal.id,
       description: fields.description,

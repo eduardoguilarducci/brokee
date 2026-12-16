@@ -5,18 +5,21 @@
 
 import {
   HUB_AVATAR_COLOR,
+  HUB_AVATAR_SHAPE,
+  LESSONS_RESERVED_COLOR,
   NAVIGATOR_RESERVED_COLOR,
   isFriendlySpecialistColor,
+  isHubIdentity,
   pickNextAgentColor,
   type BotAvatarColor,
   type BotAvatarShape,
   type OpenBotBotSummary,
 } from "./openBotBots";
-import { isNavigatorId } from "./executionAgents";
+import { isLessonsId, isNavigatorId } from "./executionAgents";
 
 export type ToolbarAvatarVariant = "face" | "glyph" | "monogram";
 
-export type ToolbarGlyph = "globe";
+export type ToolbarGlyph = "globe" | "graduation-cap";
 
 export type ToolbarItemPresentation = {
   caption: string;
@@ -27,7 +30,7 @@ export type ToolbarItemPresentation = {
   shape: BotAvatarShape;
 };
 
-/** Funny silhouettes for specialists — hub keeps classic blob. */
+/** Funny silhouettes for specialists — hub keeps Amor heart. */
 const SPECIALIST_SHAPES: readonly BotAvatarShape[] = [
   "pebble",
   "squircle",
@@ -40,9 +43,14 @@ const SPECIALIST_SHAPES: readonly BotAvatarShape[] = [
 
 /** Friendly short names for known agents (fits the narrow rail). */
 const CAPTION_ALIASES: Record<string, string> = {
-  brokee: "Brokee",
-  "brokee hub": "Brokee",
+  amor: "Amor",
+  "amor hub": "Amor",
+  brokee: "Amor",
+  "brokee hub": "Amor",
+  "amor navigator": "Navigator",
+  "amor lessons": "Lessons",
   "brokee navigator": "Navigator",
+  "brokee lessons": "Lessons",
   "quote scout": "Quoter",
   "renewal specialist": "Renewer",
   renewal: "Renewer",
@@ -88,15 +96,18 @@ export function toolbarShapeFor(
   bot: OpenBotBotSummary,
   opts?: { home?: boolean },
 ): BotAvatarShape {
-  if (opts?.home) return "blob";
+  if (opts?.home) return HUB_AVATAR_SHAPE;
   if (isNavigatorId(bot.id)) return "cloud";
+  if (isLessonsId(bot.id)) return "hex";
 
   const key = toolbarCaption(bot.name).toLowerCase();
   switch (key) {
-    case "brokee":
-      return "blob";
+    case "amor":
+      return HUB_AVATAR_SHAPE;
     case "navigator":
       return "cloud";
+    case "lessons":
+      return "hex";
     case "reviewer":
       return "hex";
     case "quoter":
@@ -115,7 +126,7 @@ export function toolbarShapeFor(
 
 /**
  * Assign distinct specialist colors for display (and optional persist).
- * Hub stays blue; Navigator stays cyan; specialists never share those or each other.
+ * Hub stays blue; Navigator stays cyan; Lessons stays magenta; specialists never share those or each other.
  */
 export function rematchSpecialistColors(
   bots: OpenBotBotSummary[],
@@ -126,11 +137,15 @@ export function rematchSpecialistColors(
     bots.find((b) => {
       const name = b.name.trim().toLowerCase();
       const role = b.role.trim().toLowerCase();
-      return name === "brokee" || role === "brokee hub";
+      return isHubIdentity(name, role);
     })?.id ||
     null;
 
-  const used: BotAvatarColor[] = [HUB_AVATAR_COLOR, NAVIGATOR_RESERVED_COLOR];
+  const used: BotAvatarColor[] = [
+    HUB_AVATAR_COLOR,
+    NAVIGATOR_RESERVED_COLOR,
+    LESSONS_RESERVED_COLOR,
+  ];
   return bots.map((bot) => {
     if (bot.id === hubId) {
       return bot.avatarColor === HUB_AVATAR_COLOR
@@ -142,10 +157,16 @@ export function rematchSpecialistColors(
         ? bot
         : { ...bot, avatarColor: NAVIGATOR_RESERVED_COLOR };
     }
+    if (isLessonsId(bot.id)) {
+      return bot.avatarColor === LESSONS_RESERVED_COLOR
+        ? bot
+        : { ...bot, avatarColor: LESSONS_RESERVED_COLOR };
+    }
     let color = bot.avatarColor;
     if (
       color === HUB_AVATAR_COLOR ||
       color === NAVIGATOR_RESERVED_COLOR ||
+      color === LESSONS_RESERVED_COLOR ||
       !isFriendlySpecialistColor(color) ||
       used.includes(color)
     ) {
@@ -162,10 +183,10 @@ export function presentToolbarBot(
 ): ToolbarItemPresentation {
   if (opts?.home) {
     return {
-      caption: "Brokee",
+      caption: "Amor",
       variant: "face",
       color: HUB_AVATAR_COLOR,
-      shape: "blob",
+      shape: HUB_AVATAR_SHAPE,
     };
   }
   if (isNavigatorId(bot.id)) {
@@ -174,6 +195,15 @@ export function presentToolbarBot(
       variant: "face",
       color: NAVIGATOR_RESERVED_COLOR,
       shape: "cloud",
+    };
+  }
+  if (isLessonsId(bot.id)) {
+    return {
+      caption: "Lessons",
+      variant: "glyph",
+      glyph: "graduation-cap",
+      color: LESSONS_RESERVED_COLOR,
+      shape: "hex",
     };
   }
   return {

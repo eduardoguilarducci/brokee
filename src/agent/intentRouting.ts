@@ -1,6 +1,6 @@
 /**
  * Home-intent hints for UX only.
- * Generic questions stay on Brokee. Navigator is reserved for explicit browser work.
+ * Generic questions stay on Amor. Navigator is reserved for explicit browser work.
  */
 
 export type HubIntent = "navigation" | "telephony" | "general";
@@ -50,7 +50,7 @@ export function classifyHubIntent(raw: string): HubIntent {
   if (MAILBOX_ACTION.test(lower) && WEB_TARGET.test(lower)) return "navigation";
   if (/\b(?:how\s+many\s+unread|quantos?\s+e-?mails?)\b/i.test(lower)) return "navigation";
 
-  // Everything else — including generic Q&A / "search for X" knowledge — stays on Brokee.
+  // Everything else — including generic Q&A / "search for X" knowledge — stays on Amor.
   return "general";
 }
 

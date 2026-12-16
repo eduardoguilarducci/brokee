@@ -5,6 +5,7 @@ import {
   callWorkspace,
   homeWorkspace,
   isSameWorkspace,
+  lessonsWorkspace,
   postCallWorkspace,
   settingsWorkspace,
   suggestWorkspaceOnCallEnd,
@@ -19,6 +20,8 @@ assert(homeWorkspace().type === "home", "home workspace");
 assert(settingsWorkspace().type === "settings", "settings workspace");
 assert(agentsWorkspace().type === "agents", "agents workspace");
 assert(isSameWorkspace(agentsWorkspace(), agentsWorkspace()), "same agents");
+assert(lessonsWorkspace().type === "lessons", "lessons workspace");
+assert(isSameWorkspace(lessonsWorkspace(), lessonsWorkspace()), "same lessons");
 assert(callsWorkspace().type === "calls", "calls workspace");
 assert(callWorkspace("c1").type === "calls", "legacy callWorkspace → calls");
 const agentView = agentWorkspace("b1");

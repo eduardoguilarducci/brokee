@@ -19,3 +19,7 @@ Do not spawn a local Go process when using the hub. Mic/speaker attach automatic
 ### Bot catalog
 
 Companions sync agent definitions via `/api/v1/bots` (same Bearer `VOICEE_API_TOKEN`). Hub file: `bots.json` beside the Go calls storage directory. Use **Settings → Manage agents** (or toolbar create) so creates/edits/deletes go cloud-first, then mirror into the local OpenBot BotStore. Runtime turns remain on each desktop for now.
+
+### Lesson catalog
+
+Amor lessons sync via `/api/v1/lessons` (same Bearer). Hub files: `lessons.json` + `lessons/<id>/` beside `bots.json`. Stop / approve / delete are cloud-first; `~/OpenBot/Shared/lessons` is the desktop cache. See [docs/lessons.md](../lessons.md).

@@ -15,7 +15,7 @@ type Props = {
   terminalCall?: CallView | null;
   lines: TranscriptLine[];
   profile: CustomerProfile | null;
-  durationLabel: string;
+  durationLabel: ReactNode;
   muted: boolean;
   ptt: boolean;
   busy: boolean;

@@ -22,6 +22,12 @@
   --wi-soft-teal: #d5f5ef;
   --wi-white: #ffffff;
 
+  /* Amor hub companion — WITH AMOR brand coral (+ calligraphic heart deep) */
+  --wi-amor-rose-mist: #fce4e3;
+  --wi-amor-rose: #e06d6a;
+  --wi-amor-rose-soft: #ee8f8c;
+  --wi-amor-rose-deep: #b84442;
+
   /* Playful specialist avatar tints (vivid, eye-friendly — not cocoa/danger darks) */
   --wi-fun-orange: #ff8b4a;
   --wi-fun-yellow: #f0c94d;
@@ -102,7 +108,7 @@
   --wi-avatar-toolbar-main: 36px;
   --wi-avatar-toolbar-sub: 30px;
 
-  /* —— Brokee shell geometry —— */
+  /* —— Amor shell geometry —— */
   --wi-shell-width: 420px;
   --wi-shell-height: 620px;
   --wi-shell-toolbar-width: 76px;

@@ -1,7 +1,7 @@
 import type { AgentExecStatus, BotAvatarColor, OpenBotBotSummary } from "./openBotBots";
 
-/** Sidebar executors that act and report back to the main Brokee hub. */
-export type ExecutionKind = "navigator";
+/** Sidebar executors that act and report back to the main Amor hub. */
+export type ExecutionKind = "navigator" | "lessons";
 
 export type ExecutionAgent = {
   id: string;
@@ -23,10 +23,14 @@ export type ExecutionLogEntry = {
   at: number;
 };
 
-export const NAVIGATOR_ID = "brokee-navigator";
+export const NAVIGATOR_ID = "amor-navigator";
+export const LESSONS_ID = "amor-lessons";
 
-/** Modern teal — never hub Electric Blue (toolbar + working pulse). */
+/** Modern teal — never hub Amor rose (toolbar + working pulse). */
 export const NAVIGATOR_AVATAR_COLOR: BotAvatarColor = "cyan";
+
+/** Lessons magenta — reserved for the teach/record rail item. */
+export const LESSONS_AVATAR_COLOR: BotAvatarColor = "magenta";
 
 export function createNavigatorAgent(
   now = Date.now(),
@@ -35,10 +39,27 @@ export function createNavigatorAgent(
   return {
     id: NAVIGATOR_ID,
     kind: "navigator",
-    name: "Brokee Navigator",
+    name: "Amor Navigator",
     role: "Browser",
     status,
     avatarColor: NAVIGATOR_AVATAR_COLOR,
+    log: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function createLessonsAgent(
+  now = Date.now(),
+  status: AgentExecStatus = "idle",
+): ExecutionAgent {
+  return {
+    id: LESSONS_ID,
+    kind: "lessons",
+    name: "Amor Lessons",
+    role: "Lessons",
+    status,
+    avatarColor: LESSONS_AVATAR_COLOR,
     log: [],
     createdAt: now,
     updatedAt: now,
@@ -57,7 +78,11 @@ export function executionToToolbarBot(agent: ExecutionAgent): OpenBotBotSummary 
 }
 
 export function isNavigatorId(id: string): boolean {
-  return id === NAVIGATOR_ID;
+  return id === NAVIGATOR_ID || id === "brokee-navigator";
+}
+
+export function isLessonsId(id: string): boolean {
+  return id === LESSONS_ID || id === "brokee-lessons";
 }
 
 export function appendExecutionLog(
@@ -87,13 +112,23 @@ export function withExecutionStatus(
   return { ...agent, status, updatedAt: now };
 }
 
-/** Toolbar middle list: Navigator always first, then other executors, then OpenBot subs. */
+/**
+ * Toolbar middle list: Navigator, then Lessons, then other executors, then OpenBot subs.
+ * Navigator and Lessons are always pinned.
+ */
 export function mergeExecutionToolbar(
   executors: ExecutionAgent[],
   openBotSubs: OpenBotBotSummary[],
 ): OpenBotBotSummary[] {
-  const hasNavigator = executors.some((e) => e.id === NAVIGATOR_ID);
-  const ordered = hasNavigator ? executors : [createNavigatorAgent(), ...executors];
+  const byId = new Map(executors.map((e) => [e.id, e]));
+  const ordered: ExecutionAgent[] = [
+    byId.get(NAVIGATOR_ID) ?? createNavigatorAgent(),
+    byId.get(LESSONS_ID) ?? createLessonsAgent(),
+  ];
+  for (const exec of executors) {
+    if (exec.id === NAVIGATOR_ID || exec.id === LESSONS_ID) continue;
+    ordered.push(exec);
+  }
   const execBots = ordered.map(executionToToolbarBot);
   const execIds = new Set(execBots.map((b) => b.id));
   return [...execBots, ...openBotSubs.filter((b) => !execIds.has(b.id))];

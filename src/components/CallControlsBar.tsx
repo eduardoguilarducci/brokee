@@ -6,10 +6,11 @@ import {
   PhoneOff,
   SquarePen,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { IconButton } from "./ui";
 
 type Props = {
-  durationLabel: string;
+  durationLabel: ReactNode;
   muted: boolean;
   ptt: boolean;
   busy: boolean;

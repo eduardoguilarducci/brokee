@@ -20,6 +20,10 @@ Single source of truth: `src/design-system/tokens.css` (primitives) and `src/des
 | Teal | `#0F9C8A` | `--wi-teal` (Navigator / secondary agents) |
 | Soft Teal | `#D5F5EF` | `--wi-soft-teal` |
 | White | `#FFFFFF` | `--wi-white` |
+| Amor Rose Mist | `#FCE4E3` | `--wi-amor-rose-mist` (hub crystal) |
+| Amor Rose Soft | `#EE8F8C` | `--wi-amor-rose-soft` |
+| Amor Rose | `#E06D6A` | `--wi-amor-rose` (WITH AMOR brand / hub) |
+| Amor Rose Deep | `#B84442` | `--wi-amor-rose-deep` |
 | Fun Orange | `#FF8B4A` | `--wi-fun-orange` (specialist avatars) |
 | Fun Yellow | `#F0C94D` | `--wi-fun-yellow` |
 | Fun Green | `#3ECF8E` | `--wi-fun-green` |
@@ -74,7 +78,7 @@ Examples: `--btn-*`, `--input-*`, `--card-*`, `--overlay-*`, `--agent-avatar-*`,
 | Dominant bg | Blush / Soft Sand | Dark Cocoa / Surface |
 | Primary text | Cocoa Brown | Blush Sand |
 | Accent | Electric / Deep Blue | Electric Blue |
-| Agent rest body | Cocoa gradients | Cocoa gradients |
-| Agent active body | Electric Blue gradients | Electric Blue gradients |
+| Agent rest body | Amor rose crystal gradients | Amor rose crystal gradients |
+| Agent active body | Brighter Amor rose gradients | Brighter Amor rose gradients |
 
 Apply via `document.documentElement.dataset.theme = "light" | "dark"`.

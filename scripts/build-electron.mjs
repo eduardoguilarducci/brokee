@@ -14,7 +14,7 @@ await esbuild.build({
   outdir: path.join(root, "dist-electron"),
   // .cjs so Electron loads CommonJS even when package.json has "type": "module"
   outExtension: { ".js": ".cjs" },
-  external: ["electron", "@anthropic-ai/claude-agent-sdk"],
+  external: ["electron", "@anthropic-ai/claude-agent-sdk", "uiohook-napi", "koffi"],
   sourcemap: true,
   packages: "bundle",
   // Resolve deps installed in voicee-agent even when sources live in openbot-apache.

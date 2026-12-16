@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Globe } from "lucide-react";
+import { Globe, GraduationCap } from "lucide-react";
 import { CompanionAvatar, type AvatarMood } from "../CompanionAvatar";
 import type { AgentExecStatus, BotAvatarColor, BotAvatarShape } from "../../state/openBotBots";
 import { tintForBotColor } from "../../state/openBotBots";
@@ -31,6 +31,8 @@ function GlyphIcon({ glyph }: { glyph: ToolbarGlyph }) {
   switch (glyph) {
     case "globe":
       return <Globe aria-hidden size={14} strokeWidth={2.25} />;
+    case "graduation-cap":
+      return <GraduationCap aria-hidden size={14} strokeWidth={2.25} />;
     default: {
       const _exhaustive: never = glyph;
       return _exhaustive;

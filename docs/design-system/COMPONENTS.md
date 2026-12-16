@@ -20,7 +20,7 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, �
 
 | Component | Role |
 |-----------|------|
-| `CompanionAvatar` | Organic rounded blob agent identity (accent blue); moods idle / listening / thinking / speaking / error |
+| `CompanionAvatar` | Amor calligraphic heart (WITH AMOR coral `#E06D6A`); moods idle / listening / thinking / speaking / error |
 | `Composer` | Command input, optional chips / mic (dial lives on Calls desk) |
 | `CallWorkspace` | In-call layout: status, contact card, tabs, transcript, insights strip, controls |
 | `CallsWorkspace` | Telephony desk: recent contacts, E.164 dial, live call + transcript |
@@ -36,21 +36,33 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, �
 | `TypingBubble` | Lean three-dot working/typing indicator in chat strips |
 | `BrowserHostSlot` | WebContentsView overlay slot |
 
-## Brokee shell
+## Amor shell
 
 | Component | Role |
 |-----------|------|
 | `ApplicationShell` | Persistent header + main + right toolbar chrome |
 | `ApplicationHeader` | Live dot + minimize + brand on the left; cancel / media on the right |
-| `AgentToolbar` | Main Brokee + executors (Navigator) + OpenBot bots + Calls + settings |
-| `AgentAvatar` / `AgentToolbarItem` | Animated tinted faces; Brokee keeps **blob**, specialists use funny silhouettes (cloud / hex / teardrop / wedge / …) + unique tints; short captions |
+| `AgentToolbar` | Main Amor + executors (Navigator, Lessons) + OpenBot bots + Calls + settings |
+| `AgentAvatar` / `AgentToolbarItem` | Animated tinted faces; Amor hub keeps **heart** (Amor rose), Lessons uses GraduationCap glyph + magenta; specialists use funny silhouettes + unique tints; short captions |
 | `CommandInput` | Contextual wrapper over `Composer` |
 | `HomeWorkspace` | Greeting, priorities, morning CTA (non-op), quick actions |
 | `DailyPriorities` / `QuickActions` | Compact home building blocks |
-| Workspaces (`Calls` / `Browser` / `Agent` / `Agents` / `Settings` / `PostCall`) | Main content views |
+| Workspaces (`Calls` / `Browser` / `Lessons` / `Agent` / `Agents` / `Settings` / `PostCall`) | Main content views |
 | `AgentsWorkspace` | Cloud-synced bot catalog: list hub + specialists, create/edit instructions/delete |
+| `LessonsWorkspace` | Teach-by-demo catalog + desktop capture; Open Settings, then + in that window to choose Amor.app (outbound arrow, no Settings mock) |
 
-See [docs/brokee-shell.md](../brokee-shell.md) for navigation and multi-bot rules.
+### Lessons rail pattern
+
+Amor Lessons is a **pinned middle-rail executor** (same slot pattern as Navigator), not a bottom `IconButton`.
+
+- Order: Amor → Navigator → **Lessons** → specialists → Calls / + / Settings.
+- Identity: `amor-lessons`, caption **Lessons**, reserved tint **magenta**, Lucide `GraduationCap`.
+- Selecting the rail opens `{ type: "lessons" }` (`LessonsWorkspace`): permission strip, catalog from hub reconcile, Start / Stop / Marker / Discard / **Run**, pending-upload retry.
+- Capture is **desktop** (full screen + global input). Gate Start/Run on Screen Recording + Accessibility for Amor.app, and gate Run on a configured Settings model. Do not auto-focus Navigator when opening Lessons.
+- Start / stop / discard / Run must never hang up an active SIP call.
+- `SettingsWorkspace` Model section: provider preset, model id, base URL, API key (persisted locally; `AMOR_LLM_*` overrides).
+
+See [docs/amor-shell.md](../amor-shell.md) and [docs/lessons.md](../lessons.md).
 
 ## Usage rules
 

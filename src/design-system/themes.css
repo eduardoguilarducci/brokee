@@ -112,22 +112,26 @@
   --overlay-border: var(--glass-border);
   --overlay-blur: 16px;
 
-  --agent-avatar-idle-from: color-mix(in srgb, var(--wi-electric-blue) 58%, var(--wi-white));
-  --agent-avatar-idle-mid: var(--wi-electric-blue);
-  --agent-avatar-idle-to: var(--wi-deep-blue);
-  --agent-avatar-active-from: color-mix(in srgb, var(--wi-electric-blue) 72%, var(--wi-white));
-  --agent-avatar-active-mid: var(--wi-electric-blue);
-  --agent-avatar-active-to: color-mix(in srgb, var(--wi-deep-blue) 82%, black);
+  /* Hub Amor heart — pastel rose crystal body (UI chrome keeps Electric Blue) */
+  --agent-avatar-idle-from: var(--wi-amor-rose-soft);
+  --agent-avatar-idle-mid: var(--wi-amor-rose);
+  --agent-avatar-idle-to: var(--wi-amor-rose-deep);
+  --agent-avatar-active-from: color-mix(in srgb, var(--wi-amor-rose-soft) 70%, var(--wi-white));
+  --agent-avatar-active-mid: var(--wi-amor-rose);
+  --agent-avatar-active-to: color-mix(in srgb, var(--wi-amor-rose-deep) 78%, var(--wi-cocoa-brown));
+  --agent-avatar-crystal-mist: var(--wi-amor-rose-mist);
   --agent-avatar-error-from: #e88a8a;
   --agent-avatar-error-mid: var(--wi-danger);
   --agent-avatar-error-to: var(--wi-warning);
-  --agent-eye: #1a120f;
+  /* Grok-inspired eye marks — white tilted pills on the Amor body */
+  --agent-eye: var(--wi-white);
   --agent-pupil-from: #fff8f2;
-  --agent-pupil-mid: #c8d8ff;
-  --agent-pupil-to: #2e6bff;
+  --agent-pupil-mid: var(--wi-amor-rose-mist);
+  --agent-pupil-to: var(--wi-amor-rose-deep);
 
   /* OpenBot bot tint accents (toolbar sub-agents) — vivid friendly only */
-  --agent-tint-blue: var(--wi-electric-blue);
+  /* Reserved hub "blue" slot carries Amor rose so home face matches the float heart */
+  --agent-tint-blue: var(--wi-amor-rose);
   --agent-tint-brown: var(--wi-fun-orange);
   --agent-tint-red: var(--wi-fun-magenta);
   --agent-tint-orange: var(--wi-fun-orange);
@@ -257,18 +261,19 @@
   --overlay-bg: var(--glass-bg);
   --overlay-border: var(--glass-border);
 
-  --agent-avatar-idle-from: color-mix(in srgb, var(--wi-electric-blue) 52%, var(--wi-soft-blue));
-  --agent-avatar-idle-mid: var(--wi-electric-blue);
-  --agent-avatar-idle-to: var(--wi-deep-blue);
-  --agent-avatar-active-from: color-mix(in srgb, var(--wi-electric-blue) 68%, var(--wi-soft-blue));
-  --agent-avatar-active-mid: var(--wi-electric-blue);
-  --agent-avatar-active-to: color-mix(in srgb, var(--wi-deep-blue) 82%, black);
-  --agent-eye: #120c0a;
+  --agent-avatar-idle-from: color-mix(in srgb, var(--wi-amor-rose) 42%, var(--wi-amor-rose-mist));
+  --agent-avatar-idle-mid: var(--wi-amor-rose);
+  --agent-avatar-idle-to: var(--wi-amor-rose-deep);
+  --agent-avatar-active-from: color-mix(in srgb, var(--wi-amor-rose-soft) 55%, var(--wi-amor-rose-mist));
+  --agent-avatar-active-mid: var(--wi-amor-rose);
+  --agent-avatar-active-to: color-mix(in srgb, var(--wi-amor-rose-deep) 82%, black);
+  --agent-avatar-crystal-mist: var(--wi-amor-rose-mist);
+  --agent-eye: var(--wi-white);
   --agent-pupil-from: #fff8f2;
-  --agent-pupil-mid: #9fb8ff;
-  --agent-pupil-to: #2e6bff;
+  --agent-pupil-mid: var(--wi-amor-rose-mist);
+  --agent-pupil-to: var(--wi-amor-rose-deep);
 
-  --agent-tint-blue: var(--wi-electric-blue);
+  --agent-tint-blue: var(--wi-amor-rose);
   --agent-tint-brown: var(--wi-fun-orange);
   --agent-tint-red: var(--wi-fun-magenta);
   --agent-tint-orange: var(--wi-fun-orange);

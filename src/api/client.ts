@@ -189,6 +189,50 @@ export type PatchCatalogBotInput = {
   avatarShape?: string;
 };
 
+export type CatalogLessonStatus = "captured" | "draft" | "reviewed" | "tested";
+
+export type CatalogLesson = {
+  id: string;
+  title: string;
+  status: CatalogLessonStatus;
+  surfaces: Array<"navigator" | "desktop">;
+  startedAt: string;
+  stoppedAt: string | null;
+  durationMs: number;
+  stepCount: number;
+  frameCount: number;
+  updatedAt: string;
+  revision: number;
+};
+
+export type PutCatalogLessonInput = {
+  title: string;
+  status: CatalogLessonStatus;
+  surfaces: Array<"navigator" | "desktop">;
+  startedAt: string;
+  stoppedAt?: string | null;
+  durationMs: number;
+  stepCount: number;
+  frameCount: number;
+  trace: unknown;
+  events: string;
+  narration?: string;
+  lesson: unknown;
+  skill?: unknown;
+  skillMarkdown?: string;
+};
+
+export type LessonBundle = {
+  catalog: CatalogLesson;
+  trace: unknown;
+  events: string;
+  narration?: string;
+  lesson: unknown;
+  skill?: unknown;
+  skillMarkdown?: string;
+  frames: string[];
+};
+
 async function parseJSON<T>(res: Response): Promise<T> {
   const text = await res.text();
   let body: unknown = null;
@@ -215,7 +259,7 @@ export type ClientOptions = {
 };
 
 export function createClient(baseURL: string, options: ClientOptions = {}) {
-  const authHeaders = (): HeadersInit => {
+  const authHeaders = (): Record<string, string> => {
     const h: Record<string, string> = { "Content-Type": "application/json" };
     if (options.apiToken) {
       h.Authorization = `Bearer ${options.apiToken}`;
@@ -315,6 +359,51 @@ export function createClient(baseURL: string, options: ClientOptions = {}) {
       }),
     deleteBot: (id: string) =>
       api<void>(`/api/v1/bots/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    listLessons: () => api<{ lessons: CatalogLesson[] }>("/api/v1/lessons"),
+    getLesson: (id: string) =>
+      api<LessonBundle>(`/api/v1/lessons/${encodeURIComponent(id)}`),
+    putLesson: (id: string, input: PutCatalogLessonInput) =>
+      api<CatalogLesson>(`/api/v1/lessons/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
+    deleteLesson: (id: string) =>
+      api<void>(`/api/v1/lessons/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    putLessonFrame: async (id: string, name: string, bytes: ArrayBuffer | Uint8Array) => {
+      const headers: Record<string, string> = {
+        "Content-Type": name.endsWith(".png") ? "image/png" : "image/webp",
+      };
+      if (options.apiToken) {
+        headers.Authorization = `Bearer ${options.apiToken}`;
+      }
+      const source = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      const copy = new Uint8Array(source.byteLength);
+      copy.set(source);
+      const res = await fetch(
+        `${baseURL}/api/v1/lessons/${encodeURIComponent(id)}/frames/${encodeURIComponent(name)}`,
+        {
+          method: "PUT",
+          headers,
+          body: new Blob([copy], { type: headers["Content-Type"] }),
+        },
+      );
+      return parseJSON<CatalogLesson>(res);
+    },
+    getLessonFrame: async (id: string, name: string): Promise<Uint8Array> => {
+      const headers: Record<string, string> = {};
+      if (options.apiToken) {
+        headers.Authorization = `Bearer ${options.apiToken}`;
+      }
+      const res = await fetch(
+        `${baseURL}/api/v1/lessons/${encodeURIComponent(id)}/frames/${encodeURIComponent(name)}`,
+        { headers },
+      );
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text.trim() || res.statusText || `HTTP ${res.status}`);
+      }
+      return new Uint8Array(await res.arrayBuffer());
+    },
   };
 }
 

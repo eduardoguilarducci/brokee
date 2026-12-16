@@ -11,8 +11,8 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-assert(isHubBot({ name: "Brokee", role: "Brokee hub" }), "hub by name");
-assert(isHubBot({ name: "Other", role: "Brokee hub" }), "hub by role");
+assert(isHubBot({ name: "Amor", role: "Amor hub" }), "hub by name");
+assert(isHubBot({ name: "Other", role: "Amor hub" }), "hub by role");
 assert(!isHubBot({ name: "Analyst", role: "Quotes" }), "specialist");
 
 const cloud: CatalogBot = {
@@ -41,15 +41,15 @@ function bot(partial: Partial<OpenBotBotSummary> & { id: string; name: string })
 
 async function testReconcileAddUpdateDelete() {
   const local: OpenBotBotSummary[] = [
-    bot({ id: "local-hub", name: "Brokee", role: "Brokee hub", description: "old", updatedAt: "2026-01-01T00:00:00.000Z" }),
+    bot({ id: "local-hub", name: "Amor", role: "Amor hub", description: "old", updatedAt: "2026-01-01T00:00:00.000Z" }),
     bot({ id: "bot-keep", name: "Keep", role: "S", description: "v1", updatedAt: "2026-01-01T00:00:00.000Z" }),
     bot({ id: "bot-gone", name: "Gone", role: "S" }),
   ];
   const cloudBots: CatalogBot[] = [
     {
-      id: "bot-hub-brokee",
-      name: "Brokee",
-      role: "Brokee hub",
+      id: "bot-hub-amor",
+      name: "Amor",
+      role: "Amor hub",
       description: "cloud hub remit",
       kind: "hub",
       updatedAt: "2026-06-01T00:00:00.000Z",
@@ -151,8 +151,8 @@ async function testSeedCloudFromLocal() {
       bots: [
         {
           id: "hub",
-          name: "Brokee",
-          role: "Brokee hub",
+          name: "Amor",
+          role: "Amor hub",
           description: "",
           kind: "hub" as const,
           updatedAt: new Date().toISOString(),
@@ -174,14 +174,14 @@ async function testSeedCloudFromLocal() {
   const seeded = await seedCloudFromLocalIfNeeded(
     client,
     [
-      bot({ id: "hub-local", name: "Brokee", role: "Brokee hub" }),
+      bot({ id: "hub-local", name: "Amor", role: "Amor hub" }),
       bot({ id: "bot-local-1", name: "Local", role: "S" }),
     ],
     [
       {
         id: "hub",
-        name: "Brokee",
-        role: "Brokee hub",
+        name: "Amor",
+        role: "Amor hub",
         description: "",
         kind: "hub",
         updatedAt: new Date().toISOString(),

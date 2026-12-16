@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { LlmSettingsPatch, LlmSettingsView } from "../src/lessons/modelSettings";
 
 export type CompanionChrome = "float" | "panel";
 export type CursorClientPoint = { x: number; y: number };
@@ -19,6 +20,12 @@ export type CompanionAPI = {
   openExternal: (url: string) => Promise<void>;
   moveBy: (dx: number, dy: number) => Promise<void>;
   setChrome: (mode: CompanionChrome) => Promise<void>;
+  /** Atomic chrome + size — preferred for minimize/expand so the window does not hop twice. */
+  setShell: (payload: {
+    mode: CompanionChrome;
+    width: number;
+    height: number;
+  }) => Promise<void>;
   getCursorClientPoint: () => Promise<CursorClientPoint | null>;
   setBrowserOverlayBounds: (bounds: {
     x: number;
@@ -29,6 +36,23 @@ export type CompanionAPI = {
   getTheme: () => Promise<ThemePreference>;
   setTheme: (preference: ThemePreference) => Promise<ThemePreference>;
   onThemeChanged: (listener: (preference: ThemePreference) => void) => () => void;
+  getLlmSettings: () => Promise<LlmSettingsView>;
+  setLlmSettings: (patch: LlmSettingsPatch) => Promise<LlmSettingsView>;
+};
+
+export type LessonRunProgress = {
+  lessonId: string;
+  phase: "running" | "completed" | "failed" | "cancelled";
+  message: string;
+  step?: number;
+  model?: string;
+};
+
+export type LessonRunResult = {
+  ok: boolean;
+  cancelled: boolean;
+  message: string;
+  steps: number;
 };
 
 export type VoiceeAgentAPI = {
@@ -64,6 +88,92 @@ export type VoiceeAgentAPI = {
   openBrowser: (url: string, opts?: { fresh?: boolean }) => Promise<unknown>;
   readActivePageText: () => Promise<{ text: string }>;
   onEvent: (listener: (event: unknown) => void) => () => void;
+  lessonStatus: () => Promise<{
+    phase: "idle" | "recording" | "stopped";
+    lessonId: string | null;
+    title: string;
+    startedAt: number | null;
+    eventCount: number;
+    elapsedMs: number;
+  }>;
+  lessonStart: (input?: { title?: string }) => Promise<{
+    phase: "idle" | "recording" | "stopped";
+    lessonId: string | null;
+    title: string;
+    startedAt: number | null;
+    eventCount: number;
+    elapsedMs: number;
+  }>;
+  lessonStop: () => Promise<{
+    ok: boolean;
+    pending: boolean;
+    error?: string;
+    catalog?: unknown;
+    lesson?: unknown;
+    title?: string;
+    lessonId?: string;
+  }>;
+  lessonDiscard: (input?: { lessonId?: string }) => Promise<{ ok: boolean }>;
+  lessonMarker: (input?: { note?: string }) => Promise<unknown>;
+  lessonList: () => Promise<{ lessons: unknown[]; source: "hub" | "cache" }>;
+  lessonRefresh: () => Promise<{
+    lessons: unknown[];
+    source: "hub" | "cache";
+    error?: string;
+  }>;
+  lessonGetSkill: (input: { lessonId: string }) => Promise<{
+    lessonId: string;
+    skillMarkdown: string;
+    source: "hub" | "cache";
+  }>;
+  lessonRun: (input: { lessonId: string }) => Promise<LessonRunResult>;
+  lessonCancelRun: () => Promise<{ ok: boolean }>;
+  onLessonRunProgress: (listener: (progress: LessonRunProgress) => void) => () => void;
+  getPermissions: () => Promise<{
+    screenRecording: string;
+    accessibility: string;
+    prerequisites: { screenRecording: boolean; accessibility: boolean };
+    tccAppName: string;
+    execPath: string;
+    hint: string;
+    amorAppPath: string;
+    screenCaptureProbeOk: boolean;
+  }>;
+  requestPermission: (input: {
+    permission: "screen-recording" | "accessibility";
+  }) => Promise<{
+    screenRecording: string;
+    accessibility: string;
+    prerequisites: { screenRecording: boolean; accessibility: boolean };
+    tccAppName: string;
+    execPath: string;
+    hint: string;
+    amorAppPath: string;
+    screenCaptureProbeOk: boolean;
+  }>;
+  revealPermissionApp: (input?: {
+    permission?: "screen-recording" | "accessibility";
+  }) => Promise<{
+    screenRecording: string;
+    accessibility: string;
+    prerequisites: { screenRecording: boolean; accessibility: boolean };
+    tccAppName: string;
+    execPath: string;
+    hint: string;
+    amorAppPath: string;
+    screenCaptureProbeOk: boolean;
+  }>;
+  showPermissionAppInFinder: () => Promise<{
+    screenRecording: string;
+    accessibility: string;
+    prerequisites: { screenRecording: boolean; accessibility: boolean };
+    tccAppName: string;
+    execPath: string;
+    hint: string;
+    amorAppPath: string;
+    screenCaptureProbeOk: boolean;
+  }>;
+  startPermissionAppDrag: () => void;
 };
 
 const companion: CompanionAPI = {
@@ -72,8 +182,13 @@ const companion: CompanionAPI = {
   resize: (width, height) => ipcRenderer.invoke("companion:resize", { width, height }),
   setAlwaysOnTop: (enabled) => ipcRenderer.invoke("companion:set-always-on-top", enabled),
   openExternal: (url) => ipcRenderer.invoke("companion:open-external", url),
-  moveBy: (dx, dy) => ipcRenderer.invoke("companion:move-by", { dx, dy }),
+  // send, not invoke — invoke queues behind the main process and the window keeps sliding after release
+  moveBy: (dx, dy) => {
+    ipcRenderer.send("companion:move-by", { dx, dy });
+    return Promise.resolve();
+  },
   setChrome: (mode) => ipcRenderer.invoke("companion:set-chrome", mode),
+  setShell: (payload) => ipcRenderer.invoke("companion:set-shell", payload),
   getCursorClientPoint: () => ipcRenderer.invoke("companion:cursor-client-point"),
   setBrowserOverlayBounds: (bounds) =>
     ipcRenderer.invoke("companion:set-browser-bounds", bounds),
@@ -85,6 +200,8 @@ const companion: CompanionAPI = {
     ipcRenderer.on("companion:theme-changed", handler);
     return () => ipcRenderer.removeListener("companion:theme-changed", handler);
   },
+  getLlmSettings: () => ipcRenderer.invoke("companion:get-llm-settings"),
+  setLlmSettings: (patch) => ipcRenderer.invoke("companion:set-llm-settings", patch),
 };
 
 const agent: VoiceeAgentAPI = {
@@ -105,6 +222,31 @@ const agent: VoiceeAgentAPI = {
     const handler = (_: Electron.IpcRendererEvent, event: unknown) => listener(event);
     ipcRenderer.on("agent:event", handler);
     return () => ipcRenderer.removeListener("agent:event", handler);
+  },
+  lessonStatus: () => ipcRenderer.invoke("lesson:status"),
+  lessonStart: (input) => ipcRenderer.invoke("lesson:start", input),
+  lessonStop: () => ipcRenderer.invoke("lesson:stop"),
+  lessonDiscard: (input) => ipcRenderer.invoke("lesson:discard", input),
+  lessonMarker: (input) => ipcRenderer.invoke("lesson:marker", input),
+  lessonList: () => ipcRenderer.invoke("lesson:list"),
+  lessonRefresh: () => ipcRenderer.invoke("lesson:refresh"),
+  lessonGetSkill: (input) => ipcRenderer.invoke("lesson:get-skill", input),
+  lessonRun: (input) => ipcRenderer.invoke("lesson:run", input),
+  lessonCancelRun: () => ipcRenderer.invoke("lesson:cancel-run"),
+  onLessonRunProgress: (listener) => {
+    const handler = (_: Electron.IpcRendererEvent, progress: LessonRunProgress) =>
+      listener(progress);
+    ipcRenderer.on("lesson:run-progress", handler);
+    return () => ipcRenderer.removeListener("lesson:run-progress", handler);
+  },
+  getPermissions: () => ipcRenderer.invoke("permissions:get"),
+  requestPermission: (input) => ipcRenderer.invoke("permissions:request", input),
+  revealPermissionApp: (input) => ipcRenderer.invoke("permissions:reveal-app", input),
+  showPermissionAppInFinder: () => ipcRenderer.invoke("permissions:show-in-finder"),
+  startPermissionAppDrag: () => {
+    // Official Electron pattern: async send during dragstart. sendSync blocks the
+    // renderer and macOS cancels the file drag before it can leave the window.
+    ipcRenderer.send("permissions:start-app-drag");
   },
 };
 

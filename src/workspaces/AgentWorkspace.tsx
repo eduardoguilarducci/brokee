@@ -1,6 +1,13 @@
-import { useEffect, useState, type FormEvent, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import {
   isFriendlySpecialistColor,
+  isHubIdentity,
   isReservedAgentColor,
   SPECIALIST_AVATAR_COLORS,
   tintForBotColor,
@@ -12,6 +19,8 @@ import { isNavigatorId } from "../state/executionAgents";
 import { AgentAvatar } from "../components/agents/AgentAvatar";
 import { TypingBubble } from "../components/chat/TypingBubble";
 import { RichMessage } from "../components/RichMessage";
+import { StreamingReplyBubble } from "../hotui/StreamingReplyBubble";
+import { useStreamingReply } from "../hotui/streamingReplyStore";
 import { moodFromAgent } from "../components/CompanionAvatar";
 import { chatSpeakerLabel, visibleChatTurns } from "../state/chatVisibility";
 import { toolbarShapeFor } from "../state/toolbarPresentation";
@@ -27,7 +36,7 @@ type Props = {
   status: AgentExecStatus;
   agentReply: string;
   chat: ChatTurn[];
-  chatEndRef: Ref<HTMLDivElement>;
+  chatEndRef: MutableRefObject<HTMLDivElement | null>;
   composer: ReactNode;
   error?: string | null;
   busy?: boolean;
@@ -45,9 +54,7 @@ type Props = {
 
 function isSystemOwnedBot(bot: OpenBotBotSummary): boolean {
   if (isNavigatorId(bot.id)) return true;
-  const name = bot.name.trim().toLowerCase();
-  const role = bot.role.trim().toLowerCase();
-  return name === "brokee" || role === "brokee hub";
+  return isHubIdentity(bot.name, bot.role);
 }
 
 export function AgentWorkspace({
@@ -64,6 +71,7 @@ export function AgentWorkspace({
   occupiedColors = [],
   onUpdateIdentity,
 }: Props) {
+  const streaming = useStreamingReply();
   const mood = moodFromAgent({
     listening: false,
     busy: status === "running",
@@ -186,10 +194,15 @@ export function AgentWorkspace({
             <RichMessage text={m.text} rich={m.role === "agent"} />
           </div>
         ))}
-        {busy || status === "running" ? (
+        <StreamingReplyBubble who={(bot.name || "Agent").toUpperCase()} />
+        {(busy || status === "running") && !(streaming.active && streaming.text) ? (
           <TypingBubble who={(bot.name || "Agent").toUpperCase()} />
         ) : null}
-        <div ref={chatEndRef} />
+        <div
+          ref={(node) => {
+            chatEndRef.current = node;
+          }}
+        />
       </div>
       {composer}
       {error ? <div className="err">{error}</div> : null}

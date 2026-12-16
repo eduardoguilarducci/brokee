@@ -6,7 +6,8 @@
 html, body, #root {
   margin: 0;
   height: 100%;
-  background: transparent !important;
+  /* Opaque fallback — fully transparent Electron windows were invisible on macOS. */
+  background: var(--bg-primary) !important;
   font-family: var(--wi-font-sans);
   font-size: var(--wi-text-body);
   font-weight: var(--wi-weight-regular);
@@ -15,6 +16,12 @@ html, body, #root {
   user-select: none;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+html.float-chrome,
+html.float-chrome body,
+html.float-chrome #root {
+  background: transparent !important;
 }
 
 button, input, textarea, select {
@@ -51,24 +58,28 @@ input, textarea, .chat, .agent-log, .bubble {
 .float-hit {
   appearance: none;
   border: none;
-  background: transparent;
+  /*
+   * macOS drops clicks on fully transparent pixels. A 1% black fill is
+   * invisible in practice and keeps the whole plate hittable.
+   */
+  background-color: rgba(0, 0, 0, 0.012);
   padding: 0;
   margin: 0;
-  cursor: grab;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
   border-radius: var(--wi-radius-full);
   line-height: 0;
-  touch-action: none;
+  touch-action: manipulation;
   -webkit-user-drag: none;
-  transition: transform var(--wi-duration-standard) var(--wi-ease-standard);
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
 }
 
-.float-hit:active {
+.float-hit.is-dragging {
   cursor: grabbing;
-  transform: scale(0.985);
-}
-
-.float-hit:hover {
-  transform: scale(1.03);
 }
 
 .float-hit:focus-visible {
@@ -76,18 +87,30 @@ input, textarea, .chat, .agent-log, .bubble {
   outline-offset: 4px;
 }
 
-.shell-float .avatar {
-  --avatar-size: var(--wi-avatar-lg);
+/* Float stays put so the heart is easy to grab. Panel keeps the lively bounce. */
+.shell-float .avatar-bob,
+.shell-float .avatar-body,
+.shell-float .avatar-aura,
+.shell-float .avatar-facet,
+.float-hit:hover .avatar-bob,
+.float-hit:hover .avatar-body,
+.float-hit:hover .avatar-aura,
+.float-hit.is-pressed .avatar-bob,
+.float-hit.is-pressed .avatar-body,
+.float-hit.is-pressed .avatar-aura,
+.float-hit.is-dragging .avatar-bob,
+.float-hit.is-dragging .avatar-body,
+.float-hit.is-dragging .avatar-aura {
+  animation: none !important;
 }
 
-.shell-float .avatar-bob {
-  animation-duration: 8.5s;
-  animation-name: avatar-float-soft;
+.shell-float .avatar {
+  --avatar-size: 168px;
+  pointer-events: none;
 }
 
 .shell-float .avatar-aura {
-  inset: -6%;
-  filter: blur(5px);
+  display: none;
 }
 
 .card {
@@ -617,17 +640,276 @@ input, textarea, .chat, .agent-log, .bubble {
     );
   box-shadow:
     inset 0 -10px 18px rgba(0, 0, 0, 0.18),
-    0 10px 24px color-mix(in srgb, var(--agent-accent) 35%, transparent);
+    0 10px 24px color-mix(in srgb, var(--agent-avatar-idle-mid) 35%, transparent);
   overflow: hidden;
   animation:
     avatar-breathe 4.8s ease-in-out infinite,
     avatar-morph 14s ease-in-out infinite;
 }
 
-/* —— Funny specialist silhouettes (hub stays classic blob + morph) —— */
+.avatar-crystal {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.avatar-facet {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.avatar-facet-a {
+  inset: 6% 18% auto 10%;
+  height: 42%;
+  background: linear-gradient(
+    128deg,
+    rgba(255, 255, 255, 0.7) 0%,
+    rgba(255, 255, 255, 0.18) 42%,
+    transparent 70%
+  );
+  clip-path: polygon(0 12%, 62% 0, 100% 38%, 48% 100%, 0 72%);
+  opacity: 0.85;
+  animation: avatar-heart-spark 2.4s ease-in-out infinite;
+}
+
+.avatar-facet-b {
+  inset: auto 8% 18% 38%;
+  height: 48%;
+  background: linear-gradient(
+    210deg,
+    rgba(255, 255, 255, 0.4) 0%,
+    transparent 55%
+  );
+  clip-path: polygon(18% 0, 100% 22%, 78% 100%, 0 68%);
+  opacity: 0.6;
+  animation: avatar-heart-spark 1.9s ease-in-out infinite reverse;
+}
+
+.avatar-facet-c {
+  inset: 28% 42% 22% 8%;
+  background: linear-gradient(
+    18deg,
+    transparent 20%,
+    color-mix(in srgb, var(--agent-avatar-crystal-mist) 55%, transparent) 48%,
+    transparent 78%
+  );
+  clip-path: polygon(0 30%, 70% 0, 100% 55%, 40% 100%);
+  opacity: 0.55;
+  mix-blend-mode: soft-light;
+}
+
+.avatar-facet-core {
+  inset: 18% 22% 34% 22%;
+  border-radius: 40% 60% 45% 55% / 50% 40% 60% 50%;
+  background: radial-gradient(
+    ellipse at 40% 35%,
+    rgba(255, 255, 255, 0.42),
+    color-mix(in srgb, var(--agent-avatar-crystal-mist) 35%, transparent) 48%,
+    transparent 72%
+  );
+  filter: blur(0.5px);
+  opacity: 0.65;
+}
+
+/* —— Silhouettes: hub Amor heart; specialists keep funny forms —— */
 .avatar:not(.shape-blob) .avatar-body,
 .avatar:not(.shape-blob) .avatar-aura {
   animation: avatar-breathe 4.8s ease-in-out infinite;
+}
+
+/* Calligraphic Amor heart — brand mark silhouette + WITH AMOR coral */
+.avatar.shape-heart .avatar-bob {
+  animation: avatar-heart-bounce 2.8s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+}
+
+.avatar.shape-heart .avatar-body,
+.avatar.shape-heart .avatar-aura {
+  /*
+   * Filled silhouette inspired by the Amor calligraphic mark:
+   * fuller left lobe, open right sweep, sharp whip tip.
+   */
+  --avatar-heart-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23000' d='M46 24C46 24 36 5 20 7C7 9 1 21 3 36C6 58 30 76 47 98C58 84 86 62 91 40C95 22 84 8 68 9C56 10 49 18 46 24Z'/%3E%3C/svg%3E");
+  width: 96%;
+  height: 92%;
+  border-radius: 0;
+  -webkit-mask-image: var(--avatar-heart-mask);
+  mask-image: var(--avatar-heart-mask);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  animation: avatar-heart-pulse 1.7s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.avatar.shape-heart .avatar-aura {
+  animation-name: avatar-heart-pulse, avatar-glow;
+  animation-duration: 1.7s, 2.4s;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95), ease-in-out;
+  animation-iteration-count: infinite, infinite;
+}
+
+.avatar.shape-heart .avatar-body {
+  background:
+    linear-gradient(
+      118deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      transparent 30%
+    ),
+    linear-gradient(
+      205deg,
+      color-mix(in srgb, var(--agent-avatar-crystal-mist) 55%, transparent) 0%,
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 32% 24%,
+      rgba(255, 255, 255, 0.58),
+      transparent 42%
+    ),
+    linear-gradient(
+      155deg,
+      var(--agent-avatar-idle-from) 0%,
+      var(--agent-avatar-idle-mid) 48%,
+      var(--agent-avatar-idle-to) 100%
+    );
+  box-shadow:
+    inset 0 -10px 16px rgba(0, 0, 0, 0.12),
+    inset 0 12px 20px rgba(255, 255, 255, 0.3);
+}
+
+.avatar.shape-heart.tinted .avatar-body {
+  background:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.5) 0%,
+      transparent 26%
+    ),
+    linear-gradient(
+      210deg,
+      color-mix(in srgb, var(--agent-avatar-crystal-mist) 40%, transparent) 0%,
+      transparent 38%
+    ),
+    radial-gradient(
+      circle at 34% 26%,
+      rgba(255, 255, 255, 0.42),
+      transparent 40%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--agent-tint, var(--agent-avatar-idle-mid)) 58%, var(--wi-white)) 0%,
+      var(--agent-tint, var(--agent-avatar-idle-mid)) 46%,
+      color-mix(in srgb, var(--agent-tint, var(--agent-avatar-idle-mid)) 70%, black) 100%
+    );
+  box-shadow:
+    inset 0 -12px 20px rgba(0, 0, 0, 0.14),
+    inset 0 10px 18px rgba(255, 255, 255, 0.22);
+}
+
+.avatar.shape-heart .avatar-aura {
+  display: none;
+}
+
+.avatar.shape-heart.tinted .avatar-aura {
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    color-mix(in srgb, var(--agent-tint, var(--agent-avatar-idle-mid)) 40%, transparent),
+    color-mix(in srgb, var(--agent-avatar-crystal-mist) 26%, transparent) 48%,
+    transparent 72%
+  );
+}
+
+.avatar.shape-heart .avatar-shine {
+  inset: 8% 20% auto 16%;
+  height: 28%;
+  border-radius: 60% 40% 50% 50% / 70% 60% 40% 30%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.75),
+    rgba(255, 255, 255, 0.12) 70%,
+    transparent
+  );
+  opacity: 0.85;
+  z-index: 2;
+}
+
+.avatar.shape-heart .avatar-face {
+  /* Calligraphic lobes + Grok glance bias */
+  transform: translate(2%, -8%);
+  gap: calc(var(--avatar-size) * 0.095);
+}
+
+.avatar.shape-heart .avatar-eye {
+  width: calc(var(--avatar-size) * 0.078);
+  height: calc(var(--avatar-size) * 0.14);
+}
+
+.avatar.shape-heart .avatar-eye-mark {
+  animation-duration: 4.2s;
+}
+
+.avatar.shape-heart .avatar-eye.right {
+  /* Slight asymmetry — matches the open right sweep of the mark */
+  margin-top: calc(var(--avatar-size) * 0.02);
+}
+
+.avatar.shape-heart.mood-speaking .avatar-bob {
+  animation-duration: 1.8s;
+}
+
+.avatar.shape-heart.mood-listening .avatar-bob {
+  animation-duration: 2.1s;
+}
+
+.avatar.shape-heart.mood-listening .avatar-body,
+.avatar.shape-heart.mood-speaking .avatar-body {
+  animation-duration: 1.15s;
+}
+
+.avatar.shape-heart.mood-listening .avatar-body,
+.avatar.shape-heart.mood-speaking .avatar-body {
+  background:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.58) 0%,
+      transparent 28%
+    ),
+    radial-gradient(
+      circle at 34% 26%,
+      rgba(255, 255, 255, 0.5),
+      transparent 40%
+    ),
+    linear-gradient(
+      160deg,
+      var(--agent-avatar-active-from) 0%,
+      var(--agent-avatar-active-mid) 46%,
+      var(--agent-avatar-active-to) 100%
+    );
+  box-shadow:
+    inset 0 -12px 20px rgba(0, 0, 0, 0.12),
+    inset 0 10px 18px rgba(255, 255, 255, 0.26);
+}
+
+.avatar.shape-heart.mood-thinking .avatar-body {
+  background:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.45) 0%,
+      transparent 26%
+    ),
+    radial-gradient(
+      circle at 34% 26%,
+      rgba(255, 255, 255, 0.4),
+      transparent 40%
+    ),
+    linear-gradient(
+      160deg,
+      var(--agent-avatar-active-from) 0%,
+      var(--agent-avatar-idle-mid) 52%,
+      var(--agent-avatar-idle-to) 100%
+    );
 }
 
 .avatar.shape-pebble .avatar-body,
@@ -699,70 +981,56 @@ input, textarea, .chat, .agent-log, .bubble {
 .avatar-face {
   position: absolute;
   inset: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--avatar-size) * 0.12);
-  transform: translateY(4%);
+  gap: calc(var(--avatar-size) * 0.1);
+  /* Grok-like glance: eyes sit slightly up and right of center */
+  transform: translate(7%, -6%);
 }
 
 .avatar-eye {
   position: relative;
-  width: calc(var(--avatar-size) * 0.16);
-  height: calc(var(--avatar-size) * 0.18);
-  border-radius: var(--wi-radius-full);
-  background: var(--agent-eye);
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  animation: avatar-blink 5.8s ease-in-out infinite;
-  transform-origin: center 45%;
-}
-
-.avatar-eye.right {
-  animation-delay: 0.08s;
-}
-
-.avatar-lid {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15), transparent 40%);
-  pointer-events: none;
-}
-
-.avatar-pupil {
-  position: absolute;
-  top: 52%;
-  left: 50%;
-  width: 42%;
-  height: 42%;
-  border-radius: var(--wi-radius-full);
-  background: radial-gradient(
-    circle at 35% 30%,
-    var(--agent-pupil-from),
-    var(--agent-pupil-mid) 45%,
-    var(--agent-pupil-to) 100%
-  );
-  transform: translate(
-    calc(-50% + var(--gaze-x, 0px)),
-    calc(-50% + var(--gaze-y, 0px))
-  );
-  animation: avatar-glance 9s ease-in-out infinite;
+  width: calc(var(--avatar-size) * 0.08);
+  height: calc(var(--avatar-size) * 0.145);
+  background: transparent;
+  overflow: visible;
+  /* Gaze translates the whole eye; blink lives on the mark so they don't fight */
+  transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px));
   will-change: transform;
 }
 
-.avatar.gazing .avatar-pupil {
+.avatar-eye-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--wi-radius-pill);
+  background: var(--agent-eye);
+  /* ~20° tilt, top leans left — Grok Bot quotation-mark eyes */
+  transform: rotate(-20deg);
+  transform-origin: center 45%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  animation: avatar-blink-mark 5.8s ease-in-out infinite;
+}
+
+.avatar-eye.right .avatar-eye-mark {
+  animation-delay: 0.08s;
+}
+
+.avatar:not(.gazing) .avatar-eye {
+  animation: avatar-glance-eye 9s ease-in-out infinite;
+}
+
+.avatar.gazing .avatar-eye {
   animation: none;
 }
 
+/* Legacy pupil hooks kept inert — eyes are solid white marks now */
+.avatar-lid,
+.avatar-pupil,
 .avatar-glint {
-  position: absolute;
-  top: 12%;
-  left: 55%;
-  width: 38%;
-  height: 38%;
-  border-radius: var(--wi-radius-full);
-  background: rgba(255, 255, 255, 0.85);
-  pointer-events: none;
+  display: none;
 }
 
 .avatar.mood-listening .avatar-aura {
@@ -790,7 +1058,8 @@ input, textarea, .chat, .agent-log, .bubble {
 }
 
 .avatar.mood-listening .avatar-eye {
-  height: calc(var(--avatar-size) * 0.2);
+  height: calc(var(--avatar-size) * 0.17);
+  width: calc(var(--avatar-size) * 0.086);
 }
 
 .avatar.mood-thinking .avatar-aura {
@@ -813,8 +1082,8 @@ input, textarea, .chat, .agent-log, .bubble {
     );
 }
 
-.avatar.mood-thinking:not(.gazing) .avatar-pupil {
-  animation: avatar-think 2.4s ease-in-out infinite;
+.avatar.mood-thinking:not(.gazing) .avatar-eye {
+  animation: avatar-glance-eye 2.4s ease-in-out infinite;
 }
 
 .avatar.mood-speaking .avatar-bob {
@@ -902,9 +1171,61 @@ input, textarea, .chat, .agent-log, .bubble {
     0 10px 28px color-mix(in srgb, var(--agent-tint, var(--agent-accent)) 32%, transparent);
 }
 
+/* Hub Amor heart keeps crystal facets through tinted moods */
+.avatar.shape-heart.tinted.mood-listening .avatar-body,
+.avatar.shape-heart.tinted.mood-speaking .avatar-body {
+  background:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.58) 0%,
+      transparent 28%
+    ),
+    radial-gradient(
+      circle at 34% 26%,
+      rgba(255, 255, 255, 0.5),
+      transparent 40%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--agent-tint, var(--agent-avatar-active-mid)) 58%, var(--wi-white)) 0%,
+      var(--agent-tint, var(--agent-avatar-active-mid)) 46%,
+      color-mix(in srgb, var(--agent-tint, var(--agent-avatar-active-mid)) 72%, black) 100%
+    );
+  box-shadow:
+    inset 0 -12px 20px rgba(0, 0, 0, 0.12),
+    inset 0 10px 18px rgba(255, 255, 255, 0.26);
+}
+
+.avatar.shape-heart.tinted.mood-thinking .avatar-body {
+  background:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.45) 0%,
+      transparent 26%
+    ),
+    radial-gradient(
+      circle at 34% 26%,
+      rgba(255, 255, 255, 0.4),
+      transparent 40%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--agent-tint, var(--agent-avatar-active-mid)) 62%, var(--wi-white)) 0%,
+      var(--agent-tint, var(--agent-avatar-active-mid)) 50%,
+      color-mix(in srgb, var(--agent-tint, var(--agent-avatar-active-mid)) 55%, black) 100%
+    );
+}
+
+
 .avatar.mood-error .avatar-eye {
-  height: calc(var(--avatar-size) * 0.1);
-  border-radius: 40%;
+  height: calc(var(--avatar-size) * 0.045);
+  width: calc(var(--avatar-size) * 0.07);
+}
+
+.avatar.mood-error .avatar-eye-mark {
+  transform: rotate(-8deg);
+  animation: none;
+  border-radius: var(--wi-radius-pill);
 }
 
 .sub {
@@ -2527,23 +2848,23 @@ button.activity-chip.is-action:hover {
   filter: brightness(0.97);
 }
 
-/* —— Brokee application shell —— */
-.shell-brokee {
+/* —— Amor application shell —— */
+.shell-amor {
   padding: var(--wi-space-2);
 }
 
-.brokee-card {
+.amor-card {
   min-height: 0;
 }
 
-.brokee-layout {
+.amor-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--shell-toolbar-width);
   height: 100%;
   min-height: 0;
 }
 
-.brokee-main-column {
+.amor-main-column {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -2693,12 +3014,248 @@ button.activity-chip.is-action:hover {
 .agent-workspace,
 .agents-workspace,
 .browser-workspace,
+.lessons-workspace,
 .settings-workspace {
   display: flex;
   flex-direction: column;
   gap: var(--wi-space-3);
   min-height: 0;
   flex: 1;
+}
+
+.lessons-workspace-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--wi-space-3);
+}
+
+.lessons-capture,
+.lessons-summary,
+.lessons-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-2);
+  padding: var(--wi-space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--wi-radius-card);
+  background: var(--card-bg);
+}
+
+.lessons-field-label {
+  font-size: var(--wi-text-metadata);
+  color: var(--text-secondary);
+}
+
+.lessons-title-input {
+  width: 100%;
+  padding: var(--wi-space-2) var(--wi-space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--wi-radius-sm);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.lessons-title-input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.lessons-recording-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wi-space-3);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  font-size: var(--wi-text-metadata);
+}
+
+.lessons-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wi-space-2);
+}
+
+.lessons-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wi-space-2);
+}
+
+.lessons-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wi-space-1);
+}
+
+.lessons-perm-coach {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-3);
+  padding: var(--wi-space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--wi-radius-card);
+  background: var(--bg-elevated);
+}
+
+.lessons-perm-coach.is-active {
+  border-color: color-mix(in srgb, var(--agent-accent) 35%, var(--border-subtle));
+}
+
+.lessons-perm-coach-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wi-space-2);
+  min-width: 0;
+}
+
+.lessons-perm-add {
+  display: flex;
+  align-items: center;
+  gap: var(--wi-space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--wi-space-2) var(--wi-space-3);
+  border: 1px solid color-mix(in srgb, var(--agent-accent) 35%, var(--border-subtle));
+  border-radius: var(--wi-radius-card);
+  background: var(--card-bg);
+}
+
+.lessons-perm-coach.is-active .lessons-perm-add {
+  border-color: color-mix(in srgb, var(--agent-accent) 55%, var(--border-subtle));
+}
+
+.lessons-perm-add-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--wi-radius-sm);
+  background: var(--agent-accent);
+  color: var(--text-on-accent);
+  flex-shrink: 0;
+}
+
+.lessons-perm-add-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-1);
+  min-width: 0;
+}
+
+.lessons-perm-add-copy strong {
+  color: var(--text-primary);
+  font-size: var(--wi-text-body);
+}
+
+.lessons-perm-coach-egress {
+  position: relative;
+  flex: 0 0 auto;
+  width: 3.25rem;
+  height: 3.25rem;
+  display: grid;
+  place-items: center;
+  color: var(--agent-accent);
+}
+
+.lessons-perm-coach-beam {
+  position: absolute;
+  width: 2.25rem;
+  height: 2px;
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: rotate(-40deg);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--agent-accent) 70%, transparent),
+    transparent
+  );
+  animation: wi-perm-beam 1.8s var(--wi-ease-standard) infinite;
+}
+
+.lessons-perm-coach-arrow {
+  position: relative;
+  z-index: 1;
+  animation: wi-perm-point-out 1.8s var(--wi-ease-standard) infinite;
+}
+
+.lessons-perm-coach.is-active .lessons-perm-coach-arrow,
+.lessons-perm-coach.is-active .lessons-perm-coach-beam {
+  animation-duration: 1.15s;
+}
+
+.lessons-perm-coach-caption {
+  margin: 0;
+}
+
+.lessons-perm-finder-link {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--wi-text-metadata);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.lessons-perm-finder-link:hover {
+  color: var(--text-primary);
+}
+
+.lessons-perm-finder-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.lessons-step-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-1);
+}
+
+.lessons-catalog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wi-space-2);
+}
+
+.lessons-catalog-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-2);
+}
+
+.lessons-catalog-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--wi-space-3);
+  padding: var(--wi-space-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.lessons-catalog-item:last-child {
+  border-bottom: none;
+}
+
+.lessons-catalog-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .agents-workspace-header {
@@ -3225,5 +3782,27 @@ button.activity-chip.is-action:hover {
 
 .settings-note {
   margin: 0;
+}
+
+.settings-row-stack {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.settings-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wi-space-2);
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-1);
+  font-size: var(--wi-text-body);
+}
+
+.settings-input {
+  width: 100%;
 }
 

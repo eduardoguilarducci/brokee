@@ -1,4 +1,4 @@
-/** OpenBot bot presentation helpers for the Brokee agent toolbar. */
+/** OpenBot bot presentation helpers for the Amor agent toolbar. */
 
 export const BOT_AVATAR_COLORS = [
   "black",
@@ -16,28 +16,44 @@ export const BOT_AVATAR_COLORS = [
 
 export type BotAvatarColor = (typeof BOT_AVATAR_COLORS)[number];
 
-/** Hub Electric Blue — reserved for Brokee home. */
+/** Hub Amor rose — reserved for Amor home (token slot `blue`). */
 export const HUB_AVATAR_COLOR: BotAvatarColor = "blue";
 
-/** Navigator teal — reserved for Brokee Navigator. */
+/** True when name/role identify the Amor hub (also accepts legacy Brokee identity). */
+export function isHubIdentity(name: string, role = ""): boolean {
+  const n = name.trim().toLowerCase();
+  const r = role.trim().toLowerCase();
+  return (
+    n === "amor" ||
+    n === "brokee" ||
+    r === "amor hub" ||
+    r === "brokee hub"
+  );
+}
+
+/** Navigator teal — reserved for Amor Navigator. */
 export const NAVIGATOR_RESERVED_COLOR: BotAvatarColor = "cyan";
+
+/** Lessons magenta — reserved for Amor Lessons. */
+export const LESSONS_RESERVED_COLOR: BotAvatarColor = "magenta";
 
 const RESERVED_AGENT_COLORS: ReadonlySet<BotAvatarColor> = new Set([
   HUB_AVATAR_COLOR,
   NAVIGATOR_RESERVED_COLOR,
+  LESSONS_RESERVED_COLOR,
 ]);
 
 /**
  * Playful specialist palette only — vivid, smooth tints.
  * Dark / heavy hues (red, brown, black, gray) are kept in BOT_AVATAR_COLORS
  * for legacy data but are never assigned to new/rematched specialists.
+ * Magenta is reserved for Lessons and is not offered to specialists.
  */
 export const SPECIALIST_AVATAR_COLORS: readonly BotAvatarColor[] = [
   "orange",
   "yellow",
   "green",
   "violet",
-  "magenta",
 ];
 
 const HEAVY_AGENT_COLORS: ReadonlySet<BotAvatarColor> = new Set([
@@ -61,6 +77,7 @@ export function isHeavyAgentColor(color: BotAvatarColor | string | undefined): b
 
 export type BotAvatarShape =
   | "blob"
+  | "heart"
   | "pebble"
   | "squircle"
   | "tablet"
@@ -68,6 +85,8 @@ export type BotAvatarShape =
   | "hex"
   | "cloud"
   | "teardrop";
+
+export const HUB_AVATAR_SHAPE: BotAvatarShape = "heart";
 
 export type OpenBotBotSummary = {
   id: string;
@@ -143,7 +162,11 @@ export function occupiedAgentColors(
   bots: readonly OpenBotBotSummary[],
   exceptBotId?: string | null,
 ): BotAvatarColor[] {
-  const occupied: BotAvatarColor[] = [HUB_AVATAR_COLOR, NAVIGATOR_RESERVED_COLOR];
+  const occupied: BotAvatarColor[] = [
+    HUB_AVATAR_COLOR,
+    NAVIGATOR_RESERVED_COLOR,
+    LESSONS_RESERVED_COLOR,
+  ];
   for (const bot of bots) {
     if (exceptBotId && bot.id === exceptBotId) continue;
     if (!occupied.includes(bot.avatarColor)) occupied.push(bot.avatarColor);
@@ -157,10 +180,10 @@ export function normalizeBotSummary(raw: unknown): OpenBotBotSummary | null {
   if (typeof o.id !== "string" || !o.id) return null;
   const color = isBotAvatarColor(o.avatarColor) ? o.avatarColor : "blue";
   const shape =
-    typeof o.avatarShape === "string" ? (o.avatarShape as BotAvatarShape) : "blob";
+    typeof o.avatarShape === "string" ? (o.avatarShape as BotAvatarShape) : HUB_AVATAR_SHAPE;
   return {
     id: o.id,
-    name: typeof o.name === "string" && o.name.trim() ? o.name : "Brokee",
+    name: typeof o.name === "string" && o.name.trim() ? o.name : "Amor",
     role: typeof o.role === "string" ? o.role : "",
     description: typeof o.description === "string" ? o.description : undefined,
     threadId: typeof o.threadId === "string" ? o.threadId : null,
@@ -182,11 +205,7 @@ export function splitMainAndSubBots(
 ): { main: OpenBotBotSummary | null; subs: OpenBotBotSummary[] } {
   if (bots.length === 0) return { main: null, subs: [] };
   const byId = mainBotId ? bots.find((b) => b.id === mainBotId) : null;
-  const byHub = bots.find((b) => {
-    const name = b.name.trim().toLowerCase();
-    const role = b.role.trim().toLowerCase();
-    return name === "brokee" || role === "brokee hub";
-  });
+  const byHub = bots.find((b) => isHubIdentity(b.name, b.role));
   // Prefer explicit hub identity over list order — createBot unshifts specialists to [0].
   const main = byId || byHub || bots[0] || null;
   const subs = main ? bots.filter((b) => b.id !== main.id) : bots;

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useFollowLiveScroll } from "../hooks/useFollowLiveScroll";
+import { mergeTranscriptLines, useTranscriptPartials } from "../hotui";
 import { EmptyState } from "./ui";
 
 export type TranscriptLine = {
@@ -35,15 +36,21 @@ function firstName(label: string): string {
 export function LiveTranscript({
   lines,
   customerLabel = "Customer",
-  agentLabel = "Brokee (you)",
+  agentLabel = "Amor (you)",
   emptyMessage = "Waiting for live transcripts…",
 }: Props) {
+  const partials = useTranscriptPartials();
+  const merged = useMemo(
+    () => mergeTranscriptLines(lines, partials),
+    [lines, partials],
+  );
+
   const contentKey = useMemo(
     () =>
-      lines
+      merged
         .map((l) => `${l.key}:${l.text.length}:${l.final ? 1 : 0}`)
         .join("|"),
-    [lines],
+    [merged],
   );
 
   const { containerRef, sentinelRef, followLive, unreadFinals, jumpToLive } =
@@ -60,16 +67,16 @@ export function LiveTranscript({
         aria-relevant="additions"
         aria-live="off"
       >
-        {lines.length === 0 ? (
+        {merged.length === 0 ? (
           <div className="empty-transcript">
             <EmptyState title="Live transcription" description={emptyMessage} />
           </div>
         ) : (
-          lines.map((l, index) => {
+          merged.map((l, index) => {
             const isLocal = l.direction === "TX";
             const who = isLocal ? agentLabel : customerWho;
             const ts = formatTs(l.startMs);
-            const isLatest = index === lines.length - 1;
+            const isLatest = index === merged.length - 1;
             return (
               <div
                 key={l.key}

@@ -3,7 +3,7 @@ type Props = {
 };
 
 /** Lean three-dot “agent is working” bubble for chat strips. */
-export function TypingBubble({ who = "BROKEE" }: Props) {
+export function TypingBubble({ who = "AMOR" }: Props) {
   return (
     <div
       className="bubble agent bubble-typing"

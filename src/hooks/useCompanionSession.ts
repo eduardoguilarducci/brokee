@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   isAssistantStreaming,
   latestAssistantText,
@@ -13,6 +13,7 @@ import { parseVoiceeShortcut } from "../agent/voiceeShortcuts";
 import {
   BrowserProgress,
   CallView,
+  CatalogLesson,
   CustomerProfile,
   InsightsSnapshot,
   PlatformEvent,
@@ -22,16 +23,25 @@ import {
   connectEvents,
   createClient,
 } from "../api/client";
+import type { Lesson } from "../lessons/schema";
+import type { LessonCapturePhase } from "../workspaces/LessonsWorkspace";
 import { attachCallMedia } from "../media/webrtcSession";
 import type { TranscriptLine } from "../components/LiveTranscript";
 import {
-  AgentUIState,
-  BrowserUIState,
-  PresentationState,
-  TabId,
-  TranscriptionUIState,
-  nextPresentation,
-} from "../machines/presentation";
+  clearAllTranscriptPartials,
+  clearComposerDraft,
+  clearTranscriptPartial,
+  formatDuration,
+  setComposerDraft,
+  setTranscriptPartial,
+} from "../hotui";
+import {
+  appendStreamingReply,
+  clearStreamingReply,
+  setStreamingReply,
+  subscribeStreamingReply,
+} from "../hotui/streamingReplyStore";
+import { AgentUIState, type TabId } from "../machines/presentation";
 import {
   DEMO_INTAKE_URL,
   buildIntakeNavPrompt,
@@ -50,11 +60,25 @@ import {
   type CrmGatherStage,
   type CrmGatherStageId,
 } from "../state/crmScrapeSimulation";
+import { chromeStore } from "../chrome";
+import { setCompanionActions, domainStore } from "../domain";
+import {
+  getChrome,
+  getDomain,
+  setBotStatusOverrides,
+  patchChrome,
+  setChrome,
+  setDomain,
+} from "../domain/sessionFields";
+import type { ChatTurn } from "../state/chatTurns";
 import {
   appendExecutionLog,
+  createLessonsAgent,
   createNavigatorAgent,
   hubResultFromExecutor,
+  isLessonsId,
   isNavigatorId,
+  LESSONS_ID,
   NAVIGATOR_AVATAR_COLOR,
   NAVIGATOR_ID,
   withExecutionStatus,
@@ -65,8 +89,6 @@ import {
   normalizeBotList,
   occupiedAgentColors,
   pickNextAgentColor,
-  splitMainAndSubBots,
-  statusFromAgentUI,
   type AgentExecStatus,
   type BotAvatarColor,
   type OpenBotBotSummary,
@@ -87,6 +109,7 @@ import {
   browserWorkspace,
   callsWorkspace,
   homeWorkspace,
+  lessonsWorkspace,
   settingsWorkspace,
   suggestWorkspaceOnCallEnd,
   suggestWorkspaceOnCallStart,
@@ -153,13 +176,7 @@ async function syncDistinctBotColors(
   return rematched;
 }
 
-export type ChatTurn = {
-  key: string;
-  role: "user" | "agent" | "system";
-  text: string;
-  /** Which surface produced the message — hub centralizes executor results. */
-  source?: "main" | "navigator" | string;
-};
+export type { ChatTurn };
 
 function speak(text: string) {
   if (!text || typeof window === "undefined" || !window.speechSynthesis) return;
@@ -173,75 +190,39 @@ function speak(text: string) {
   }
 }
 
-export function formatDuration(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${r.toString().padStart(2, "0")}`;
+export { formatDuration };
+
+/** Re-run when the watched key changes. Store writes inside `run` do not loop if the key is stable. */
+function watchSession(keyOf: () => string, run: () => void | (() => void)): () => void {
+  let key = keyOf();
+  let cleanup = run();
+  const check = () => {
+    const next = keyOf();
+    if (next === key) return;
+    key = next;
+    if (typeof cleanup === "function") cleanup();
+    cleanup = run();
+  };
+  const unsubDomain = domainStore.subscribe(check);
+  const unsubChrome = chromeStore.subscribe(check);
+  return () => {
+    unsubDomain();
+    unsubChrome();
+    if (typeof cleanup === "function") cleanup();
+  };
 }
 
 export function useCompanionSession() {
-  const [backendURL, setBackendURL] = useState("http://127.0.0.1:8080");
-  const [apiToken, setApiToken] = useState("");
-  const [mediaStatus, setMediaStatus] = useState<string | null>(null);
-  const [audioAdapter, setAudioAdapter] = useState("");
-  const [backendOK, setBackendOK] = useState<boolean | null>(null);
-  const [wsOK, setWsOK] = useState(false);
-  const [presentation, setPresentation] = useState<PresentationState>("idle");
-  const [workspace, setWorkspace] = useState<WorkspaceView>(homeWorkspace());
-  const [listening, setListening] = useState(false);
-  const [call, setCall] = useState<CallView | null>(null);
-  const [terminalCall, setTerminalCall] = useState<CallView | null>(null);
-  const [tab, setTab] = useState<TabId>("conversation");
-  const [lines, setLines] = useState<TranscriptLine[]>([]);
-  const [chat, setChat] = useState<ChatTurn[]>([
-    {
-      key: "welcome",
-      role: "agent",
-      source: "main",
-      text: "Ask me anything. Use Calls to dial, or send a link and I’ll browse for you.",
-    },
-  ]);
-  /** Sidebar executors — Navigator stays pinned idle until a browse task runs. */
-  const [executors, setExecutors] = useState<ExecutionAgent[]>(() => [
-    createNavigatorAgent(Date.now(), "idle"),
-  ]);
-  const [agentState, setAgentState] = useState<AgentUIState>("idle");
-  const [agentReply, setAgentReply] = useState("Ready — ask Brokee, or open Calls to dial.");
-  const [command, setCommand] = useState("");
-  const [browser, setBrowser] = useState<BrowserUIState>("idle");
-  const [browserProgress, setBrowserProgress] = useState<BrowserProgress | null>(null);
-  const [txState, setTxState] = useState<TranscriptionUIState>("off");
-  const [insights, setInsights] = useState<InsightsSnapshot | null>(null);
-  const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [compare, setCompare] = useState<QuoteCompare | null>(null);
-  const [ptt, setPtt] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [tick, setTick] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [speakReplies, setSpeakReplies] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [profile, setProfile] = useState<CustomerProfile | null>(null);
-  const [profileGen, setProfileGen] = useState(0);
-  const [crmGather, setCrmGather] = useState<CrmGatherSnapshot | null>(null);
-  /** Sticky quote from the confirmation screen — survives gather teardown. */
-  const [brokerQuoteNumber, setBrokerQuoteNumber] = useState<string | null>(null);
-  const [bots, setBots] = useState<OpenBotBotSummary[]>([]);
-  const [mainBotId, setMainBotId] = useState<string | null>(null);
-  const [activeBotId, setActiveBotId] = useState<string | null>(null);
-  const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
-  const [activeTurnBotId, setActiveTurnBotId] = useState<string | null>(null);
-  const [botStatuses, setBotStatuses] = useState<Record<string, AgentExecStatus>>({});
-  const [browserTabs, setBrowserTabs] = useState<OpenBotBrowserTab[]>([]);
-  const [browserReveal, setBrowserReveal] = useState(false);
-  const [fullAccessWarning, setFullAccessWarning] = useState(true);
-  const [consentDismissed, setConsentDismissed] = useState(false);
-  const [createBusy, setCreateBusy] = useState(false);
-
-  const client = useMemo(
-    () => createClient(backendURL, { apiToken: apiToken || undefined }),
-    [backendURL, apiToken],
+  const clientRef = useRef(
+    createClient(getDomain().backendURL, { apiToken: getDomain().apiToken || undefined }),
   );
+  const runIntakeRef = useRef<() => void>(() => {});
+  const lastNavLoggedRef = useRef("");
+  const speechApiRef = useRef<{
+    state: "unsupported" | "idle" | "listening" | "error";
+    start: () => void;
+    stop: () => void;
+  } | null>(null);
   const callStartRef = useRef<number | null>(null);
   const answeredAtRef = useRef<number | null>(null);
   const partialsRef = useRef<Record<string, string>>({});
@@ -254,15 +235,15 @@ export function useCompanionSession() {
   const mediaCallIdRef = useRef<string | null>(null);
   const prevCallIdRef = useRef<string | null>(null);
   const callSuggestConsumedRef = useRef<string | null>(null);
-  const workspaceRef = useRef<WorkspaceView>(workspace);
-  workspaceRef.current = workspace;
+  const workspaceRef = useRef<WorkspaceView>(getChrome().workspace);
+  workspaceRef.current = getChrome().workspace;
   const browserTabsRef = useRef<OpenBotBrowserTab[]>([]);
   const pendingNavigatorResultRef = useRef<string | null>(null);
-  /** Last assistant text already mirrored into the Brokee hub chat (dedupe). */
+  /** Last assistant text already mirrored into the Amor hub chat (dedupe). */
   const lastHubAgentRef = useRef("");
   /**
    * Bot id the user explicitly messaged this turn.
-   * Specialist side-channel replies (e.g. Brokee briefing Reviewer) must not land in hub chat.
+   * Specialist side-channel replies (e.g. Amor briefing Reviewer) must not land in hub chat.
    */
   const pendingReplyBotIdRef = useRef<string | null>(null);
   /** True only while the current hub turn should stage replies via Navigator. */
@@ -281,7 +262,6 @@ export function useCompanionSession() {
   const quotePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** True after first non-empty transcription chunk for the active call. */
   const transcriptLiveRef = useRef(false);
-  const [transcriptLive, setTranscriptLive] = useState(false);
   const pendingBrokerFormRef = useRef<{
     gen: number;
     callId: string;
@@ -298,11 +278,42 @@ export function useCompanionSession() {
   const botsRef = useRef<OpenBotBotSummary[]>([]);
   const activeTurnBotIdRef = useRef<string | null>(null);
   const busyRef = useRef(false);
-  activeBotIdRef.current = activeBotId;
-  mainBotIdRef.current = mainBotId;
-  botsRef.current = bots;
-  activeTurnBotIdRef.current = activeTurnBotId;
-  busyRef.current = busy;
+  function syncRuntimeRefs() {
+    const domain = getDomain();
+    const chrome = getChrome();
+    activeBotIdRef.current = domain.activeBotId;
+    mainBotIdRef.current = domain.mainBotId;
+    botsRef.current = domain.bots;
+    activeTurnBotIdRef.current = domain.activeTurnBotId;
+    busyRef.current = domain.busy;
+    workspaceRef.current = chrome.workspace;
+    browserTabsRef.current = domain.browserTabs;
+  }
+  syncRuntimeRefs();
+
+  function markTranscriptLive() {
+    if (transcriptLiveRef.current) return;
+    transcriptLiveRef.current = true;
+    runIntakeRef.current();
+  }
+
+  useEffect(() => {
+    let { backendURL, apiToken } = getDomain();
+    clientRef.current = createClient(backendURL, { apiToken: apiToken || undefined });
+    const unsubDomain = domainStore.subscribe(() => {
+      syncRuntimeRefs();
+      const next = getDomain();
+      if (next.backendURL === backendURL && next.apiToken === apiToken) return;
+      backendURL = next.backendURL;
+      apiToken = next.apiToken;
+      clientRef.current = createClient(backendURL, { apiToken: apiToken || undefined });
+    });
+    const unsubChrome = chromeStore.subscribe(syncRuntimeRefs);
+    return () => {
+      unsubDomain();
+      unsubChrome();
+    };
+  }, []);
 
   const clearBusyWatch = useCallback(() => {
     if (busyWatchRef.current) {
@@ -314,16 +325,16 @@ export function useCompanionSession() {
   const unlockComposer = useCallback(
     (opts?: { agentState?: AgentUIState }) => {
       clearBusyWatch();
-      setBusy(false);
-      setListening(false);
-      if (opts?.agentState) setAgentState(opts.agentState);
+      setDomain("busy", false);
+      setDomain("listening", false);
+      if (opts?.agentState) setDomain("agentState", opts.agentState);
     },
     [clearBusyWatch],
   );
 
   const pushChat = useCallback(
     (role: ChatTurn["role"], text: string, source: ChatTurn["source"] = "main") => {
-      setChat((prev) => [
+      setDomain("chat", (prev) => [
         ...prev,
         { key: `${source}-${role}-${Date.now()}-${prev.length}`, role, text, source },
       ]);
@@ -362,7 +373,7 @@ export function useCompanionSession() {
           }
           unlockComposer({ agentState: "idle" });
           navTurnActiveRef.current = false;
-          setExecutors((prev) =>
+          setDomain("executors", (prev) =>
             prev.map((e) =>
               e.id === NAVIGATOR_ID && e.status === "running"
                 ? withExecutionStatus(e, "idle")
@@ -382,7 +393,7 @@ export function useCompanionSession() {
    * - activate:false → open/view only; never flip idle → running
    */
   const ensureNavigator = useCallback((hint?: string, activate = true) => {
-    setExecutors((prev) => {
+    setDomain("executors", (prev) => {
       const existing = prev.find((e) => e.id === NAVIGATOR_ID);
       if (!existing) {
         let created = createNavigatorAgent(Date.now(), activate ? "running" : "idle");
@@ -404,7 +415,7 @@ export function useCompanionSession() {
   }, []);
 
   const pushNavigatorLog = useCallback((role: ChatTurn["role"], text: string) => {
-    setExecutors((prev) =>
+    setDomain("executors", (prev) =>
       prev.map((e) => (e.id === NAVIGATOR_ID ? appendExecutionLog(e, role, text) : e)),
     );
   }, []);
@@ -416,23 +427,23 @@ export function useCompanionSession() {
       const alreadyMirrored = trimmed === lastHubAgentRef.current;
       if (!alreadyMirrored) {
         const text = hubResultFromExecutor(
-          { name: "Brokee Navigator" } as ExecutionAgent,
+          { name: "Amor Navigator" } as ExecutionAgent,
           trimmed,
         );
         lastHubAgentRef.current = trimmed;
         pushChat("agent", text, "main");
-        setAgentReply(text);
-        if (speakReplies && workspaceRef.current.type !== "browser") {
+        setDomain("agentReply", text);
+        if (getDomain().speakReplies && workspaceRef.current.type !== "browser") {
           speak(text);
         }
       }
       if (opts?.final) {
-        setExecutors((prev) =>
+        setDomain("executors", (prev) =>
           prev.map((e) => (e.id === NAVIGATOR_ID ? withExecutionStatus(e, "idle") : e)),
         );
       }
     },
-    [pushChat, speakReplies],
+    [pushChat],
   );
 
   const clearQuotePoll = useCallback(() => {
@@ -477,9 +488,10 @@ export function useCompanionSession() {
       }
 
       if (!quote) {
-        if (reply.trim()) pushNavigatorLog("agent", reply);
         // Still filling / submitting — keep waiting (caller may start poll).
+        // Do not append the same agent reply on every poll tick.
         if (!opts?.allowMissingQuote) return false;
+        if (reply.trim()) pushNavigatorLog("agent", reply);
       }
 
       clearQuotePoll();
@@ -495,9 +507,9 @@ export function useCompanionSession() {
       ];
       const doneStage = stages.find((s) => s.id === "done") || stages[stages.length - 1]!;
       const quoteForUi = quote;
-      if (quoteForUi) setBrokerQuoteNumber(quoteForUi);
+      if (quoteForUi) setDomain("brokerQuoteNumber", quoteForUi);
 
-      setCrmGather({
+      setDomain("crmGather", {
         active: true,
         callId,
         phone,
@@ -510,30 +522,28 @@ export function useCompanionSession() {
         completedIds: completed,
         brokerQuoteNumber: quoteForUi,
       });
-      setProfile(profileAfterStage(phone, completed, fixture, quoteForUi));
-      setQuotes(quotesAfterStage(completed, fixture));
-      setInsights(insightsAfterStage(callId, completed, fixture));
-      setCompare({
+      setDomain("profile", profileAfterStage(phone, completed, fixture, quoteForUi));
+      setDomain("quotes", quotesAfterStage(completed, fixture));
+      setDomain("insights", insightsAfterStage(callId, completed, fixture));
+      setDomain("compare", {
         contactId: fixture.profile.contactId || phone,
         quotes: fixture.quotes,
         bestId: bestQuoteId,
         rationale: "Carrier comparison after Navigator broker form submit.",
         simulated: true,
       });
-      setProfileGen((g) => g + 1);
-
       const summary = quoteForUi
         ? `new quote received: ${quoteForUi}`
         : `${fixture.profile.fullName || "Customer"} brief ready — form submitted, quote not found on confirmation.`;
       if (reply.trim()) pushNavigatorLog("agent", reply);
       pushNavigatorLog("agent", summary);
       flushNavigatorResultToHub(summary, { final: false });
-      setAgentReply(summary);
+      setDomain("agentReply", summary);
 
       const timer = setTimeout(() => {
         if (scrapeGenRef.current !== pending.gen) return;
-        setCrmGather((prev) => (prev ? { ...prev, active: false } : null));
-        setExecutors((prev) =>
+        setDomain("crmGather", (prev) => (prev ? { ...prev, active: false } : null));
+        setDomain("executors", (prev) =>
           prev.map((e) =>
             e.id === NAVIGATOR_ID ? withExecutionStatus(e, "idle") : e,
           ),
@@ -569,7 +579,7 @@ export function useCompanionSession() {
         pending.completed.push("read_quote");
       }
 
-      setCrmGather({
+      setDomain("crmGather", {
         active: true,
         callId,
         phone,
@@ -589,15 +599,15 @@ export function useCompanionSession() {
         "system",
         "Waiting for form submission / confirmation quote on the page…",
       );
-      setAgentReply("Waiting for form confirmation…");
-      setExecutors((prev) =>
+      setDomain("agentReply", "Waiting for form confirmation…");
+      setDomain("executors", (prev) =>
         prev.map((e) =>
           e.id === NAVIGATOR_ID ? withExecutionStatus(e, "running") : e,
         ),
       );
 
       let attempts = 0;
-      const maxAttempts = 40; // ~60s @ 1.5s
+      const maxAttempts = 20; // ~60s @ 3s
       const tick = () => {
         void (async () => {
           const live = pendingBrokerFormRef.current;
@@ -630,7 +640,7 @@ export function useCompanionSession() {
       };
 
       tick();
-      quotePollTimerRef.current = setInterval(tick, 1500);
+      quotePollTimerRef.current = setInterval(tick, 3000);
     },
     [clearQuotePoll, pushNavigatorLog, settleBrokerFormFromReply],
   );
@@ -651,29 +661,33 @@ export function useCompanionSession() {
 
   const finishLocal = useCallback(
     (reply: string) => {
-      setAgentReply(reply);
-      setAgentState("idle");
+      setDomain("agentReply", reply);
+      setDomain("agentState", "idle");
       pushChat("agent", reply);
-      if (speakReplies) speak(reply);
-      setBusy(false);
-      setListening(false);
+      if (getDomain().speakReplies) speak(reply);
+      setDomain("busy", false);
+      setDomain("listening", false);
+      clearStreamingReply();
     },
-    [pushChat, speakReplies],
+    [pushChat],
   );
 
   const syncActive = useCallback(async (c: VoiceeClient) => {
     try {
       const active = await c.activeCall();
       if (active) {
-        setCall(active);
-        setTerminalCall(null);
+        setDomain("call", active);
+        setDomain("terminalCall", null);
         callStartRef.current = Date.parse(active.createdAt) || Date.now();
         if (active.state === "ESTABLISHED" && !answeredAtRef.current) {
           answeredAtRef.current = Date.now();
         }
-        setPtt(!!active.pttActive);
-        setLines(
-          (active.transcripts || [])
+        setDomain("durationStartMs", answeredAtRef.current || callStartRef.current);
+        setDomain("durationEndMs", active.endedAt ? Date.parse(active.endedAt) || Date.now() : null,
+        );
+        setDomain("ptt", !!active.pttActive);
+        clearAllTranscriptPartials();
+        setDomain("lines", (active.transcripts || [])
             .filter((t) => t.final)
             .map((t, i) => ({
               key: `sync-${i}`,
@@ -685,14 +699,14 @@ export function useCompanionSession() {
               language: t.language,
             })),
         );
-        setTxState(active.transcription ? "streaming" : "off");
+        setDomain("txState", active.transcription ? "streaming" : "off");
       } else {
-        setCall(null);
+        setDomain("call", null);
       }
-      setBackendOK(true);
+      setDomain("backendOK", true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setBackendOK(false);
+      setDomain("error", err instanceof Error ? err.message : String(err));
+      setDomain("backendOK", false);
     }
   }, []);
 
@@ -705,83 +719,87 @@ export function useCompanionSession() {
         case "dial": {
           let to = shortcut.to;
           if (shortcut.source === "contact") {
-            const res = await client.searchContacts(to);
+            const res = await clientRef.current.searchContacts(to);
             const hit = res.contacts?.[0];
             if (!hit?.phone) throw new Error(`No contact matched “${to}”.`);
             to = hit.phone;
             const named = hit.name ? `${hit.name} (${to})` : to;
-            const started = await client.dial(to, {
+            const started = await clientRef.current.dial(to, {
               enableTranscription: true,
               transcriptionConsent: true,
             });
             // Telephony first — reset CRM/intake gates; never start Navigator here.
-            setLines([]);
+            setDomain("lines", []);
             partialsRef.current = {};
+            clearAllTranscriptPartials();
             transcriptLiveRef.current = false;
-            setTranscriptLive(false);
             answeredAtRef.current = null;
+            setDomain("durationStartMs", null);
+            setDomain("durationEndMs", null);
             intakeCallIdRef.current = null;
             pendingBrokerFormRef.current = null;
             backgroundNavRef.current = false;
             clearQuotePoll();
             pendingReplyBotIdRef.current = null;
             pendingNavigatorResultRef.current = null;
-            setCrmGather(null);
-            setBrokerQuoteNumber(null);
-            setCall(started);
-            setTerminalCall(null);
+            setDomain("crmGather", null);
+            setDomain("brokerQuoteNumber", null);
+            setDomain("call", started);
+            setDomain("terminalCall", null);
             callStartRef.current = Date.parse(started.createdAt) || Date.now();
             finishLocal(`Calling ${named}…`);
             return true;
           }
-          const started = await client.dial(to, {
+          const started = await clientRef.current.dial(to, {
             enableTranscription: true,
             transcriptionConsent: true,
           });
-          setLines([]);
+          setDomain("lines", []);
           partialsRef.current = {};
+          clearAllTranscriptPartials();
           transcriptLiveRef.current = false;
-          setTranscriptLive(false);
           answeredAtRef.current = null;
+          setDomain("durationStartMs", null);
+          setDomain("durationEndMs", null);
           intakeCallIdRef.current = null;
           pendingBrokerFormRef.current = null;
           backgroundNavRef.current = false;
           clearQuotePoll();
           pendingReplyBotIdRef.current = null;
           pendingNavigatorResultRef.current = null;
-          setCrmGather(null);
-          setBrokerQuoteNumber(null);
-          setCall(started);
-          setTerminalCall(null);
+          setDomain("crmGather", null);
+          setDomain("brokerQuoteNumber", null);
+          setDomain("call", started);
+          setDomain("terminalCall", null);
           callStartRef.current = Date.parse(started.createdAt) || Date.now();
           finishLocal(`Calling ${to}…`);
           return true;
         }
         case "mute": {
-          const active = call ?? (await client.activeCall());
+          const active = getDomain().call ?? (await clientRef.current.activeCall());
           if (!active) throw new Error("No active call to mute.");
-          await client.mute(active.id);
-          setCall((prev) => (prev ? { ...prev, muted: true } : { ...active, muted: true }));
+          await clientRef.current.mute(active.id);
+          setDomain("call", (prev) => (prev ? { ...prev, muted: true } : { ...active, muted: true }));
           finishLocal("Muted.");
           return true;
         }
         case "unmute": {
-          const active = call ?? (await client.activeCall());
+          const active = getDomain().call ?? (await clientRef.current.activeCall());
           if (!active) throw new Error("No active call to unmute.");
-          await client.unmute(active.id);
-          setCall((prev) => (prev ? { ...prev, muted: false } : { ...active, muted: false }));
+          await clientRef.current.unmute(active.id);
+          setDomain("call", (prev) => (prev ? { ...prev, muted: false } : { ...active, muted: false }));
           finishLocal("Unmuted.");
           return true;
         }
         case "hangup": {
-          const active = call ?? (await client.activeCall());
+          const active = getDomain().call ?? (await clientRef.current.activeCall());
           if (!active) throw new Error("No active call to hang up.");
-          await client.hangup(active.id);
+          await clientRef.current.hangup(active.id);
           finishLocal("Call ended.");
           return true;
         }
         case "status": {
-          const active = await client.activeCall();
+          const active = await clientRef.current.activeCall();
           if (!active) {
             finishLocal("No active call.");
             return true;
@@ -798,31 +816,32 @@ export function useCompanionSession() {
         }
       }
     },
-    [call, client, clearQuotePoll, finishLocal],
+    [clearQuotePoll, finishLocal],
   );
 
   const runCommand = useCallback(
     async (raw: string, targetBotId?: string | null) => {
       const text = raw.trim();
       if (!text) return;
+      clearStreamingReply();
 
       // Telephony must always fire — never block dial/mute/hangup behind OpenBot busy.
       const telephony = parseVoiceeShortcut(text);
       if (telephony) {
-        setError(null);
-        setCommand("");
+        setDomain("error", null);
+        clearComposerDraft();
         pushChat("user", text, "main");
         try {
           if (await runVoiceeShortcut(text)) {
-            await syncActive(client);
+            await syncActive(clientRef.current);
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
-          setError(msg);
-          setAgentState("error");
+          setDomain("error", msg);
+          setDomain("agentState", "error");
           pushChat("agent", msg, "main");
-          setBusy(false);
-          setListening(false);
+          setDomain("busy", false);
+          setDomain("listening", false);
         }
         return;
       }
@@ -835,12 +854,12 @@ export function useCompanionSession() {
         );
         return;
       }
-      setBusy(true);
-      setError(null);
-      setListening(true);
-      setCommand("");
+      setDomain("busy", true);
+      setDomain("error", null);
+      setDomain("listening", true);
+      clearComposerDraft();
       pushChat("user", text, "main");
-      setAgentState("thinking");
+      setDomain("agentState", "thinking");
       pendingNavigatorResultRef.current = null;
       pendingReplyBotIdRef.current = null;
       lastHubAgentRef.current = "";
@@ -857,7 +876,7 @@ export function useCompanionSession() {
 
       try {
         if (await runVoiceeShortcut(text)) {
-          await syncActive(client);
+          await syncActive(clientRef.current);
           navTurnActiveRef.current = false;
           return;
         }
@@ -887,17 +906,17 @@ export function useCompanionSession() {
         }
 
         // Prefer explicit target (agent workspace), else hub main — not a random idle teammate.
-        let id = targetBotId || mainBotId || activeBotId;
+        let id = targetBotId || getDomain().mainBotId || getDomain().activeBotId;
         if (!id) {
           const bot = (await agent.ensureDefaultBot()) as { id: string };
           id = bot.id;
-          setMainBotId(id);
-        } else if (!mainBotId) {
-          setMainBotId(id);
+          setDomain("mainBotId", id);
+        } else if (!getDomain().mainBotId) {
+          setDomain("mainBotId", id);
         }
-        setActiveBotId(id);
+        setDomain("activeBotId", id);
         pendingReplyBotIdRef.current = id;
-        setBotStatuses((prev) => ({ ...prev, [id]: "running" }));
+        setBotStatusOverrides((prev) => ({ ...prev, [id]: "running" }));
 
         // Unpause first (interrupt leaves the OpenBot mailbox paused). Main IPC also does this.
         if (agent.setQueuePaused) {
@@ -924,26 +943,23 @@ export function useCompanionSession() {
           }
         }
 
-        await syncActive(client);
+        await syncActive(clientRef.current);
         armBusyWatch(120_000);
       } catch (err) {
         const msg = formatOpenBotError(err instanceof Error ? err.message : String(err));
-        setError(msg);
-        setAgentState("error");
+        setDomain("error", msg);
+        setDomain("agentState", "error");
         pushChat("agent", msg, "main");
         unlockComposer();
         navTurnActiveRef.current = false;
         if (intent === "navigation") {
-          setExecutors((prev) =>
+          setDomain("executors", (prev) =>
             prev.map((e) => (e.id === NAVIGATOR_ID ? withExecutionStatus(e, "failed") : e)),
           );
         }
       }
     },
     [
-      activeBotId,
-      mainBotId,
-      client,
       pushChat,
       pushNavigatorLog,
       runVoiceeShortcut,
@@ -955,9 +971,10 @@ export function useCompanionSession() {
   );
 
   const interruptAgent = useCallback(async () => {
-    const botId = activeTurnBotId || activeBotId || mainBotId;
+    clearStreamingReply();
+    const botId = getDomain().activeTurnBotId || getDomain().activeBotId || getDomain().mainBotId;
     const clearNavigatorBadge = () => {
-      setExecutors((prev) =>
+      setDomain("executors", (prev) =>
         prev.map((e) =>
           e.id === NAVIGATOR_ID && (e.status === "running" || e.status === "waiting")
             ? withExecutionStatus(e, "idle")
@@ -967,35 +984,36 @@ export function useCompanionSession() {
       navTurnActiveRef.current = false;
       navHubAnnouncedRef.current = false;
     };
-    if (!botId || !activeTurnId || !window.voiceeAgent) {
+    const turnId = getDomain().activeTurnId;
+    if (!botId || !turnId || !window.voiceeAgent) {
       // Unlock even when turn id was lost (HMR / missed turn-started).
       pendingReplyBotIdRef.current = null;
       unlockComposer({ agentState: "idle" });
       clearNavigatorBadge();
-      setActiveTurnId(null);
-      setActiveTurnBotId(null);
+      setDomain("activeTurnId", null);
+      setDomain("activeTurnBotId", null);
       return;
     }
     try {
-      await window.voiceeAgent.interrupt({ botId, turnId: activeTurnId });
+      await window.voiceeAgent.interrupt({ botId, turnId });
       pendingReplyBotIdRef.current = null;
       unlockComposer({ agentState: "idle" });
-      setActiveTurnId(null);
-      setActiveTurnBotId(null);
-      setBotStatuses((prev) => ({ ...prev, [botId]: "idle" }));
+      setDomain("activeTurnId", null);
+      setDomain("activeTurnBotId", null);
+      setBotStatusOverrides((prev) => ({ ...prev, [botId]: "idle" }));
       clearNavigatorBadge();
       pushChat("agent", "Cancelled — the call was left untouched.", "main");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
       pendingReplyBotIdRef.current = null;
       unlockComposer({ agentState: "idle" });
       clearNavigatorBadge();
     }
-  }, [activeTurnBotId, activeBotId, mainBotId, activeTurnId, pushChat, unlockComposer]);
+  }, [pushChat, unlockComposer]);
 
   const onSpeechFinal = useCallback(
     (transcript: string) => {
-      setCommand(transcript);
+      setComposerDraft(transcript);
       void runCommand(transcript);
     },
     [runCommand],
@@ -1003,8 +1021,9 @@ export function useCompanionSession() {
 
   const speech = useSpeechRecognition({
     onFinal: onSpeechFinal,
-    onInterim: (t) => setCommand(t),
+    onInterim: (t) => setComposerDraft(t),
   });
+  speechApiRef.current = speech;
 
   useEffect(() => {
     let cancelled = false;
@@ -1012,17 +1031,17 @@ export function useCompanionSession() {
       try {
         const cfg = await window.companion.getConfig();
         if (!cancelled) {
-          setBackendURL(cfg.backendURL);
-          setApiToken(cfg.apiToken || "");
-          setFullAccessWarning(cfg.fullAccessWarning !== false);
+          setDomain("backendURL", cfg.backendURL);
+          setDomain("apiToken", cfg.apiToken || "");
+          setDomain("fullAccessWarning", cfg.fullAccessWarning !== false);
         }
         const status = await window.companion.backendStatus();
-        if (!cancelled) setBackendOK(!!status.ok);
+        if (!cancelled) setDomain("backendOK", !!status.ok);
         if (window.voiceeAgent && !cancelled) {
           const bot = (await window.voiceeAgent.ensureDefaultBot()) as { id: string };
           if (!cancelled) {
-            setMainBotId(bot.id);
-            setActiveBotId(bot.id);
+            setDomain("mainBotId", bot.id);
+            setDomain("activeBotId", bot.id);
           }
           let listed = normalizeBotList(await window.voiceeAgent.listBots());
           // Drop leftover "New agent" teammates — keep the hub main bot only.
@@ -1041,23 +1060,31 @@ export function useCompanionSession() {
               listed = normalizeBotList(await window.voiceeAgent.listBots());
             }
           }
-          listed = await reconcileFromCloud(client, localBotOps(), { mainBotId: bot.id });
+          listed = await reconcileFromCloud(clientRef.current, localBotOps(), { mainBotId: bot.id });
           listed = await syncDistinctBotColors(listed, bot.id);
-          if (!cancelled) setBots(listed);
+          if (!cancelled) setDomain("bots", listed);
+          if (!cancelled && window.voiceeAgent.getPermissions) {
+            try {
+              const perms = await window.voiceeAgent.getPermissions();
+              if (!cancelled) applyPermissionSnapshot(perms);
+            } catch {
+              // Permissions probe is best-effort at boot.
+            }
+          }
         }
       } catch {
         try {
-          await client.health();
-          if (!cancelled) setBackendOK(true);
+          await clientRef.current.health();
+          if (!cancelled) setDomain("backendOK", true);
         } catch {
-          if (!cancelled) setBackendOK(false);
+          if (!cancelled) setDomain("backendOK", false);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [client]);
+  }, []);
 
   useEffect(() => {
     if (!window.voiceeAgent?.onEvent) return;
@@ -1072,29 +1099,30 @@ export function useCompanionSession() {
             mainBotIdRef.current,
           );
           const prevIds = new Set(botsRef.current.map((b) => b.id));
-          setBots(listed);
+          setDomain("bots", listed);
           void syncDistinctBotColors(listed, mainBotIdRef.current);
           // Tool-created specialists (openbot.create_agent) — upsert into hub catalog.
           for (const bot of listed) {
             if (prevIds.has(bot.id) || isHubBot(bot)) continue;
-            void upsertLocalSpecialistToCloud(client, bot).catch(() => {
+            void upsertLocalSpecialistToCloud(clientRef.current, bot).catch(() => {
               // Offline / auth — local bot remains; next boot reconcile seeds if needed.
             });
           }
           break;
         }
         case "turn-started": {
+          clearStreamingReply();
           const turnBot = evtBotId || activeBotIdRef.current || mainBotIdRef.current;
-          setActiveTurnId(typeof evt.turnId === "string" ? evt.turnId : null);
-          setActiveTurnBotId(turnBot);
-          setAgentState("thinking");
+          setDomain("activeTurnId", typeof evt.turnId === "string" ? evt.turnId : null);
+          setDomain("activeTurnBotId", turnBot);
+          setDomain("agentState", "thinking");
           // On-call broker form fill runs in the background — keep the call composer free.
           if (!backgroundNavRef.current) {
-            setBusy(true);
+            setDomain("busy", true);
             armBusyWatch(180_000);
           }
           if (turnBot) {
-            setBotStatuses((prev) => ({ ...prev, [turnBot]: "running" }));
+            setBotStatusOverrides((prev) => ({ ...prev, [turnBot]: "running" }));
           }
           break;
         }
@@ -1104,10 +1132,11 @@ export function useCompanionSession() {
           const expected = pendingReplyBotIdRef.current;
           const isExpectedTurn = !expected || !evtBotId || evtBotId === expected;
           if (turnBot) {
-            setBotStatuses((prev) => ({ ...prev, [turnBot]: "completed" }));
+            setBotStatusOverrides((prev) => ({ ...prev, [turnBot]: "completed" }));
           }
-          // Specialist side-turns (Brokee → send_message fan-out) must not unlock the hub turn.
+          // Specialist side-turns (Amor → send_message fan-out) must not unlock the hub turn.
           if (!isExpectedTurn) break;
+          clearStreamingReply();
 
           const wasBackgroundBroker = backgroundNavRef.current && !!pendingBrokerFormRef.current;
           const stagedReply =
@@ -1115,16 +1144,16 @@ export function useCompanionSession() {
           if (wasBackgroundBroker) {
             // LLM turn may finish before Submit lands — wait/poll for the real quote.
             trySettleOrWaitForQuote(stagedReply || "");
-            setAgentState("idle");
-            setActiveTurnId(null);
-            setActiveTurnBotId(null);
+            setDomain("agentState", "idle");
+            setDomain("activeTurnId", null);
+            setDomain("activeTurnBotId", null);
             break;
           }
 
           pendingReplyBotIdRef.current = null;
           unlockComposer({ agentState: "idle" });
-          setActiveTurnId(null);
-          setActiveTurnBotId(null);
+          setDomain("activeTurnId", null);
+          setDomain("activeTurnBotId", null);
           // Only this turn's navigation intent stages via Navigator — leftover tabs must not steal Q&A.
           const wasNavTurn = navTurnActiveRef.current;
           const staged =
@@ -1134,7 +1163,7 @@ export function useCompanionSession() {
             pendingNavigatorResultRef.current = null;
             flushNavigatorResultToHub(staged, { final: true });
           } else {
-            setExecutors((prev) =>
+            setDomain("executors", (prev) =>
               prev.map((e) =>
                 e.id === NAVIGATOR_ID && e.status === "running"
                   ? withExecutionStatus(e, "idle")
@@ -1157,62 +1186,81 @@ export function useCompanionSession() {
           if (expectedBotId && replyBotId && replyBotId !== expectedBotId) {
             break;
           }
-          if (snapshot.activeTurnId) setActiveTurnId(snapshot.activeTurnId);
-          if (replyBotId) setActiveTurnBotId(replyBotId);
+          if (snapshot.activeTurnId) setDomain("activeTurnId", snapshot.activeTurnId);
+          if (replyBotId) setDomain("activeTurnBotId", replyBotId);
           const reply = latestAssistantText(snapshot);
           const streaming = isAssistantStreaming(snapshot);
-          if (reply && reply !== lastAssistantRef.current) {
+          if (!reply) break;
+          const changed = reply !== lastAssistantRef.current;
+          if (changed) {
             lastAssistantRef.current = reply;
-            setAgentReply(reply);
-            // On-call broker form: mine confirmation quote from Navigator's reply.
-            if (backgroundNavRef.current && pendingBrokerFormRef.current) {
+            setDomain("agentReply", reply);
+          }
+          const backgroundBroker = backgroundNavRef.current && !!pendingBrokerFormRef.current;
+          const navTurn = navTurnActiveRef.current;
+          if (streaming) {
+            setStreamingReply(reply, backgroundBroker || navTurn ? "navigator" : "main");
+            if (!changed) break;
+            if (backgroundBroker) {
               ensureNavigator(undefined, true);
               pendingNavigatorResultRef.current = reply;
-              if (!streaming) {
-                // Only settle when a quote is present; otherwise keep waiting for submit.
-                const hasQuote = !!extractBrokerQuoteNumber(reply);
-                if (hasQuote) {
-                  void settleBrokerFormFromReply(reply, { final: true });
-                } else if (!snapshot.activeTurnId) {
-                  trySettleOrWaitForQuote(reply);
-                } else {
-                  pushNavigatorLog("agent", reply);
-                }
-              } else {
-                pushNavigatorLog("agent", reply);
-              }
               break;
             }
-            // Generic Brokee answers never route through a sub-agent — only explicit nav turns.
-            if (navTurnActiveRef.current) {
+            if (navTurn) {
               ensureNavigator(undefined, true);
-              pushNavigatorLog("agent", reply);
               pendingNavigatorResultRef.current = reply;
               navHubAnnouncedRef.current = true;
-              if (!streaming) {
-                flushNavigatorResultToHub(reply, {
-                  final: !snapshot.activeTurnId,
-                });
-              }
-            } else if (!streaming) {
-              if (reply !== lastHubAgentRef.current) {
-                lastHubAgentRef.current = reply;
-                pushChat("agent", reply, "main");
-                if (speakReplies) speak(reply);
-              }
             }
+            break;
+          }
+          clearStreamingReply();
+          if (backgroundBroker) {
+            ensureNavigator(undefined, true);
+            pendingNavigatorResultRef.current = reply;
+            const hasQuote = !!extractBrokerQuoteNumber(reply);
+            if (hasQuote) {
+              void settleBrokerFormFromReply(reply, { final: true });
+            } else if (!snapshot.activeTurnId) {
+              trySettleOrWaitForQuote(reply);
+            } else if (changed) {
+              pushNavigatorLog("agent", reply);
+            }
+            break;
+          }
+          if (navTurn) {
+            ensureNavigator(undefined, true);
+            pendingNavigatorResultRef.current = reply;
+            navHubAnnouncedRef.current = true;
+            if (lastNavLoggedRef.current !== reply) {
+              lastNavLoggedRef.current = reply;
+              pushNavigatorLog("agent", reply);
+            }
+            flushNavigatorResultToHub(reply, {
+              final: !snapshot.activeTurnId,
+            });
+            break;
+          }
+          if (reply !== lastHubAgentRef.current) {
+            lastHubAgentRef.current = reply;
+            pushChat("agent", reply, "main");
+            if (getDomain().speakReplies) speak(reply);
           }
           break;
         }
         case "conversation-delta": {
-          setAgentState("speaking");
+          setDomain("agentState", "speaking");
+          const delta = typeof evt.delta === "string" ? evt.delta : "";
+          if (!delta) break;
+          const source =
+            navTurnActiveRef.current || backgroundNavRef.current ? "navigator" : "main";
+          appendStreamingReply(delta, source);
           break;
         }
         case "browser-changed": {
           const tabs = (evt.tabs as OpenBotBrowserTab[]) || [];
           const hadTabs = browserTabsRef.current.length > 0;
           browserTabsRef.current = tabs;
-          setBrowserTabs((prev) => {
+          setDomain("browserTabs", (prev) => {
             if (
               prev.length === tabs.length &&
               prev.every(
@@ -1229,12 +1277,12 @@ export function useCompanionSession() {
           });
           const loading = tabs.some((t) => t.loading);
           if (tabs.length === 0) {
-            setBrowser("idle");
-            setBrowserProgress(null);
-            setBrowserReveal(false);
+            setDomain("browser", "idle");
+            setDomain("browserProgress", null);
+            setDomain("browserReveal", false);
             // Stay on whatever lane the user chose — never yank focus when tabs clear.
             if (hadTabs) {
-              setExecutors((prev) =>
+              setDomain("executors", (prev) =>
                 prev.map((e) =>
                   e.id === NAVIGATOR_ID && e.status === "running"
                     ? withExecutionStatus(e, "idle")
@@ -1249,8 +1297,8 @@ export function useCompanionSession() {
             // Background only — badge/log update, no workspace or focus change.
             ensureNavigator(hadTabs ? undefined : `Navigating: ${hint}`, true);
             const phase = loading ? "navigating" : "reading";
-            setBrowser((prev) => (prev === phase ? prev : phase));
-            setBrowserProgress((prev) => {
+            setDomain("browser", (prev) => (prev === phase ? prev : phase));
+            setDomain("browserProgress", (prev) => {
               const next = {
                 actionId: active?.id || "browser",
                 phase: phase as "navigating" | "reading",
@@ -1287,15 +1335,16 @@ export function useCompanionSession() {
           break;
         }
         case "error": {
+          clearStreamingReply();
           const msg = formatOpenBotError(String(evt.message || "Agent error"));
           const turnBot =
             evtBotId || activeTurnBotIdRef.current || activeBotIdRef.current || mainBotIdRef.current;
           unlockComposer({ agentState: "error" });
-          setError(msg);
-          if (turnBot) setBotStatuses((prev) => ({ ...prev, [turnBot]: "failed" }));
+          setDomain("error", msg);
+          if (turnBot) setBotStatusOverrides((prev) => ({ ...prev, [turnBot]: "failed" }));
           if (navTurnActiveRef.current || browserTabsRef.current.length > 0) {
             pushNavigatorLog("system", msg);
-            setExecutors((prev) =>
+            setDomain("executors", (prev) =>
               prev.map((e) => (e.id === NAVIGATOR_ID ? withExecutionStatus(e, "failed") : e)),
             );
           }
@@ -1318,7 +1367,7 @@ export function useCompanionSession() {
             (typeof codex?.message === "string" && /401|oauth|unauthorized/i.test(codex.message))
           ) {
             const msg = formatOpenBotError(codex.message || "Codex sign-in required");
-            setError(msg);
+            setDomain("error", msg);
             if (busyRef.current) {
               unlockComposer({ agentState: "error" });
               pushChat("agent", msg, "main");
@@ -1331,123 +1380,140 @@ export function useCompanionSession() {
       }
     });
     return unsub;
-    // Stable subscription — bot ids read via refs so we never miss turn-completed.
-  }, [
-    client,
-    pushChat,
-    speakReplies,
-    ensureNavigator,
-    pushNavigatorLog,
-    settleBrokerFormFromReply,
-    trySettleOrWaitForQuote,
-    flushNavigatorResultToHub,
-    armBusyWatch,
-    unlockComposer,
-  ]);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
-    return () => window.clearInterval(id);
+    // Stable subscription — bot ids and replies are read from refs and the stores.
   }, []);
 
   useEffect(() => {
-    // Navigator host: never smooth-scroll (layout jitter blinks the overlay).
-    if (workspace.type === "browser") {
-      chatEndRef.current?.scrollIntoView({ behavior: "auto", block: "nearest" });
-      return;
-    }
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [chat, workspace]);
+    const scroll = () => {
+      if (getChrome().workspace.type === "browser") {
+        chatEndRef.current?.scrollIntoView({ behavior: "auto", block: "nearest" });
+        return;
+      }
+      chatEndRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+    };
+    let chat = getDomain().chat;
+    let workspace = getChrome().workspace;
+    scroll();
+    const unsubDomain = domainStore.subscribe(() => {
+      const next = getDomain().chat;
+      if (next === chat) return;
+      chat = next;
+      scroll();
+    });
+    const unsubChrome = chromeStore.subscribe(() => {
+      const next = getChrome().workspace;
+      if (next === workspace) return;
+      workspace = next;
+      scroll();
+    });
+    const unsubStream = subscribeStreamingReply(scroll);
+    return () => {
+      unsubDomain();
+      unsubChrome();
+      unsubStream();
+    };
+  }, []);
 
   useEffect(() => {
-    const voiceListening = speech.state === "listening";
-    setListening(voiceListening || busy);
-  }, [speech.state, busy]);
-
-  const callActive = !!(call && !["TERMINATED", "FAILED"].includes(call.state));
-  const browserHostActive = browserTabs.length > 0;
-  const navigatorAgent = executors.find((e) => e.id === NAVIGATOR_ID) ?? null;
-  /** Live browser view only when the user explicitly opens the Navigator workspace. */
-  const browserVisible = browserHostActive && workspace.type === "browser";
-  // Activity badge ONLY while the Navigator executor is actively working —
-  // leftover browser tabs / hub busy must not leave a blue "online" dot.
-  const browserAgentStatus: AgentExecStatus =
-    navigatorAgent?.status === "running" || navigatorAgent?.status === "waiting"
-      ? navigatorAgent.status
-      : "idle";
+    setDomain("speechState", speech.state);
+    setDomain("speechSupported", speech.supported);
+    setDomain("speechError", speech.error);
+    const syncListening = () => {
+      const voiceListening = speechApiRef.current?.state === "listening";
+      setDomain("listening", voiceListening || getDomain().busy);
+    };
+    syncListening();
+    return domainStore.subscribe(syncListening);
+  }, [speech.state, speech.supported, speech.error]);
 
   useEffect(() => {
     // Only tear down the overlay when leaving the Navigator lane.
     // Clearing on browserVisible flaps (tab loading) hid/showed the view and blinked.
-    if (workspace.type !== "browser") {
-      void window.companion?.setBrowserOverlayBounds?.(null);
-    }
-  }, [workspace.type]);
-
-  useEffect(() => {
-    const callTerminal = !callActive && !!terminalCall;
-    setPresentation((current) =>
-      nextPresentation({
-        current,
-        callActive,
-        callTerminal,
-        listening,
-        browserVisible: browserVisible && workspace.type === "browser",
-        dismissPostCall: false,
-      }),
+    return watchSession(
+      () => getChrome().workspace.type,
+      () => {
+        if (getChrome().workspace.type !== "browser") {
+          void window.companion?.setBrowserOverlayBounds?.(null);
+        }
+      },
     );
-  }, [call, terminalCall, listening, callActive, browserVisible, workspace.type]);
+  }, []);
 
   // Suggest call/post-call workspace once; never force-lock.
   useEffect(() => {
-    const id = call?.id ?? null;
-    if (callActive && id && callSuggestConsumedRef.current !== id) {
-      callSuggestConsumedRef.current = id;
-      setWorkspace((current) => suggestWorkspaceOnCallStart(current, id, true));
-      setPanelOpen(true);
-    }
-    if (!callActive && terminalCall?.id && prevCallIdRef.current) {
-      setWorkspace((current) => suggestWorkspaceOnCallEnd(current, terminalCall.id));
-    }
-    prevCallIdRef.current = id;
-  }, [callActive, call?.id, terminalCall?.id]);
+    return watchSession(
+      () => {
+        const domain = getDomain();
+        return `${domain.callActive}|${domain.call?.id ?? ""}|${domain.terminalCall?.id ?? ""}`;
+      },
+      () => {
+        const domain = getDomain();
+        const id = domain.call?.id ?? null;
+        if (domain.callActive && id && callSuggestConsumedRef.current !== id) {
+          callSuggestConsumedRef.current = id;
+          setChrome("workspace", (current) => suggestWorkspaceOnCallStart(current, id, true));
+          setChrome("panelOpen", true);
+        }
+        const terminalId = domain.terminalCall?.id;
+        if (!domain.callActive && terminalId && prevCallIdRef.current) {
+          setChrome("workspace", (current) => suggestWorkspaceOnCallEnd(current, terminalId));
+        }
+        prevCallIdRef.current = id;
+      },
+    );
+  }, []);
 
   useEffect(() => {
-    if (callActive && speech.state === "listening") {
-      speech.stop();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callActive]);
+    return watchSession(
+      () => String(getDomain().callActive),
+      () => {
+        if (getDomain().callActive && speechApiRef.current?.state === "listening") {
+          speechApiRef.current.stop();
+        }
+      },
+    );
+  }, []);
 
   // Warm the intake page as soon as the call answers — no LLM yet, dial stays free.
   useEffect(() => {
-    if (!callActive || !call?.id) {
-      browserWarmedCallIdRef.current = null;
-      return;
-    }
-    if (call.state !== "ESTABLISHED") return;
-    if (browserWarmedCallIdRef.current === call.id) return;
-    browserWarmedCallIdRef.current = call.id;
-    const agent = window.voiceeAgent;
-    if (!agent?.openBrowser) return;
-    void agent
-      .openBrowser(DEMO_INTAKE_URL, { fresh: true })
-      .then(() =>
-        pushNavigatorLog("system", `Warmed intake browser · ${DEMO_INTAKE_URL}`),
-      )
-      .catch((err) => {
-        const msg = err instanceof Error ? err.message : String(err);
-        pushNavigatorLog("system", `Intake browser warm failed: ${msg}`);
-      });
-  }, [callActive, call?.id, call?.state, pushNavigatorLog]);
+    return watchSession(
+      () => {
+        const call = getDomain().call;
+        return `${getDomain().callActive}|${call?.id ?? ""}|${call?.state ?? ""}`;
+      },
+      () => {
+        const call = getDomain().call;
+        if (!getDomain().callActive || !call?.id) {
+          browserWarmedCallIdRef.current = null;
+          return;
+        }
+        if (call.state !== "ESTABLISHED") return;
+        if (browserWarmedCallIdRef.current === call.id) return;
+        browserWarmedCallIdRef.current = call.id;
+        const agent = window.voiceeAgent;
+        if (!agent?.openBrowser) return;
+        void agent
+          .openBrowser(DEMO_INTAKE_URL, { fresh: true })
+          .then(() =>
+            pushNavigatorLog("system", `Warmed intake browser · ${DEMO_INTAKE_URL}`),
+          )
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            pushNavigatorLog("system", `Intake browser warm failed: ${msg}`);
+          });
+      },
+    );
+  }, [pushNavigatorLog]);
 
   useEffect(() => {
+    const run = () => {
     const clearScrapeTimers = () => {
       for (const timer of scrapeTimersRef.current) clearTimeout(timer);
       scrapeTimersRef.current = [];
     };
 
-    if (!callActive || !call?.id) {
+    const call = getDomain().call;
+    if (!getDomain().callActive || !call?.id) {
       clearScrapeTimers();
       clearQuotePoll();
       scrapeGenRef.current += 1;
@@ -1455,15 +1521,14 @@ export function useCompanionSession() {
       pendingBrokerFormRef.current = null;
       backgroundNavRef.current = false;
       transcriptLiveRef.current = false;
-      setTranscriptLive(false);
-      setCrmGather(null);
+      setDomain("crmGather", null);
       // Keep CRM brief (profile / quotes / insights) after hangup.
       return;
     }
 
     // Telephony stays exclusive until the call is live AND transcript is flowing.
     // Dial / RINGING / media attach must never contend with browser or LLM IPC.
-    if (call.state !== "ESTABLISHED" || !transcriptLive) return;
+    if (call.state !== "ESTABLISHED" || !transcriptLiveRef.current) return;
 
     // One intake per call — ignore later patches.
     if (intakeCallIdRef.current === call.id) return;
@@ -1507,13 +1572,12 @@ export function useCompanionSession() {
       settled: false,
     };
 
-    setProfile(emptyGatherProfile(phone));
-    setQuotes([]);
-    setInsights(null);
-    setCompare(null);
-    setBrokerQuoteNumber(null);
-    setCrmGather(gather0);
-    setProfileGen((g) => g + 1);
+    setDomain("profile", emptyGatherProfile(phone));
+    setDomain("quotes", []);
+    setDomain("insights", null);
+    setDomain("compare", null);
+    setDomain("brokerQuoteNumber", null);
+    setDomain("crmGather", gather0);
 
     ensureNavigator(`Intake for ${phone}`, true);
     pushNavigatorLog(
@@ -1521,7 +1585,7 @@ export function useCompanionSession() {
       `Call live + transcript flowing — starting intake for ${phone}…`,
     );
     // Keep user on Calls; do not steal focus into the browser overlay.
-    setBrowserReveal(false);
+    setDomain("browserReveal", false);
 
     const agent = window.voiceeAgent;
     const schedule = (ms: number, fn: () => void) => {
@@ -1558,7 +1622,7 @@ export function useCompanionSession() {
       const nextStage = stages[nextIndex] ?? stage;
 
       // Card progress only — do not re-navigate; LLM owns the live tab.
-      setCrmGather({
+      setDomain("crmGather", {
         active: true,
         callId,
         phone,
@@ -1572,8 +1636,7 @@ export function useCompanionSession() {
         brokerQuoteNumber: null,
       });
       pushNavigatorLog("agent", stage.detail);
-      setProfile(profileAfterStage(phone, completed, fixture, null));
-      setProfileGen((g) => g + 1);
+      setDomain("profile", profileAfterStage(phone, completed, fixture, null));
     };
 
     // Progressive call-card stages — fully async, never blocks dial/hangup.
@@ -1594,7 +1657,7 @@ export function useCompanionSession() {
       if (!pending.completed.includes("submit_form")) {
         pending.completed.push("submit_form");
       }
-      setCrmGather({
+      setDomain("crmGather", {
         active: true,
         callId,
         phone,
@@ -1608,14 +1671,13 @@ export function useCompanionSession() {
         brokerQuoteNumber: null,
       });
       pushNavigatorLog("agent", submitStage.detail);
-      setProfile(profileAfterStage(phone, pending.completed, fixture, null));
-      setProfileGen((g) => g + 1);
+      setDomain("profile", profileAfterStage(phone, pending.completed, fixture, null));
     });
 
     // Background Navigator — never flips hub busy / never awaits page load.
     backgroundNavRef.current = true;
     navTurnActiveRef.current = true;
-    setExecutors((prev) =>
+    setDomain("executors", (prev) =>
       prev.map((e) =>
         e.id === NAVIGATOR_ID ? withExecutionStatus(e, "running") : e,
       ),
@@ -1629,7 +1691,7 @@ export function useCompanionSession() {
       if (!id) {
         const bot = (await agent.ensureDefaultBot()) as { id: string };
         id = bot.id;
-        setMainBotId(id);
+        setDomain("mainBotId", id);
       }
       // Do not setActiveBotId / pendingReply for hub composer — this is a side channel.
       if (agent.setQueuePaused) {
@@ -1654,86 +1716,141 @@ export function useCompanionSession() {
       pushNavigatorLog("system", `Navigator intake failed: ${msg}`);
       backgroundNavRef.current = false;
       navTurnActiveRef.current = false;
-      setExecutors((prev) =>
+      setDomain("executors", (prev) =>
         prev.map((e) =>
           e.id === NAVIGATOR_ID ? withExecutionStatus(e, "failed") : e,
         ),
       );
     });
-  }, [callActive, call?.id, call?.state, transcriptLive, clearQuotePoll]);
-
-  useEffect(() => {
-    const unsub = connectEvents(
-      backendURL,
-      (evt) => handleEvent(evt, client),
-      setWsOK,
-      apiToken || undefined,
+    };
+    runIntakeRef.current = run;
+    return watchSession(
+      () => {
+        const call = getDomain().call;
+        return `${getDomain().callActive}|${call?.id ?? ""}|${call?.state ?? ""}`;
+      },
+      run,
     );
-    void syncActive(client);
-    return unsub;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backendURL, client, apiToken]);
+  }, [clearQuotePoll, ensureNavigator, pushNavigatorLog]);
 
   useEffect(() => {
-    void client
-      .config()
-      .then((cfg) => {
-        const adapter = typeof cfg.audioAdapter === "string" ? cfg.audioAdapter : "";
-        setAudioAdapter(adapter);
-      })
-      .catch(() => setAudioAdapter(""));
-  }, [client]);
+    const open = () => {
+      const domain = getDomain();
+      const client = clientRef.current;
+      const unsub = connectEvents(
+        domain.backendURL,
+        (evt) => handleEvent(evt, client),
+        (ok) => setDomain("wsOK", ok),
+        domain.apiToken || undefined,
+      );
+      void syncActive(client);
+      return unsub;
+    };
+    let stop = open();
+    let url = getDomain().backendURL;
+    let token = getDomain().apiToken;
+    const unsub = domainStore.subscribe(() => {
+      const domain = getDomain();
+      if (domain.backendURL === url && domain.apiToken === token) return;
+      url = domain.backendURL;
+      token = domain.apiToken;
+      stop();
+      stop = open();
+    });
+    return () => {
+      unsub();
+      stop();
+    };
+  }, [syncActive]);
 
   useEffect(() => {
-    const id = call?.id;
-    const terminal = !call || ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
-    if (!id || terminal || audioAdapter !== "webrtc") {
-      mediaStopRef.current?.();
-      mediaStopRef.current = null;
-      mediaCallIdRef.current = null;
-      setMediaStatus(null);
-      return;
-    }
-    if (mediaCallIdRef.current === id && mediaStopRef.current) return;
-    let cancelled = false;
-    mediaCallIdRef.current = id;
-    mediaStopRef.current?.();
-    mediaStopRef.current = null;
-    void (async () => {
-      try {
-        const stop = await attachCallMedia({
-          backendURL,
-          callId: id,
-          apiToken: apiToken || undefined,
-          onStatus: (s) => {
-            if (!cancelled) setMediaStatus(s);
-          },
-          onError: (err) => {
-            if (!cancelled) setError(`Media: ${err.message}`);
-          },
-        });
-        if (cancelled) {
-          stop();
+    const load = () => {
+      void clientRef.current
+        .config()
+        .then((cfg) => {
+          const adapter = typeof cfg.audioAdapter === "string" ? cfg.audioAdapter : "";
+          setDomain("audioAdapter", adapter);
+        })
+        .catch(() => setDomain("audioAdapter", ""));
+    };
+    load();
+    let url = getDomain().backendURL;
+    let token = getDomain().apiToken;
+    return domainStore.subscribe(() => {
+      const domain = getDomain();
+      if (domain.backendURL === url && domain.apiToken === token) return;
+      url = domain.backendURL;
+      token = domain.apiToken;
+      load();
+    });
+  }, []);
+
+  useEffect(() => {
+    return watchSession(
+      () => {
+        const domain = getDomain();
+        const call = domain.call;
+        return `${call?.id ?? ""}|${call?.state ?? ""}|${domain.backendURL}|${domain.apiToken}|${domain.audioAdapter}`;
+      },
+      () => {
+        const domain = getDomain();
+        const call = domain.call;
+        const id = call?.id;
+        const terminal = !call || ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
+        const backendURL = domain.backendURL;
+        const apiToken = domain.apiToken;
+        if (!id || terminal || domain.audioAdapter !== "webrtc") {
+          mediaStopRef.current?.();
+          mediaStopRef.current = null;
+          mediaCallIdRef.current = null;
+          setDomain("mediaStatus", null);
           return;
         }
-        mediaStopRef.current = stop;
-      } catch (err) {
-        if (!cancelled) {
-          setMediaStatus(null);
-          setError(err instanceof Error ? `Media attach failed: ${err.message}` : String(err));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [call?.id, call?.state, backendURL, apiToken, audioAdapter]);
+        if (mediaCallIdRef.current === id && mediaStopRef.current) return;
+        let cancelled = false;
+        mediaCallIdRef.current = id;
+        mediaStopRef.current?.();
+        mediaStopRef.current = null;
+        void (async () => {
+          try {
+            const stop = await attachCallMedia({
+              backendURL,
+              callId: id,
+              apiToken: apiToken || undefined,
+              onStatus: (status) => {
+                if (!cancelled) setDomain("mediaStatus", status);
+              },
+              onError: (err) => {
+                if (!cancelled) setDomain("error", `Media: ${err.message}`);
+              },
+            });
+            if (cancelled) {
+              stop();
+              return;
+            }
+            mediaStopRef.current = stop;
+          } catch (err) {
+            if (!cancelled) {
+              setDomain("mediaStatus", null);
+              setDomain(
+                "error",
+                err instanceof Error ? `Media attach failed: ${err.message}` : String(err),
+              );
+            }
+          }
+        })();
+        return () => {
+          cancelled = true;
+        };
+      },
+    );
+  }, []);
 
   function handleEvent(evt: PlatformEvent, c: VoiceeClient) {
     switch (evt.type) {
       case "call.created":
       case "call.state.changed": {
-        setCall((prev) => {
+        setDomain("call", (prev) => {
           const state = String(evt.data?.state || prev?.state || "CREATED");
           const next: CallView = {
             id: evt.callId || prev?.id || "",
@@ -1749,66 +1866,65 @@ export function useCompanionSession() {
           if (!callStartRef.current) callStartRef.current = Date.now();
           if (state === "ESTABLISHED" && !answeredAtRef.current) {
             answeredAtRef.current = Date.now();
+            setDomain("durationStartMs", answeredAtRef.current);
+            setDomain("durationEndMs", null);
+          } else if (callStartRef.current) {
+            setDomain("durationStartMs", (prev) => prev ?? callStartRef.current);
           }
           return next;
         });
-        setTerminalCall(null);
+        setDomain("terminalCall", null);
         break;
       }
       case "call.terminated":
       case "call.failed": {
-        setCall((prev) => {
+        const endedAtIso = new Date().toISOString();
+        setDomain("call", (prev) => {
           if (!prev) return prev;
           const ended: CallView = {
             ...prev,
             state: String(evt.data?.state || (evt.type === "call.failed" ? "FAILED" : "TERMINATED")),
             failReason: evt.data?.reason ? String(evt.data.reason) : prev.failReason,
-            endedAt: new Date().toISOString(),
+            endedAt: endedAtIso,
           };
-          setTerminalCall(ended);
+          setDomain("terminalCall", ended);
           return null;
         });
-        setPtt(false);
-        setBrowser("idle");
-        setTxState("finalizing");
+        setDomain("durationEndMs", Date.parse(endedAtIso) || Date.now());
+        clearAllTranscriptPartials();
+        setDomain("ptt", false);
+        setDomain("browser", "idle");
+        setDomain("txState", "finalizing");
         if (evt.callId) {
           void c.insights(evt.callId).then((res) => {
             if (!res.ready || !res.insights) return;
             // Prefer the staged CRM scrape brief over a later empty/sim overwrite.
-            setInsights((prev) => (prev?.simulated ? prev : res.insights!));
+            setDomain("insights", (prev) => (prev?.simulated ? prev : res.insights!));
           });
         }
         break;
       }
       case "call.mute.changed":
-        setCall((prev) => (prev ? { ...prev, muted: !!evt.data?.muted } : prev));
+        setDomain("call", (prev) => (prev ? { ...prev, muted: !!evt.data?.muted } : prev));
         break;
       case "ptt.changed":
-        setPtt(!!evt.data?.active);
+        setDomain("ptt", !!evt.data?.active);
         break;
       case "transcription.partial": {
         const direction = String(evt.data?.direction || "TX");
         const text = String(evt.data?.text || "");
         partialsRef.current[direction] = text;
-        setTxState("streaming");
-        if (text.trim() && !transcriptLiveRef.current) {
-          transcriptLiveRef.current = true;
-          setTranscriptLive(true);
-        }
-        setLines((prev) => {
-          const without = prev.filter((l) => !(l.direction === direction && !l.final));
-          return [
-            ...without,
-            {
-              key: `partial-${direction}`,
-              direction,
-              text,
-              final: false,
-              simulated: !!evt.data?.simulated,
-              startMs: evt.data?.startMs != null ? Number(evt.data.startMs) : undefined,
-              language: evt.data?.language ? String(evt.data.language) : undefined,
-            },
-          ];
+        setDomain("txState", "streaming");
+        if (text.trim()) markTranscriptLive();
+        // HotUI store — LiveTranscript merges; Domain session stays quiet.
+        setTranscriptPartial({
+          key: `partial-${direction}`,
+          direction,
+          text,
+          final: false,
+          simulated: !!evt.data?.simulated,
+          startMs: evt.data?.startMs != null ? Number(evt.data.startMs) : undefined,
+          language: evt.data?.language ? String(evt.data.language) : undefined,
         });
         break;
       }
@@ -1816,11 +1932,9 @@ export function useCompanionSession() {
         const direction = String(evt.data?.direction || "TX");
         const text = String(evt.data?.text || "");
         delete partialsRef.current[direction];
-        if (text.trim() && !transcriptLiveRef.current) {
-          transcriptLiveRef.current = true;
-          setTranscriptLive(true);
-        }
-        setLines((prev) => {
+        clearTranscriptPartial(direction);
+        if (text.trim()) markTranscriptLive();
+        setDomain("lines", (prev) => {
           const without = prev.filter((l) => !(l.direction === direction && !l.final));
           return [
             ...without,
@@ -1838,22 +1952,22 @@ export function useCompanionSession() {
         break;
       }
       case "transcription.error":
-        setTxState("error");
+        setDomain("txState", "error");
         break;
       case "transcription.started":
-        setTxState("streaming");
+        setDomain("txState", "streaming");
         break;
       case "transcription.stopped":
-        setTxState("finalizing");
+        setDomain("txState", "finalizing");
         break;
       case "transcription.reconnecting":
-        setTxState("error");
+        setDomain("txState", "error");
         break;
       case "transcription.gap":
-        setTxState("streaming");
+        setDomain("txState", "streaming");
         break;
       case "insights.ready":
-        setInsights({
+        setDomain("insights", {
           callId: evt.callId || "",
           summary: String(evt.data?.summary || ""),
           topics: (evt.data?.topics as string[]) || [],
@@ -1864,8 +1978,8 @@ export function useCompanionSession() {
         });
         break;
       case "quotes.ready": {
-        if (Array.isArray(evt.data?.quotes)) setQuotes(evt.data?.quotes as Quote[]);
-        if (evt.data?.compare) setCompare(evt.data.compare as QuoteCompare);
+        if (Array.isArray(evt.data?.quotes)) setDomain("quotes", evt.data?.quotes as Quote[]);
+        if (evt.data?.compare) setDomain("compare", evt.data.compare as QuoteCompare);
         break;
       }
       case "browser.progress":
@@ -1880,18 +1994,18 @@ export function useCompanionSession() {
           title: evt.data?.title ? String(evt.data.title) : undefined,
           error: evt.data?.error ? String(evt.data.error) : undefined,
         };
-        setBrowserProgress(progress);
-        if (evt.type === "browser.error") setBrowser("error");
-        else if (progress.phase === "completed") setBrowser("completed");
-        else if (progress.phase === "reading") setBrowser("reading");
-        else setBrowser("navigating");
+        setDomain("browserProgress", progress);
+        if (evt.type === "browser.error") setDomain("browser", "error");
+        else if (progress.phase === "completed") setDomain("browser", "completed");
+        else if (progress.phase === "reading") setDomain("browser", "reading");
+        else setDomain("browser", "navigating");
         break;
       }
       case "agent.state.changed":
-        setAgentState((evt.data?.state as AgentUIState) || "idle");
+        setDomain("agentState", (evt.data?.state as AgentUIState) || "idle");
         break;
       case "agent.message":
-        setAgentReply(String(evt.data?.text || ""));
+        setDomain("agentReply", String(evt.data?.text || ""));
         break;
       default:
         break;
@@ -1899,116 +2013,128 @@ export function useCompanionSession() {
   }
 
   async function toggleMute() {
+    const call = getDomain().call;
     if (!call) return;
     // Never couple mute to hub busy — telephony stays independent of Navigator.
     try {
-      if (call.muted) await client.unmute(call.id);
-      else await client.mute(call.id);
+      if (call.muted) await clientRef.current.unmute(call.id);
+      else await clientRef.current.mute(call.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
     }
   }
 
   async function hangup() {
+    const call = getDomain().call;
     if (!call) return;
     // Never couple hangup to hub busy — intake must not block ending the call.
     try {
-      await client.hangup(call.id);
+      await clientRef.current.hangup(call.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
     }
   }
 
   async function togglePTT(start: boolean) {
+    const call = getDomain().call;
     if (!call) return;
     try {
-      if (start) await client.pttStart(call.id);
-      else await client.pttEnd(call.id);
+      if (start) await clientRef.current.pttStart(call.id);
+      else await clientRef.current.pttEnd(call.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
     }
   }
 
   function dismissPostCall() {
-    setTerminalCall(null);
-    setPresentation("idle");
-    setLines([]);
-    setInsights(null);
-    setQuotes([]);
-    setCompare(null);
-    setBrowser("idle");
-    setBrowserProgress(null);
-    setBrowserReveal(false);
-    setTxState("off");
+    setDomain("terminalCall", null);
+    setChrome("presentation", "idle");
+    setDomain("lines", []);
+    clearAllTranscriptPartials();
+    setDomain("insights", null);
+    setDomain("quotes", []);
+    setDomain("compare", null);
+    setDomain("browser", "idle");
+    setDomain("browserProgress", null);
+    setDomain("browserReveal", false);
+    setDomain("txState", "off");
     callStartRef.current = null;
     answeredAtRef.current = null;
+    setDomain("durationStartMs", null);
+    setDomain("durationEndMs", null);
     callSuggestConsumedRef.current = null;
-    setProfile(null);
-    setWorkspace(homeWorkspace());
+    setDomain("profile", null);
+    setChrome("workspace", homeWorkspace());
   }
 
   /** Leave the ended-call screen; keep CRM brief for the next glance on Calls. */
   function dismissEndedCall() {
-    setTerminalCall(null);
-    setPresentation("idle");
-    setLines([]);
-    setBrowser("idle");
-    setBrowserProgress(null);
-    setBrowserReveal(false);
-    setTxState("off");
-    setCrmGather(null);
+    setDomain("terminalCall", null);
+    setChrome("presentation", "idle");
+    setDomain("lines", []);
+    clearAllTranscriptPartials();
+    setDomain("browser", "idle");
+    setDomain("browserProgress", null);
+    setDomain("browserReveal", false);
+    setDomain("txState", "off");
+    setDomain("crmGather", null);
     callStartRef.current = null;
     answeredAtRef.current = null;
+    setDomain("durationStartMs", null);
+    setDomain("durationEndMs", null);
     callSuggestConsumedRef.current = null;
-    setWorkspace(callsWorkspace());
+    setChrome("workspace", callsWorkspace());
   }
 
-  const openPanel = useCallback(() => setPanelOpen(true), []);
+  const openPanel = useCallback(() => setChrome("panelOpen", true), []);
 
   function collapseToAvatar() {
-    if (callActive) return;
-    setBrowserReveal(false);
-    speech.stop();
-    if (workspace.type === "post_call" || presentation === "post_call") {
+    if (getDomain().callActive) return;
+    setDomain("browserReveal", false);
+    speechApiRef.current?.stop();
+    if (getChrome().workspace.type === "post_call" || getChrome().presentation === "post_call") {
       dismissPostCall();
-      setPanelOpen(false);
+      setChrome("panelOpen", false);
       return;
     }
-    // Always return to home first so presentation → idle and float sizing (168×168) applies.
-    setWorkspace(homeWorkspace());
-    setActiveBotId(mainBotId);
-    setPresentation("idle");
-    setPanelOpen(false);
+    // One chrome patch → one shell resize IPC (stacked setChrome was resizing 2–3×).
+    setDomain("activeBotId", getDomain().mainBotId);
+    patchChrome({
+      workspace: homeWorkspace(),
+      presentation: "idle",
+      panelOpen: false,
+    });
   }
 
   function toggleVoice() {
-    if (callActive) return;
-    if (speech.state === "listening") speech.stop();
-    else speech.start();
+    const speechApi = speechApiRef.current;
+    if (getDomain().callActive || !speechApi) return;
+    if (speechApi.state === "listening") speechApi.stop();
+    else speechApi.start();
   }
 
   function navigateHome() {
-    setWorkspace(homeWorkspace());
-    setActiveBotId(mainBotId);
-    setBrowserReveal(false);
+    setChrome("workspace", homeWorkspace());
+    setDomain("activeBotId", getDomain().mainBotId);
+    setDomain("browserReveal", false);
   }
 
   function navigateSettings() {
-    setWorkspace(settingsWorkspace());
-    setBrowserReveal(false);
+    setChrome("workspace", settingsWorkspace());
+    setDomain("browserReveal", false);
   }
 
   function navigateBot(botId: string) {
-    setActiveBotId(botId);
-    setWorkspace(agentWorkspace(botId));
-    setBrowserReveal(false);
-    setPanelOpen(true);
+    setDomain("activeBotId", botId);
+    setChrome("workspace", agentWorkspace(botId));
+    setDomain("browserReveal", false);
+    setChrome("panelOpen", true);
   }
 
   function navigateCalls() {
-    setBrowserReveal(false);
-    setWorkspace(callsWorkspace());
-    setPanelOpen(true);
+    setDomain("browserReveal", false);
+    setChrome("workspace", callsWorkspace());
+    setChrome("panelOpen", true);
   }
 
   /** @deprecated Prefer navigateCalls — header return-to-call. */
@@ -2019,9 +2145,101 @@ export function useCompanionSession() {
   function navigateBrowser() {
     // Explicit user gesture only — this is the sole path that reveals the live browser.
     ensureNavigator(undefined, false);
-    setBrowserReveal(true);
-    setWorkspace(browserWorkspace());
-    setPanelOpen(true);
+    setDomain("browserReveal", true);
+    setChrome("workspace", browserWorkspace());
+    setChrome("panelOpen", true);
+  }
+
+  function setLessonsExecutorStatus(status: AgentExecStatus, logText?: string) {
+    setDomain("executors", (prev) => {
+      const existing = prev.find((e) => e.id === LESSONS_ID) ?? createLessonsAgent();
+      let next = withExecutionStatus(existing, status);
+      if (logText) next = appendExecutionLog(next, "system", logText);
+      const others = prev.filter((e) => e.id !== LESSONS_ID);
+      const nav = others.find((e) => e.id === NAVIGATOR_ID);
+      const rest = others.filter((e) => e.id !== NAVIGATOR_ID);
+      return [
+        nav ?? createNavigatorAgent(),
+        next,
+        ...rest,
+      ];
+    });
+  }
+
+  function navigateLessons() {
+    setDomain("browserReveal", false);
+    setChrome("workspace", lessonsWorkspace());
+    setChrome("panelOpen", true);
+    void refreshLessonPermissions();
+    void refreshLessons();
+  }
+
+  function applyPermissionSnapshot(res: {
+    prerequisites?: { screenRecording?: boolean; accessibility?: boolean };
+    hint?: string;
+    tccAppName?: string;
+    amorAppPath?: string;
+    screenRecording?: string;
+    accessibility?: string;
+    screenCaptureProbeOk?: boolean;
+  }) {
+    setDomain("lessonPermissions", {
+      screenRecording: !!res.prerequisites?.screenRecording,
+      accessibility: !!res.prerequisites?.accessibility,
+      screenStatus: res.screenRecording || "unknown",
+      accessibilityStatus: res.accessibility || "unknown",
+      screenCaptureProbeOk: !!res.screenCaptureProbeOk,
+    });
+    if (res.tccAppName) setDomain("lessonTccAppName", res.tccAppName);
+    if (res.hint) setDomain("lessonPermissionHint", res.hint);
+    if (res.amorAppPath) setDomain("lessonAmorAppPath", res.amorAppPath);
+  }
+
+  function startLessonPermissionAppDrag() {
+    if (!window.voiceeAgent?.startPermissionAppDrag) {
+      setDomain("lessonError", "Drag helper unavailable — use Show in Finder.");
+      return;
+    }
+    window.voiceeAgent.startPermissionAppDrag();
+  }
+
+  async function showLessonPermissionAppInFinder() {
+    if (!window.voiceeAgent?.showPermissionAppInFinder) {
+      setDomain("lessonError", "Finder reveal is unavailable in this build.");
+      return;
+    }
+    try {
+      const res = await window.voiceeAgent.showPermissionAppInFinder();
+      applyPermissionSnapshot(res);
+    } catch (err) {
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function refreshLessonPermissions() {
+    if (!window.voiceeAgent?.getPermissions) return;
+    try {
+      const res = await window.voiceeAgent.getPermissions();
+      applyPermissionSnapshot(res);
+    } catch {
+      // Keep last known state.
+    }
+  }
+
+  async function requestLessonPermission(
+    permission: "screen-recording" | "accessibility",
+  ) {
+    if (!window.voiceeAgent?.requestPermission) return;
+    try {
+      const res = await window.voiceeAgent.requestPermission({ permission });
+      applyPermissionSnapshot(res);
+      // Re-check after the user returns from System Settings.
+      window.setTimeout(() => {
+        void refreshLessonPermissions();
+      }, 1500);
+    } catch (err) {
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+    }
   }
 
   function navigateExecutor(id: string) {
@@ -2029,7 +2247,192 @@ export function useCompanionSession() {
       navigateBrowser();
       return;
     }
+    if (isLessonsId(id)) {
+      navigateLessons();
+      return;
+    }
     navigateBot(id);
+  }
+
+  async function refreshLessons() {
+    if (!window.voiceeAgent?.lessonRefresh && !window.voiceeAgent?.lessonList) return;
+    try {
+      const res = await (window.voiceeAgent.lessonRefresh?.() || window.voiceeAgent.lessonList());
+      setDomain("lessonCatalog", (res.lessons || []) as CatalogLesson[]);
+      if (res.source === "hub") {
+        setDomain("lessonPendingUpload", false);
+        if (getDomain().lessonCapture === "error") setDomain("lessonCapture", "idle");
+        setDomain("lessonError", null);
+      } else if ("error" in res && res.error) {
+        setDomain("lessonError", String(res.error));
+      }
+    } catch (err) {
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function startLesson() {
+    if (!window.voiceeAgent?.lessonStart) {
+      setDomain("lessonError", "Lesson capture is unavailable in this build.");
+      return;
+    }
+    if (getDomain().lessonCapture === "recording" || getDomain().lessonCapture === "saving") return;
+    await refreshLessonPermissions();
+    if (!getDomain().lessonPermissions.screenRecording || !getDomain().lessonPermissions.accessibility) {
+      // Re-read after refresh — state above may be stale in this closure.
+      const latest = await window.voiceeAgent.getPermissions?.();
+      const ready =
+        !!latest?.prerequisites?.screenRecording && !!latest?.prerequisites?.accessibility;
+      if (!ready) {
+        setDomain("lessonError", "Grant Screen Recording and Accessibility before starting.");
+        return;
+      }
+    }
+    setDomain("lessonError", null);
+    setDomain("lessonPendingUpload", false);
+    setDomain("lastLesson", null);
+    try {
+      const status = await window.voiceeAgent.lessonStart({ title: getDomain().lessonTitle });
+      setDomain("lessonCapture", "recording");
+      setDomain("activeLessonId", status.lessonId);
+      setDomain("lessonElapsedMs", status.elapsedMs);
+      setDomain("lessonEventCount", status.eventCount);
+      setLessonsExecutorStatus("running", "Recording desktop demonstration…");
+    } catch (err) {
+      setDomain("lessonCapture", "error");
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+      setLessonsExecutorStatus("failed", "Could not start lesson.");
+    }
+  }
+
+  async function runLesson(lessonId: string) {
+    if (!window.voiceeAgent?.lessonRun) {
+      setDomain("lessonError", "Lesson run is unavailable in this build.");
+      return;
+    }
+    if (getDomain().lessonCapture === "recording" || getDomain().lessonCapture === "saving") return;
+    await refreshLessonPermissions();
+    const perms = await window.voiceeAgent.getPermissions?.();
+    if (
+      !perms?.prerequisites?.screenRecording ||
+      !perms?.prerequisites?.accessibility
+    ) {
+      setDomain("lessonError", "Grant Screen Recording and Accessibility to Amor.app before running a lesson.");
+      return;
+    }
+    if (window.companion?.getLlmSettings) {
+      const llm = await window.companion.getLlmSettings();
+      if (!llm.configured) {
+        setDomain("lessonError", "Configure a model in Settings (API key + model id) before running a lesson.");
+        return;
+      }
+    }
+    setDomain("lessonError", null);
+    setDomain("runningLessonId", lessonId);
+    setLessonsExecutorStatus("running", "Running lesson on desktop…");
+    const unsub = window.voiceeAgent.onLessonRunProgress?.((progress) => {
+      if (progress.lessonId !== lessonId) return;
+      if (progress.phase === "running") {
+        setLessonsExecutorStatus(
+          "running",
+          progress.message || "Running lesson on desktop…",
+        );
+      }
+    });
+    try {
+      console.info("[lesson-run] starting Amor-native run", { lessonId });
+      const result = await window.voiceeAgent.lessonRun({ lessonId });
+      if (result.cancelled) {
+        setLessonsExecutorStatus("idle", "Lesson run cancelled.");
+        return;
+      }
+      if (!result.ok) {
+        throw new Error(result.message || "Lesson run failed.");
+      }
+      setDomain("lessonError", null);
+      setLessonsExecutorStatus(
+        "completed",
+        result.message || `Lesson finished (${result.steps} steps).`,
+      );
+    } catch (err) {
+      console.error("[lesson-run] failed", err);
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+      setLessonsExecutorStatus("failed", "Lesson run failed.");
+    } finally {
+      unsub?.();
+      setDomain("runningLessonId", null);
+    }
+  }
+
+  async function cancelLessonRun() {
+    if (!window.voiceeAgent?.lessonCancelRun) return;
+    try {
+      await window.voiceeAgent.lessonCancelRun();
+      setLessonsExecutorStatus("idle", "Cancelling lesson run…");
+    } catch (err) {
+      console.warn("[lesson-run] cancel failed", err);
+    }
+  }
+
+  async function stopLesson() {
+    if (!window.voiceeAgent?.lessonStop) return;
+    setDomain("lessonCapture", "saving");
+    setLessonsExecutorStatus("running", "Saving lesson to hub…");
+    try {
+      const res = await window.voiceeAgent.lessonStop();
+      if (res.lesson) setDomain("lastLesson", res.lesson as Lesson);
+      if (res.ok && res.catalog) {
+        const catalog = res.catalog as CatalogLesson;
+        setDomain("lessonCatalog", (prev) => {
+          const rest = prev.filter((l) => l.id !== catalog.id);
+          return [catalog, ...rest];
+        });
+        setDomain("lessonPendingUpload", false);
+        setDomain("lessonCapture", "idle");
+        setDomain("activeLessonId", null);
+        setLessonsExecutorStatus("completed", `Saved “${res.title || getDomain().lessonTitle}”.`);
+      } else {
+        setDomain("lessonPendingUpload", true);
+        setDomain("lessonCapture", "error");
+        setDomain("lessonError", res.error || "Hub upload failed.");
+        setLessonsExecutorStatus("failed", res.error || "Hub upload failed.");
+      }
+    } catch (err) {
+      setDomain("lessonCapture", "error");
+      setDomain("lessonPendingUpload", true);
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+      setLessonsExecutorStatus("failed", "Stop/save failed.");
+    }
+  }
+
+  async function discardLesson() {
+    if (!window.voiceeAgent?.lessonDiscard) return;
+    const id = getDomain().activeLessonId;
+    try {
+      await window.voiceeAgent.lessonDiscard(id ? { lessonId: id } : undefined);
+      if (id) {
+        setDomain("lessonCatalog", (prev) => prev.filter((l) => l.id !== id));
+      }
+      setDomain("lessonCapture", "idle");
+      setDomain("activeLessonId", null);
+      setDomain("lessonElapsedMs", 0);
+      setDomain("lessonEventCount", 0);
+      setDomain("lessonPendingUpload", false);
+      setDomain("lessonError", null);
+      setLessonsExecutorStatus("idle", "Lesson discarded.");
+    } catch (err) {
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function addLessonMarker() {
+    if (!window.voiceeAgent?.lessonMarker || getDomain().lessonCapture !== "recording") return;
+    try {
+      await window.voiceeAgent.lessonMarker({ note: "this value changes" });
+      setLessonsExecutorStatus("running", "Marker: this value changes");
+    } catch (err) {
+      setDomain("lessonError", err instanceof Error ? err.message : String(err));
+    }
   }
 
   async function updateBot(input: {
@@ -2041,55 +2444,56 @@ export function useCompanionSession() {
   }) {
     if (!window.voiceeAgent?.updateBot) return null;
     if (input.avatarColor) {
-      const taken = occupiedAgentColors(bots, input.botId);
+      const taken = occupiedAgentColors(getDomain().bots, input.botId);
       if (taken.includes(input.avatarColor) || isReservedAgentColor(input.avatarColor)) {
-        setError("That color is already used by another agent.");
+        setDomain("error", "That color is already used by another agent.");
         return null;
       }
     }
     try {
-      const target = bots.find((b) => b.id === input.botId);
-      const updated = await updateBotCloudFirst(client, localBotOps(), {
+      const target = getDomain().bots.find((b) => b.id === input.botId);
+      const updated = await updateBotCloudFirst(clientRef.current, localBotOps(), {
         ...input,
         isHub: target ? isHubBot(target) : false,
       });
       if (updated) {
-        setBots((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+        setDomain("bots", (prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
       }
       const listed = await syncDistinctBotColors(
         normalizeBotList(await window.voiceeAgent.listBots()),
-        mainBotId,
+        getDomain().mainBotId,
       );
-      setBots(listed);
+      setDomain("bots", listed);
       return listed.find((b) => b.id === input.botId) || updated || null;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
       return null;
     }
   }
 
   async function deleteBot(botId: string) {
     if (!window.voiceeAgent?.deleteBot) return;
-    const target = bots.find((b) => b.id === botId);
+    const target = getDomain().bots.find((b) => b.id === botId);
     if (target && isHubBot(target)) {
-      setError("The hub agent cannot be deleted.");
+      setDomain("error", "The hub agent cannot be deleted.");
       return;
     }
     try {
-      await deleteBotCloudFirst(client, localBotOps(), botId);
+      await deleteBotCloudFirst(clientRef.current, localBotOps(), botId);
       const listed = await syncDistinctBotColors(
         normalizeBotList(await window.voiceeAgent.listBots()),
-        mainBotId,
+        getDomain().mainBotId,
       );
-      setBots(listed);
-      if (activeBotId === botId) {
-        setActiveBotId(mainBotId);
+      setDomain("bots", listed);
+      if (getDomain().activeBotId === botId) {
+        setDomain("activeBotId", getDomain().mainBotId);
       }
+      const workspace = getChrome().workspace;
       if (workspace.type === "agent" && workspace.botId === botId) {
         navigateHome();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
       throw err;
     }
   }
@@ -2101,16 +2505,16 @@ export function useCompanionSession() {
     avatarColor?: BotAvatarColor;
   }): Promise<OpenBotBotSummary | null> {
     if (!window.voiceeAgent?.createBot) return null;
-    setCreateBusy(true);
+    setDomain("createBusy", true);
     try {
-      const siblingColors = occupiedAgentColors(bots);
+      const siblingColors = occupiedAgentColors(getDomain().bots);
       const avatarColor =
         input.avatarColor &&
         !isReservedAgentColor(input.avatarColor) &&
         !siblingColors.includes(input.avatarColor)
           ? input.avatarColor
           : pickNextAgentColor(siblingColors);
-      const bot = await createBotCloudFirst(client, localBotOps(), {
+      const bot = await createBotCloudFirst(clientRef.current, localBotOps(), {
         name: input.name,
         role: input.role,
         description: input.description,
@@ -2118,170 +2522,47 @@ export function useCompanionSession() {
       });
       const listed = await syncDistinctBotColors(
         normalizeBotList(await window.voiceeAgent.listBots()),
-        mainBotId,
+        getDomain().mainBotId,
       );
-      setBots(listed);
+      setDomain("bots", listed);
       return listed.find((b) => b.id === bot.id) || bot;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
       return null;
     } finally {
-      setCreateBusy(false);
+      setDomain("createBusy", false);
     }
   }
 
   async function createBot() {
     if (!window.voiceeAgent?.createBot) return;
-    setCreateBusy(true);
+    setDomain("createBusy", true);
     try {
-      const avatarColor = pickNextAgentColor(occupiedAgentColors(bots));
-      const bot = await createBotCloudFirst(client, localBotOps(), {
+      const avatarColor = pickNextAgentColor(occupiedAgentColors(getDomain().bots));
+      const bot = await createBotCloudFirst(clientRef.current, localBotOps(), {
         name: "New agent",
         role: "New teammate",
         avatarColor,
       });
       const listed = await syncDistinctBotColors(
         normalizeBotList(await window.voiceeAgent.listBots()),
-        mainBotId,
+        getDomain().mainBotId,
       );
-      setBots(listed);
+      setDomain("bots", listed);
       navigateBot(bot.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setDomain("error", err instanceof Error ? err.message : String(err));
     } finally {
-      setCreateBusy(false);
+      setDomain("createBusy", false);
     }
   }
 
   function navigateAgents() {
-    setWorkspace(agentsWorkspace());
-    setPanelOpen(true);
+    setChrome("workspace", agentsWorkspace());
+    setChrome("panelOpen", true);
   }
 
-  void tick;
-  void profileGen;
-  void browser;
-
-  const durationLabel = (() => {
-    const view = call ?? terminalCall;
-    if (!view) return "0:00";
-    const start = answeredAtRef.current || callStartRef.current;
-    if (!start) return "0:00";
-    if (view.state === "ESTABLISHED") {
-      return formatDuration(Date.now() - start);
-    }
-    // Freeze timer on the ended call screen.
-    const endMs = view.endedAt ? Date.parse(view.endedAt) : Date.now();
-    return formatDuration(Math.max(0, endMs - start));
-  })();
-
-  // Always present a unique-color list to the toolbar (and persist via sync hooks).
-  const distinctBots = useMemo(
-    () => rematchSpecialistColors(bots, mainBotId),
-    [bots, mainBotId],
-  );
-  const { main: mainBot, subs: subBots } = splitMainAndSubBots(distinctBots, mainBotId);
-
-  const resolvedBotStatuses = useMemo(() => {
-    const next: Record<string, AgentExecStatus> = { ...botStatuses };
-    const navigatorBusy =
-      navigatorAgent?.status === "running" || navigatorAgent?.status === "waiting";
-    for (const bot of distinctBots) {
-      // When Navigator is actively browsing, keep hub toolbar calm — activity
-      // lives on the Navigator badge. Do not require viewing the browser lane.
-      if (navigatorBusy && bot.id === mainBotId) {
-        next[bot.id] = "idle";
-        continue;
-      }
-      if (!next[bot.id]) {
-        next[bot.id] = statusFromAgentUI(
-          agentState,
-          busy && (activeTurnBotId === bot.id || activeBotId === bot.id),
-          activeTurnId,
-          bot.id,
-          activeTurnBotId,
-        );
-      }
-    }
-    for (const exec of executors) {
-      next[exec.id] = exec.status;
-    }
-    return next;
-  }, [
-    distinctBots,
-    botStatuses,
-    agentState,
-    busy,
-    activeTurnId,
-    activeTurnBotId,
-    activeBotId,
-    mainBotId,
-    executors,
-    navigatorAgent,
-  ]);
-
-  // Hub surfaces always talk to the main Brokee bot. Sub-bots only when their agent workspace is open.
-  // Executors (Navigator) are UX mirrors — they never receive sendMessage directly.
-  const commandTargetBotId = workspace.type === "agent" ? workspace.botId : mainBotId;
-
-  return {
-    backendURL,
-    apiToken,
-    mediaStatus,
-    audioAdapter,
-    backendOK,
-    wsOK,
-    presentation,
-    workspace,
-    setWorkspace,
-    listening,
-    call,
-    terminalCall,
-    tab,
-    setTab,
-    lines,
-    chat,
-    agentState,
-    agentReply,
-    command,
-    setCommand,
-    browserProgress,
-    txState,
-    insights,
-    quotes,
-    compare,
-    ptt,
-    busy,
-    error,
-    speakReplies,
-    setSpeakReplies,
-    panelOpen,
-    profile,
-    crmGather,
-    brokerQuoteNumber,
-    bots: distinctBots,
-    mainBotId,
-    mainBot,
-    subBots,
-    activeBotId,
-    activeTurnId,
-    botStatuses: resolvedBotStatuses,
-    browserTabs,
-    browserReveal,
-    browserAgentStatus,
-    executors,
-    navigatorAgent,
-    fullAccessWarning,
-    consentDismissed,
-    setConsentDismissed,
-    createBusy,
-    chatEndRef,
-    callActive,
-    browserHostActive,
-    browserVisible,
-    speech,
-    durationLabel,
-    commandTargetBotId,
+  const actions = {
     runCommand,
     interruptAgent,
     toggleMute,
@@ -2299,7 +2580,141 @@ export function useCompanionSession() {
     navigateCall,
     navigateCalls,
     navigateBrowser,
+    navigateLessons,
     navigateExecutor,
+    startLesson,
+    stopLesson,
+    discardLesson,
+    addLessonMarker,
+    refreshLessons,
+    runLesson,
+    cancelLessonRun,
+    refreshLessonPermissions,
+    requestLessonPermission,
+    startLessonPermissionAppDrag,
+    showLessonPermissionAppInFinder,
+    createBot,
+    createSpecialistBot,
+    updateBot,
+    deleteBot,
+    pushChat,
+    setTab: (value: TabId) => setDomain("tab", value),
+    setSpeakReplies: (value: boolean | ((prev: boolean) => boolean)) =>
+      setDomain("speakReplies", value),
+    setConsentDismissed: (value: boolean | ((prev: boolean) => boolean)) =>
+      setDomain("consentDismissed", value),
+    setLessonTitle: (value: string) => setDomain("lessonTitle", value),
+    setWorkspace: (value: WorkspaceView | ((prev: WorkspaceView) => WorkspaceView)) =>
+      setChrome("workspace", value),
+    chatEndRef,
+  };
+  setCompanionActions(actions);
+
+  return {
+    backendURL: getDomain().backendURL,
+    apiToken: getDomain().apiToken,
+    mediaStatus: getDomain().mediaStatus,
+    audioAdapter: getDomain().audioAdapter,
+    backendOK: getDomain().backendOK,
+    wsOK: getDomain().wsOK,
+    presentation: getChrome().presentation,
+    workspace: getChrome().workspace,
+    setWorkspace: (value: WorkspaceView | ((prev: WorkspaceView) => WorkspaceView)) =>
+      setChrome("workspace", value),
+    listening: getDomain().listening,
+    call: getDomain().call,
+    terminalCall: getDomain().terminalCall,
+    tab: getDomain().tab,
+    setTab: (value: TabId) => setDomain("tab", value),
+    lines: getDomain().lines,
+    chat: getDomain().chat,
+    agentState: getDomain().agentState,
+    agentReply: getDomain().agentReply,
+    browserProgress: getDomain().browserProgress,
+    txState: getDomain().txState,
+    insights: getDomain().insights,
+    quotes: getDomain().quotes,
+    compare: getDomain().compare,
+    ptt: getDomain().ptt,
+    busy: getDomain().busy,
+    error: getDomain().error,
+    speakReplies: getDomain().speakReplies,
+    setSpeakReplies: (value: boolean | ((prev: boolean) => boolean)) =>
+      setDomain("speakReplies", value),
+    panelOpen: getChrome().panelOpen,
+    profile: getDomain().profile,
+    crmGather: getDomain().crmGather,
+    brokerQuoteNumber: getDomain().brokerQuoteNumber,
+    bots: getDomain().bots,
+    mainBotId: getDomain().mainBotId,
+    mainBot: getDomain().mainBot,
+    subBots: getDomain().subBots,
+    activeBotId: getDomain().activeBotId,
+    activeTurnId: getDomain().activeTurnId,
+    botStatuses: getDomain().botStatuses,
+    browserTabs: getDomain().browserTabs,
+    browserReveal: getDomain().browserReveal,
+    browserAgentStatus: getDomain().browserAgentStatus,
+    executors: getDomain().executors,
+    navigatorAgent: getDomain().navigatorAgent,
+    lessonCapture: getDomain().lessonCapture,
+    lessonCatalog: getDomain().lessonCatalog,
+    lessonPermissions: getDomain().lessonPermissions,
+    lessonPermissionHint: getDomain().lessonPermissionHint,
+    lessonTccAppName: getDomain().lessonTccAppName,
+    lessonAmorAppPath: getDomain().lessonAmorAppPath,
+    runningLessonId: getDomain().runningLessonId,
+    lessonTitle: getDomain().lessonTitle,
+    setLessonTitle: (value: string) => setDomain("lessonTitle", value),
+    activeLessonId: getDomain().activeLessonId,
+    lessonElapsedMs: getDomain().lessonElapsedMs,
+    lessonEventCount: getDomain().lessonEventCount,
+    lastLesson: getDomain().lastLesson,
+    lessonError: getDomain().lessonError,
+    lessonPendingUpload: getDomain().lessonPendingUpload,
+    fullAccessWarning: getDomain().fullAccessWarning,
+    consentDismissed: getDomain().consentDismissed,
+    setConsentDismissed: (value: boolean | ((prev: boolean) => boolean)) =>
+      setDomain("consentDismissed", value),
+    createBusy: getDomain().createBusy,
+    chatEndRef,
+    callActive: getDomain().callActive,
+    browserHostActive: getDomain().browserHostActive,
+    browserVisible: getDomain().browserVisible,
+    speech,
+    durationStartMs: getDomain().durationStartMs,
+    durationEndMs: getDomain().durationEndMs,
+    commandTargetBotId: getDomain().commandTargetBotId,
+    runCommand,
+    interruptAgent,
+    toggleMute,
+    hangup,
+    togglePTT,
+    dismissPostCall,
+    dismissEndedCall,
+    openPanel,
+    collapseToAvatar,
+    toggleVoice,
+    navigateHome,
+    navigateSettings,
+    navigateAgents,
+    navigateBot,
+    navigateCall,
+    navigateCalls,
+    navigateBrowser,
+    navigateLessons,
+    navigateExecutor,
+    startLesson,
+    stopLesson,
+    discardLesson,
+    addLessonMarker,
+    refreshLessons,
+    runLesson,
+    cancelLessonRun,
+    refreshLessonPermissions,
+    requestLessonPermission,
+    startLessonPermissionAppDrag,
+    showLessonPermissionAppInFinder,
     createBot,
     createSpecialistBot,
     updateBot,

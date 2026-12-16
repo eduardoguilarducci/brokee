@@ -12,8 +12,8 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-assert(toolbarCaption("Brokee") === "Brokee", "hub caption");
-assert(toolbarCaption("Brokee Navigator", { navigator: true }) === "Navigator", "nav caption");
+assert(toolbarCaption("Amor") === "Amor", "hub caption");
+assert(toolbarCaption("Amor Navigator", { navigator: true }) === "Navigator", "nav caption");
 assert(toolbarCaption("Quote Scout") === "Quoter", "quote → quoter");
 assert(toolbarCaption("Renewal Specialist") === "Renewer", "renewal → renewer");
 assert(toolbarCaption("Reviewer") === "Reviewer", "short name");
@@ -27,8 +27,8 @@ const rematched = rematchSpecialistColors(
   [
     {
       id: "hub",
-      name: "Brokee",
-      role: "Brokee hub",
+      name: "Amor",
+      role: "Amor hub",
       threadId: null,
       avatarShape: "blob",
       avatarColor: "green",
@@ -51,7 +51,7 @@ const rematched = rematchSpecialistColors(
     },
     {
       id: NAVIGATOR_ID,
-      name: "Brokee Navigator",
+      name: "Amor Navigator",
       role: "Browser",
       threadId: null,
       avatarShape: "blob",
@@ -71,7 +71,7 @@ assert(
 );
 
 const home = presentToolbarBot(rematched[0]!, { home: true });
-assert(home.variant === "face" && home.caption === "Brokee" && home.shape === "blob", "home present");
+assert(home.variant === "face" && home.caption === "Amor" && home.shape === "blob", "home present");
 const nav = presentToolbarBot(rematched[3]!);
 assert(nav.variant === "face" && nav.caption === "Navigator" && nav.shape === "cloud", "nav present");
 const scout = presentToolbarBot(rematched[2]!);

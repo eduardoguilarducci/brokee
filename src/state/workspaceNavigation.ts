@@ -4,6 +4,7 @@ export type WorkspaceView =
   | { type: "home" }
   | { type: "calls" }
   | { type: "browser"; sessionId?: string }
+  | { type: "lessons" }
   | { type: "agent"; botId: string }
   | { type: "agents" }
   | { type: "settings" }
@@ -25,6 +26,11 @@ export function callWorkspace(_sessionId?: string): WorkspaceView {
 
 export function browserWorkspace(sessionId?: string): WorkspaceView {
   return { type: "browser", sessionId };
+}
+
+/** Teach-by-demo catalog and capture controls. */
+export function lessonsWorkspace(): WorkspaceView {
+  return { type: "lessons" };
 }
 
 export function agentWorkspace(botId: string): WorkspaceView {
@@ -57,6 +63,8 @@ export function isSameWorkspace(a: WorkspaceView, b: WorkspaceView): boolean {
       return b.type === "post_call" && b.sessionId === a.sessionId;
     case "browser":
       return b.type === "browser" && b.sessionId === a.sessionId;
+    case "lessons":
+      return b.type === "lessons";
     case "agent":
       return b.type === "agent" && b.botId === a.botId;
     default: {

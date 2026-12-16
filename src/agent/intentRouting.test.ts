@@ -20,7 +20,7 @@ assert(classifyHubIntent("navigate to globo.com") === "navigation", "navigate ba
 assert(classifyHubIntent("navegue em cursor.com") === "navigation", "pt navigate bare");
 assert(classifyHubIntent("open cursor.com") === "navigation", "open bare");
 
-// Generic / knowledge questions stay on Brokee — never spawn Navigator.
+// Generic / knowledge questions stay on Amor — never spawn Navigator.
 assert(classifyHubIntent("what is the weather") === "general", "general weather");
 assert(classifyHubIntent("search for insurance quotes") === "general", "general search");
 assert(classifyHubIntent("look up renewal tips") === "general", "general look up");

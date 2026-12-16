@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { getGazeCursor, subscribeGazeCursor } from "../hotui/gazeCursor";
 
 type Point = { x: number; y: number };
 
@@ -9,7 +10,8 @@ type Options = {
   mood?: GazeMood;
 };
 
-const MAX_OFFSET_RATIO = 0.28;
+/* Thin Grok-like marks — use height so gaze still travels across the face */
+const MAX_OFFSET_RATIO = 0.42;
 const FOLLOW_EASING = 0.22;
 const THINK_BIAS_Y = -0.35;
 const ERROR_RANGE_SCALE = 0.45;
@@ -19,7 +21,7 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 function maxOffsetFor(eye: HTMLElement, mood: GazeMood): number {
-  const radius = Math.min(eye.clientWidth, eye.clientHeight) * 0.5;
+  const radius = Math.max(eye.clientWidth, eye.clientHeight) * 0.55;
   const base = radius * MAX_OFFSET_RATIO;
   return mood === "error" ? base * ERROR_RANGE_SCALE : base;
 }
@@ -49,8 +51,8 @@ function targetOffset(
 
 /**
  * Drives pupil CSS vars (--gaze-x / --gaze-y) so eyes track the pointer.
- * Uses Electron screen cursor when available so a floating companion can
- * keep looking even when the mouse is outside its tiny window.
+ * Cursor sampling is shared window-wide (see hotui/gazeCursor) so N avatars
+ * do not each hammer companion:cursor-client-point.
  */
 export function useEyeGaze(
   rootRef: RefObject<HTMLElement | null>,
@@ -67,47 +69,21 @@ export function useEyeGaze(
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (reduced.matches) return;
 
-    const eyes = Array.from(
-      root.querySelectorAll<HTMLElement>("[data-eye]"),
-    );
+    const eyes = Array.from(root.querySelectorAll<HTMLElement>("[data-eye]"));
     if (eyes.length === 0) return;
 
     root.classList.add("gazing");
 
     let raf = 0;
     let alive = true;
-    let polling = false;
-    let cursor: Point | null = null;
     const current = eyes.map(() => ({ x: 0, y: 0 }));
 
-    const onPointerMove = (e: PointerEvent) => {
-      cursor = { x: e.clientX, y: e.clientY };
-    };
-
-    const sampleElectronCursor = () => {
-      const api = window.companion;
-      if (!api?.getCursorClientPoint || polling) return;
-      polling = true;
-      void api
-        .getCursorClientPoint()
-        .then((point) => {
-          if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
-            cursor = point;
-          }
-        })
-        .catch(() => {
-          /* preload may be absent in pure browser preview */
-        })
-        .finally(() => {
-          polling = false;
-        });
-    };
-
     const apply = () => {
+      const cursor = getGazeCursor();
       if (!cursor) return;
       const m = moodRef.current;
       eyes.forEach((eye, i) => {
-        const target = targetOffset(eye, cursor!, m);
+        const target = targetOffset(eye, cursor, m);
         const cur = current[i]!;
         cur.x += (target.x - cur.x) * FOLLOW_EASING;
         cur.y += (target.y - cur.y) * FOLLOW_EASING;
@@ -118,24 +94,21 @@ export function useEyeGaze(
       });
     };
 
-    let frame = 0;
     const tick = () => {
       if (!alive) return;
-      // Poll global cursor ~every other frame; pointermove covers hover.
-      if (frame % 2 === 0) sampleElectronCursor();
-      frame += 1;
       apply();
       raf = requestAnimationFrame(tick);
     };
 
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    sampleElectronCursor();
+    const unsub = subscribeGazeCursor(() => {
+      /* sampler notifies; rAF applies easing */
+    });
     raf = requestAnimationFrame(tick);
 
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", onPointerMove);
+      unsub();
       root.classList.remove("gazing");
       for (const eye of eyes) {
         eye.style.removeProperty("--gaze-x");

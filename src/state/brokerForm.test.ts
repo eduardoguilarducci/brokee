@@ -14,7 +14,7 @@ const prompt = buildIntakeNavPrompt({
 });
 assert.ok(prompt.includes(DEMO_INTAKE_URL), "prompt includes intake url");
 assert.ok(prompt.includes("Eduardo Guilar"), "prompt includes name");
-assert.ok(/PREMISE — Brokee Navigator/i.test(prompt), "includes automation premise");
+assert.ok(/PREMISE — Amor Navigator/i.test(prompt), "includes automation premise");
 assert.ok(/≤15 seconds|15 seconds/i.test(prompt), "premise has 15s budget");
 assert.ok(/max 1 snapshot/i.test(prompt), "premise caps snapshots");
 assert.ok(/never invent/i.test(prompt), "prompt forbids inventing quote");

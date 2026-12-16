@@ -15,11 +15,11 @@ export function formatOpenBotError(raw: string): string {
     /run[`'"]?\s*codex login/i.test(msg) ||
     /codex login/i.test(msg)
   ) {
-    return "Codex auth expired (401). In a terminal run `codex login`, then restart Brokee.";
+    return "Codex auth expired (401). In a terminal run `codex login`, then restart Amor.";
   }
 
   if (lower.includes("claude") && (lower.includes("auth") || lower.includes("login"))) {
-    return "Claude auth required. Run `claude auth login`, then restart Brokee.";
+    return "Claude auth required. Run `claude auth login`, then restart Amor.";
   }
 
   if (
@@ -27,7 +27,7 @@ export function formatOpenBotError(raw: string): string {
     lower.includes("thread-store conflict") ||
     lower.includes("failed to create session")
   ) {
-    return "Codex session was locked (another Codex/ChatGPT process held the thread). Brokee will open a fresh session — try again in a moment.";
+    return "Codex session was locked (another Codex/ChatGPT process held the thread). Amor will open a fresh session — try again in a moment.";
   }
 
   return msg;

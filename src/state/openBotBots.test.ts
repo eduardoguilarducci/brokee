@@ -32,7 +32,7 @@ assert(bot?.avatarColor === "orange", "color");
 assert(tintForBotColor("orange").includes("agent-tint-orange"), "tint token");
 
 const listed = normalizeBotList([
-  { id: "main", name: "Brokee", avatarColor: "blue" },
+  { id: "main", name: "Amor", avatarColor: "blue" },
   { id: "sub", name: "Searcher", avatarColor: "green" },
   { id: "bad" },
 ]);
@@ -81,8 +81,8 @@ const occupied = occupiedAgentColors(
   [
     {
       id: "hub",
-      name: "Brokee",
-      role: "Brokee hub",
+      name: "Amor",
+      role: "Amor hub",
       threadId: null,
       avatarShape: "blob",
       avatarColor: "blue",

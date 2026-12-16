@@ -21,7 +21,7 @@ export function mergeToolbarSubAgents(
           {
             id: NAVIGATOR_ID,
             kind: "navigator" as const,
-            name: "Brokee Navigator",
+            name: "Amor Navigator",
             role: "Browser",
             status: "idle" as AgentExecStatus,
             avatarColor: NAVIGATOR_AVATAR_COLOR,

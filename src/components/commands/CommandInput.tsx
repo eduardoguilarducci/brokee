@@ -1,12 +1,11 @@
-import { Composer } from "../Composer";
+import { useComposerDraft } from "../../hotui";
 import type { WorkspaceView } from "../../state/workspaceNavigation";
+import { Composer } from "../Composer";
 
 export type CommandInputContext = WorkspaceView["type"];
 
 type Props = {
   workspaceType: CommandInputContext;
-  value: string;
-  onChange: (value: string) => void;
   onSubmit: (value: string) => void;
   busy?: boolean;
   onCancel?: () => void;
@@ -18,22 +17,24 @@ type Props = {
 };
 
 function placeholderFor(type: CommandInputContext, callActive: boolean): string {
-  if (callActive) return "Ask Brokee during the call…";
+  if (callActive) return "Ask Amor during the call…";
   switch (type) {
     case "home":
-      return "Ask Brokee anything…";
+      return "Ask Amor anything…";
     case "agent":
       return "Give additional instructions…";
     case "browser":
       return "What should I do next?";
+    case "lessons":
+      return "Ask Amor about a lesson…";
     case "settings":
-      return "Ask Brokee anything…";
+      return "Ask Amor anything…";
     case "agents":
-      return "Ask Brokee about your agents…";
+      return "Ask Amor about your agents…";
     case "calls":
-      return "Ask Brokee during the call…";
+      return "Ask Amor during the call…";
     case "post_call":
-      return "Ask Brokee about this call…";
+      return "Ask Amor about this call…";
     default: {
       const _exhaustive: never = type;
       return _exhaustive;
@@ -43,8 +44,6 @@ function placeholderFor(type: CommandInputContext, callActive: boolean): string 
 
 export function CommandInput({
   workspaceType,
-  value,
-  onChange,
   onSubmit,
   busy = false,
   onCancel,
@@ -54,6 +53,7 @@ export function CommandInput({
   callActive = false,
   autoFocus = false,
 }: Props) {
+  const [value, onChange] = useComposerDraft();
   const onCall = callActive || workspaceType === "calls";
   // Dial lives on the Calls desk — never on home.
   const showDial = false;

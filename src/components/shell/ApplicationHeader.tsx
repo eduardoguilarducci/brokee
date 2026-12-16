@@ -61,7 +61,7 @@ export function ApplicationHeader({
           <Minus aria-hidden size={16} />
         </IconButton>
         <div className="titles">
-          <div className="brand">Brokee</div>
+          <div className="brand">Amor</div>
           <div className="sub app-header-status">{statusMessage}</div>
           <ActivityStack>
             {callActive ? (

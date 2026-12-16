@@ -1,5 +1,6 @@
 import { Phone, Plus, Settings } from "lucide-react";
 import type { AgentExecStatus, OpenBotBotSummary } from "../../state/openBotBots";
+import { isLessonsId } from "../../state/executionAgents";
 import { isBrowserNavigator } from "../../state/sidebarAgents";
 import { presentToolbarBot } from "../../state/toolbarPresentation";
 import { moodFromAgent, type AvatarMood } from "../CompanionAvatar";
@@ -13,6 +14,7 @@ type Props = {
   homeSelected: boolean;
   settingsSelected: boolean;
   browserSelected: boolean;
+  lessonsSelected: boolean;
   callsSelected: boolean;
   callActive?: boolean;
   botStatuses: Record<string, AgentExecStatus>;
@@ -20,6 +22,7 @@ type Props = {
   onSelectHome: () => void;
   onSelectBot: (botId: string) => void;
   onSelectBrowser: () => void;
+  onSelectLessons: () => void;
   onSelectCalls: () => void;
   onSelectSettings: () => void;
   onCreateBot?: () => void;
@@ -33,6 +36,7 @@ export function AgentToolbar({
   homeSelected,
   settingsSelected,
   browserSelected,
+  lessonsSelected,
   callsSelected,
   callActive = false,
   botStatuses,
@@ -40,6 +44,7 @@ export function AgentToolbar({
   onSelectHome,
   onSelectBot,
   onSelectBrowser,
+  onSelectLessons,
   onSelectCalls,
   onSelectSettings,
   onCreateBot,
@@ -48,21 +53,21 @@ export function AgentToolbar({
   const homePresentation = presentToolbarBot(
     mainBot || {
       id: "main",
-      name: "Brokee",
-      role: "Brokee hub",
+      name: "Amor",
+      role: "Amor hub",
       threadId: null,
-      avatarShape: "blob",
+      avatarShape: "heart",
       avatarColor: "blue",
     },
     { home: true },
   );
 
   return (
-    <aside className="agent-toolbar no-drag" aria-label="Brokee agents">
+    <aside className="agent-toolbar no-drag" aria-label="Amor agents">
       <div className="agent-toolbar-top">
         <AgentToolbarItem
           id={mainBot?.id || "main"}
-          label="Brokee — Home"
+          label="Amor — Home"
           caption={homePresentation.caption}
           color={homePresentation.color}
           variant={homePresentation.variant}
@@ -87,15 +92,20 @@ export function AgentToolbar({
           });
           const selected = isBrowserNavigator(bot.id)
             ? browserSelected
-            : selectedBotId === bot.id &&
-              !homeSelected &&
-              !settingsSelected &&
-              !browserSelected &&
-              !callsSelected;
+            : isLessonsId(bot.id)
+              ? lessonsSelected
+              : selectedBotId === bot.id &&
+                !homeSelected &&
+                !settingsSelected &&
+                !browserSelected &&
+                !lessonsSelected &&
+                !callsSelected;
           const presentation = presentToolbarBot(bot);
           const label = isBrowserNavigator(bot.id)
             ? "Navigator — Browser"
-            : `${bot.name}${bot.role ? ` · ${bot.role}` : ""}`;
+            : isLessonsId(bot.id)
+              ? "Lessons — Teach a task"
+              : `${bot.name}${bot.role ? ` · ${bot.role}` : ""}`;
           return (
             <div key={bot.id} role="listitem">
               <AgentToolbarItem
@@ -103,7 +113,8 @@ export function AgentToolbar({
                 label={label}
                 caption={presentation.caption}
                 color={presentation.color}
-                variant="face"
+                variant={presentation.variant}
+                glyph={presentation.glyph}
                 shape={presentation.shape}
                 size="toolbar-sub"
                 mood={mood}
@@ -111,6 +122,7 @@ export function AgentToolbar({
                 selected={selected}
                 onSelect={() => {
                   if (isBrowserNavigator(bot.id)) onSelectBrowser();
+                  else if (isLessonsId(bot.id)) onSelectLessons();
                   else onSelectBot(bot.id);
                 }}
               />

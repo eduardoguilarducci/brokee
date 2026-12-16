@@ -1,0 +1,86 @@
+import type { MutableRefObject } from "react";
+import type { WorkspaceView } from "../state/workspaceNavigation";
+import type { TabId } from "../machines/presentation";
+import type { ChatTurn } from "../state/chatTurns";
+import type { BotAvatarColor, BotAvatarShape } from "../state/openBotBots";
+import type { OpenBotBotSummary } from "../state/openBotBots";
+
+/**
+ * Imperative actions written by CompanionRuntime. Components call these
+ * without subscribing to Domain/Chrome snapshots.
+ */
+export type CompanionActions = {
+  runCommand: (raw: string, targetBotId?: string | null) => Promise<void>;
+  interruptAgent: () => Promise<void>;
+  toggleMute: () => Promise<void>;
+  hangup: () => Promise<void>;
+  togglePTT: (start: boolean) => Promise<void>;
+  dismissPostCall: () => void;
+  dismissEndedCall: () => void;
+  openPanel: () => void;
+  collapseToAvatar: () => void;
+  toggleVoice: () => void;
+  navigateHome: () => void;
+  navigateSettings: () => void;
+  navigateAgents: () => void;
+  navigateBot: (botId: string) => void;
+  navigateCall: () => void;
+  navigateCalls: () => void;
+  navigateBrowser: () => void;
+  navigateLessons: () => void;
+  navigateExecutor: (id: string) => void;
+  startLesson: () => Promise<void>;
+  stopLesson: () => Promise<void>;
+  discardLesson: () => Promise<void>;
+  addLessonMarker: () => Promise<void>;
+  refreshLessons: () => Promise<void>;
+  runLesson: (lessonId: string) => Promise<void>;
+  cancelLessonRun: () => Promise<void>;
+  refreshLessonPermissions: () => Promise<void>;
+  requestLessonPermission: (kind: "screen-recording" | "accessibility") => Promise<void>;
+  startLessonPermissionAppDrag: () => void | Promise<void>;
+  showLessonPermissionAppInFinder: () => void | Promise<void>;
+  createBot: () => Promise<void>;
+  createSpecialistBot: (input: {
+    name: string;
+    role: string;
+    description: string;
+    avatarColor?: BotAvatarColor;
+    avatarShape?: BotAvatarShape;
+  }) => Promise<OpenBotBotSummary | null>;
+  updateBot: (input: {
+    botId: string;
+    name?: string;
+    role?: string;
+    description?: string;
+    avatarColor?: BotAvatarColor;
+    avatarShape?: BotAvatarShape;
+  }) => Promise<unknown>;
+  deleteBot: (botId: string) => Promise<void>;
+  pushChat: (role: ChatTurn["role"], text: string, source?: ChatTurn["source"]) => void;
+  setTab: (tab: TabId) => void;
+  setSpeakReplies: (value: boolean | ((prev: boolean) => boolean)) => void;
+  setConsentDismissed: (value: boolean | ((prev: boolean) => boolean)) => void;
+  setLessonTitle: (title: string) => void;
+  setWorkspace: (workspace: WorkspaceView | ((prev: WorkspaceView) => WorkspaceView)) => void;
+  chatEndRef: MutableRefObject<HTMLDivElement | null>;
+};
+
+const slot: { current: CompanionActions | null } = { current: null };
+
+export function setCompanionActions(actions: CompanionActions): void {
+  slot.current = actions;
+}
+
+export function getCompanionActions(): CompanionActions {
+  const actions = slot.current;
+  if (!actions) {
+    throw new Error("Companion actions not ready — CompanionRuntime must mount first.");
+  }
+  return actions;
+}
+
+/** Stable accessor for event handlers; safe after first runtime paint. */
+export function useCompanionActions(): CompanionActions {
+  return getCompanionActions();
+}

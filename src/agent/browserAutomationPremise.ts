@@ -4,7 +4,7 @@
  */
 
 export const BROWSER_AUTOMATION_PREMISE = [
-  "PREMISE — Brokee Navigator browser automation (read first, always apply):",
+  "PREMISE — Amor Navigator browser automation (read first, always apply):",
   "",
   "You are driving the embedded browser on a LIVE insurance call. Speed is mandatory.",
   "Target wall time: ≤15 seconds from first tool call to confirmation id.",
@@ -32,7 +32,7 @@ export const BROWSER_AUTOMATION_PREMISE = [
 export function withBrowserAutomationPremise(task: string): string {
   const trimmed = task.trim();
   if (!trimmed) return BROWSER_AUTOMATION_PREMISE;
-  if (/PREMISE — Brokee Navigator browser automation/i.test(trimmed)) {
+  if (/PREMISE — Amor Navigator browser automation/i.test(trimmed)) {
     return trimmed;
   }
   return `${BROWSER_AUTOMATION_PREMISE}\n\n---\n\n${trimmed}`;

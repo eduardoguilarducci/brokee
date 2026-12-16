@@ -18,10 +18,10 @@ export function ApplicationShell({
   banner,
 }: Props) {
   return (
-    <div className="shell shell-brokee">
-      <div className={`card brokee-card state-${workspace.type}`}>
-        <div className="brokee-layout">
-          <div className="brokee-main-column">
+    <div className="shell shell-amor">
+      <div className={`card amor-card state-${workspace.type}`}>
+        <div className="amor-layout">
+          <div className="amor-main-column">
             {header}
             {banner}
             <WorkspaceContainer view={workspace}>{children}</WorkspaceContainer>

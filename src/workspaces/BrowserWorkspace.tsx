@@ -1,6 +1,7 @@
-import type { ReactNode, Ref } from "react";
+import type { MutableRefObject, ReactNode } from "react";
 import { BrowserHostSlot } from "../components/BrowserHostSlot";
 import { RichMessage } from "../components/RichMessage";
+import { StreamingReplyBubble } from "../hotui/StreamingReplyBubble";
 import { AgentAvatar } from "../components/agents/AgentAvatar";
 import { visibleChatTurns } from "../state/chatVisibility";
 import type { AgentExecStatus } from "../state/openBotBots";
@@ -11,7 +12,7 @@ type Props = {
   status: AgentExecStatus;
   hostActive: boolean;
   log: ExecutionLogEntry[];
-  chatEndRef: Ref<HTMLDivElement>;
+  chatEndRef: MutableRefObject<HTMLDivElement | null>;
   composer: ReactNode;
   error?: string | null;
   /** Latest assistant narration while the embedded browser is still cold. */
@@ -24,7 +25,7 @@ function statusLine(status: AgentExecStatus, hostActive: boolean, urlHint: strin
     return "Working — waiting for the embedded browser tab…";
   }
   if (status === "failed") return "Navigator failed.";
-  if (status === "completed") return "Navigator finished — result should be on Brokee home.";
+  if (status === "completed") return "Navigator finished — result should be on Amor home.";
   return urlHint || "No browser session yet.";
 }
 
@@ -51,14 +52,14 @@ export function BrowserWorkspace({
           color="cyan"
           status={status}
           mood={status === "running" ? "thinking" : status === "failed" ? "error" : "idle"}
-          label="Brokee Navigator"
+          label="Amor Navigator"
         />
         <div className="titles">
-          <strong>Brokee Navigator</strong>
+          <strong>Amor Navigator</strong>
           <div className="sub browser-url-hint" title={statusLine(status, hostActive, urlHint)}>
             {statusLine(status, hostActive, urlHint)}
           </div>
-          <div className="sub">Reports results back to Brokee.</div>
+          <div className="sub">Reports results back to Amor.</div>
         </div>
       </div>
 
@@ -74,11 +75,16 @@ export function BrowserWorkspace({
       <div className="chat chat-compact chat-rich" aria-live="polite">
         {visibleChatTurns(log, 10).map((m) => (
           <div key={m.key} className={`bubble ${m.role === "system" ? "agent" : m.role}`}>
-            <div className="who">{m.role === "user" ? "YOU" : "BROKEE"}</div>
+            <div className="who">{m.role === "user" ? "YOU" : "AMOR"}</div>
             <RichMessage text={m.text} rich={m.role === "agent"} />
           </div>
         ))}
-        <div ref={chatEndRef} />
+        <StreamingReplyBubble who="AMOR" />
+        <div
+          ref={(node) => {
+            chatEndRef.current = node;
+          }}
+        />
       </div>
       {composer}
       {error ? <div className="err">{error}</div> : null}

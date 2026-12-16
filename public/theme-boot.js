@@ -16,4 +16,7 @@
   }
   document.documentElement.dataset.theme = resolved;
   document.documentElement.style.colorScheme = resolved;
+  // Paint a solid boot color before React so a failed mount is never a black void.
+  document.documentElement.style.background =
+    resolved === "dark" ? "#302622" : "#efe3d9";
 })();

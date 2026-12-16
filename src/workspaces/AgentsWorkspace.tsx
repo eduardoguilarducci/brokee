@@ -304,7 +304,7 @@ export function AgentsWorkspace({
                   </div>
                 </fieldset>
               ) : (
-                <p className="sub">Hub identity stays Brokee. You can edit instructions only.</p>
+                <p className="sub">Hub identity stays Amor. You can edit instructions only.</p>
               )}
 
               <div className="agents-editor-footer">

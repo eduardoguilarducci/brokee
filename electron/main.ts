@@ -6,6 +6,8 @@ import {
   screen,
 } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
+import { createWriteStream } from "node:fs";
+import { inspect } from "node:util";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -16,12 +18,94 @@ import {
   BrowserHost,
   MailboxStore,
 } from "openbot-apache/runtime";
+import { createClient } from "../src/api/client";
+import {
+  deleteLessonCloudFirst,
+  flushPendingLessonUploads,
+  putLessonCloudFirst,
+  reconcileLessonsFromCloud,
+} from "../src/state/lessonCatalogSync";
+import { LessonRecorder, readSpoolFrame } from "./lessonRecorder";
+import {
+  createFsLessonCache,
+  markLessonPending,
+  stopResultToPutInput,
+} from "./localLessonCache";
+import { listLocalLessonSummaries } from "./lessonUpload";
+import {
+  ensureAmorAppReady,
+  openMacPermissionSettings,
+  permissionsSnapshot,
+  readComputerUsePrerequisites,
+  requestMacPermission,
+  revealAmorAppInFinder,
+  startAmorAppDrag,
+  type MacPermissionId,
+} from "./macPermissions";
+import { DesktopHost } from "./desktopControl";
+import { LessonRunner } from "./lessonRunner";
+import {
+  applyLlmSettingsPatch,
+  DEFAULT_LLM_SETTINGS,
+  normalizeStoredSettings,
+  resolveEffectiveLlmConfig,
+  toLlmSettingsView,
+  type LlmSettingsPatch,
+  type LlmSettingsStored,
+} from "../src/lessons/modelSettings";
+import { NATIVE_FLOAT_BG, NATIVE_PANEL_BG } from "../src/design-system/nativeShell";
 
-const isDev = !app.isPackaged;
+// Stable product name for Dock / About / TCC hints (dev .app also sets CFBundleName).
+app.setName("Amor");
+
+// Amor.app is an Electron binary wrapper for TCC; app.isPackaged is true there even
+// while developing against this checkout. Prefer explicit renderer URL / VOICEE_DEV.
+const isDev =
+  Boolean(process.env.VOICEE_RENDERER_URL) ||
+  process.env.VOICEE_DEV === "1" ||
+  process.env.NODE_ENV === "development" ||
+  !app.isPackaged;
 // Bundled to CommonJS — Node provides __dirname in the output wrapper.
 declare const __dirname: string;
 
 const appRoot = path.resolve(__dirname, "..");
+
+if (isDev || process.env.VOICEE_REMOTE_DEBUG === "1") {
+  app.commandLine.appendSwitch(
+    "remote-debugging-port",
+    process.env.VOICEE_REMOTE_DEBUG_PORT || "9229",
+  );
+}
+
+/** Launch Services hides stdout — mirror console into a file for lesson/agent debugging. */
+function installDevMainLog(): void {
+  if (!isDev) return;
+  try {
+    const logPath = path.join(appRoot, "dist-electron", "amor-main.log");
+    const stream = createWriteStream(logPath, { flags: "a" });
+    stream.write(`\n==== Amor main ${new Date().toISOString()} ====\n`);
+    const levels = ["log", "info", "warn", "error", "debug"] as const;
+    for (const level of levels) {
+      const original = console[level].bind(console);
+      console[level] = (...args: unknown[]) => {
+        original(...args);
+        try {
+          const line = args
+            .map((arg) => (typeof arg === "string" ? arg : inspect(arg, { depth: 4 })))
+            .join(" ");
+          stream.write(`[${new Date().toISOString()}] ${level} ${line}\n`);
+        } catch {
+          // Ignore log mirror failures.
+        }
+      };
+    }
+    console.log("[companion] main log →", logPath);
+  } catch (err) {
+    console.warn("[companion] could not open main log file", err);
+  }
+}
+
+installDevMainLog();
 
 /** Load voicee-agent/.env into process.env (shell wins for preexisting keys). */
 function loadDotEnv(filePath: string): void {
@@ -53,10 +137,13 @@ const ALLOWED_IPC = new Set([
   "companion:backend-status",
   "companion:move-by",
   "companion:set-chrome",
+  "companion:set-shell",
   "companion:cursor-client-point",
   "companion:set-browser-bounds",
   "companion:get-theme",
   "companion:set-theme",
+  "companion:get-llm-settings",
+  "companion:set-llm-settings",
   "agent:get-status",
   "agent:list-bots",
   "agent:ensure-default-bot",
@@ -69,6 +156,21 @@ const ALLOWED_IPC = new Set([
   "agent:interrupt",
   "browser:open",
   "browser:read-active-text",
+  "lesson:status",
+  "lesson:start",
+  "lesson:stop",
+  "lesson:discard",
+  "lesson:marker",
+  "lesson:list",
+  "lesson:refresh",
+  "lesson:get-skill",
+  "lesson:run",
+  "lesson:cancel-run",
+  "permissions:get",
+  "permissions:request",
+  "permissions:reveal-app",
+  "permissions:show-in-finder",
+  "permissions:start-app-drag",
 ]);
 
 type ThemePreference = "light" | "dark" | "system";
@@ -80,9 +182,48 @@ let agentService: AgentService | null = null;
 let browserHost: BrowserHost | null = null;
 let defaultBotId: string | null = null;
 let themePreference: ThemePreference = "light";
+let lessonRecorder: LessonRecorder | null = null;
+let lessonRunner: LessonRunner | null = null;
+let desktopHost: DesktopHost | null = null;
+let openBotSharedRoot: string | null = null;
+let llmSettings: LlmSettingsStored = { ...DEFAULT_LLM_SETTINGS };
+
+function voiceeLessonClient() {
+  return createClient(backendURL, { apiToken });
+}
+
+function lessonCache() {
+  if (!openBotSharedRoot) {
+    throw new Error("OpenBot shared root is not ready.");
+  }
+  return createFsLessonCache(openBotSharedRoot);
+}
 
 function themeFilePath(): string {
   return path.join(app.getPath("userData"), "warm-intelligence-theme.json");
+}
+
+function llmSettingsFilePath(): string {
+  return path.join(app.getPath("userData"), "amor-llm-settings.json");
+}
+
+function loadLlmSettings(): LlmSettingsStored {
+  try {
+    const raw = readFileSync(llmSettingsFilePath(), "utf8");
+    return normalizeStoredSettings(JSON.parse(raw) as unknown);
+  } catch {
+    return { ...DEFAULT_LLM_SETTINGS };
+  }
+}
+
+function saveLlmSettings(next: LlmSettingsStored): void {
+  llmSettings = next;
+  try {
+    mkdirSync(path.dirname(llmSettingsFilePath()), { recursive: true });
+    writeFileSync(llmSettingsFilePath(), JSON.stringify(next, null, 2), "utf8");
+  } catch (err) {
+    console.warn("[llm] failed to persist settings", err);
+  }
 }
 
 function loadThemePreference(): ThemePreference {
@@ -136,16 +277,18 @@ function applyChrome(mode: "float" | "panel") {
   if (chromeMode === mode) return;
   chromeMode = mode;
   if (mode === "float") {
+    // Clear shell — rectangular shadow/fill would read as a window around the heart.
     mainWindow.setHasShadow(false);
     mainWindow.setResizable(false);
     mainWindow.setMinimumSize(120, 120);
-    mainWindow.setBackgroundColor("#00000000");
+    mainWindow.setBackgroundColor(NATIVE_FLOAT_BG);
+    mainWindow.setClosable(true);
     void browserHost?.setVisible({ visible: false });
   } else {
     mainWindow.setHasShadow(true);
     mainWindow.setResizable(true);
     mainWindow.setMinimumSize(320, 360);
-    mainWindow.setBackgroundColor("#00000000");
+    mainWindow.setBackgroundColor(NATIVE_PANEL_BG);
   }
 }
 
@@ -186,17 +329,21 @@ async function createAgentRuntime(window: BrowserWindow): Promise<void> {
   await store.initialize();
   const mailbox = new MailboxStore(userData, store.sharedRoot);
   await mailbox.initialize();
+  openBotSharedRoot = store.sharedRoot;
   browserHost = new BrowserHost(
     window,
     store.downloadsRoot,
     path.join(userData, "openbot-browser-state-v1.json"),
   );
   await browserHost.restore();
+  lessonRecorder = new LessonRecorder(store.sharedRoot);
+  desktopHost = new DesktopHost(readComputerUsePrerequisites);
+  lessonRunner = new LessonRunner(browserHost, desktopHost);
   agentService = new AgentService(
     store,
     mailbox,
     browserHost,
-    null,
+    readComputerUsePrerequisites,
     30_000,
     "codex",
     backendURL,
@@ -223,26 +370,90 @@ async function createAgentRuntime(window: BrowserWindow): Promise<void> {
     });
 }
 
+function activeWorkArea() {
+  return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+}
+
+/**
+ * Center a solid panel on the display under the cursor.
+ * Transparent Electron windows with empty/alpha content can composite as “nothing”
+ * on recent macOS — keep the shell opaque until the renderer paints.
+ */
+/** Leave room for System Settings so a file drag can land on the privacy list. */
+function parkCompanionForSettingsDrop() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const display = activeWorkArea();
+  const width = Math.min(520, Math.max(360, display.width - 520));
+  const height = Math.min(760, display.height - 48);
+  mainWindow.setAlwaysOnTop(false);
+  mainWindow.setBounds({
+    x: display.x + 12,
+    y: display.y + 24,
+    width,
+    height,
+  });
+  mainWindow.show();
+}
+
+function bringCompanionToFront(reason = "show") {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const display = activeWorkArea();
+  if (chromeMode !== "panel") {
+    applyChrome("panel");
+  }
+  const width = 650;
+  const height = Math.min(960, display.height - 48);
+  const x = display.x + Math.max(24, Math.round((display.width - width) / 2));
+  const y = display.y + Math.max(24, Math.round((display.height - height) / 2));
+  mainWindow.setMinimumSize(320, 360);
+  mainWindow.setResizable(true);
+  mainWindow.setBackgroundColor(NATIVE_PANEL_BG);
+  mainWindow.setBounds({ x, y, width, height });
+  ensureVisibleOnDisplay(mainWindow, { margin: 12, requireFull: true });
+  mainWindow.setAlwaysOnTop(false);
+  mainWindow.setAlwaysOnTop(true, "floating");
+  mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  mainWindow.setOpacity(1);
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.showInactive();
+  mainWindow.show();
+  mainWindow.moveTop();
+  mainWindow.focus();
+  if (process.platform === "darwin") {
+    app.dock?.show();
+    app.focus({ steal: true });
+    app.dock?.bounce("informational");
+  }
+  const after = mainWindow.getBounds();
+  console.log(
+    `[companion] bringToFront (${reason}) bounds=${after.x},${after.y} ${after.width}x${after.height} visible=${mainWindow.isVisible()}`,
+  );
+}
+
 function createWindow() {
-  const display = screen.getPrimaryDisplay().workArea;
-  const width = 168;
-  const height = 168;
+  const display = activeWorkArea();
+  // Frameless + transparent so float chrome can be only the Amor buddy (no native window plate).
+  const width = 650;
+  const height = Math.min(960, display.height - 48);
+  const x = display.x + Math.max(24, Math.round((display.width - width) / 2));
+  const y = display.y + Math.max(24, Math.round((display.height - height) / 2));
   mainWindow = new BrowserWindow({
     width,
     height,
-    minWidth: 120,
-    minHeight: 120,
-    x: display.x + display.width - width - 28,
-    y: display.y + 28,
+    minWidth: 320,
+    minHeight: 360,
+    x,
+    y,
     frame: false,
+    title: "Amor",
     transparent: true,
-    resizable: false,
+    resizable: true,
     alwaysOnTop: true,
     skipTaskbar: false,
-    hasShadow: false,
+    hasShadow: true,
     thickFrame: false,
-    show: false,
-    backgroundColor: "#00000000",
+    show: true,
+    backgroundColor: NATIVE_PANEL_BG,
     roundedCorners: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -253,8 +464,24 @@ function createWindow() {
     },
   });
 
-  applyChrome("float");
-  mainWindow.once("ready-to-show", () => mainWindow?.show());
+  applyChrome("panel");
+  bringCompanionToFront("create");
+  mainWindow.once("ready-to-show", () => bringCompanionToFront("ready-to-show"));
+  mainWindow.webContents.on("did-finish-load", () => {
+    const current = mainWindow?.webContents.getURL() || "";
+    console.log("[companion] did-finish-load", current);
+    // Ignore our offline error document for "success" bring-to-front spam.
+    if (!current.startsWith("data:")) {
+      bringCompanionToFront("did-finish-load");
+    }
+  });
+  mainWindow.webContents.on("console-message", (_e, level, message, line, sourceId) => {
+    const tag = level >= 2 ? "error" : level === 1 ? "warn" : "log";
+    console.log(`[renderer:${tag}] ${message} (${sourceId}:${line})`);
+  });
+  mainWindow.webContents.on("render-process-gone", (_e, details) => {
+    console.error("[companion] render-process-gone", details);
+  });
 
   mainWindow.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(permission === "media");
@@ -263,18 +490,107 @@ function createWindow() {
     return permission === "media";
   });
 
-  if (isDev) {
-    const url = process.env.VOICEE_RENDERER_URL || "http://127.0.0.1:5174";
-    void mainWindow.loadURL(url);
-  } else {
-    void mainWindow.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+  if (isDev && process.env.VOICEE_OPEN_DEVTOOLS === "1") {
+    mainWindow.webContents.openDevTools({ mode: "detach" });
   }
+
+  void loadRenderer(mainWindow);
 
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
 
   void createAgentRuntime(mainWindow);
+}
+
+function waitForHttpOk(url: string, timeoutMs: number): Promise<boolean> {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const tick = () => {
+      const req = http.get(url, (res) => {
+        res.resume();
+        if (res.statusCode && res.statusCode >= 200 && res.statusCode < 500) {
+          resolve(true);
+          return;
+        }
+        if (Date.now() - started > timeoutMs) {
+          resolve(false);
+          return;
+        }
+        setTimeout(tick, 250);
+      });
+      req.on("error", () => {
+        if (Date.now() - started > timeoutMs) {
+          resolve(false);
+          return;
+        }
+        setTimeout(tick, 250);
+      });
+    };
+    tick();
+  });
+}
+
+function rendererOfflineHtml(url: string): string {
+  const safe = url.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Amor</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: ${NATIVE_PANEL_BG}; color: CanvasText;
+      font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { padding: 28px 32px; max-width: 36rem; }
+    h1 { font-size: 22px; margin: 0 0 12px; }
+    code { background: color-mix(in srgb, CanvasText 8%, transparent); padding: 2px 6px; border-radius: 6px; }
+    ol { padding-left: 1.25rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Amor UI did not load</h1>
+    <p>The Electron shell is up, but the Vite renderer at <code>${safe}</code> is not reachable.</p>
+    <ol>
+      <li>Stop this window.</li>
+      <li>From the project folder run <code>npm run dev</code> (starts Vite + Amor together).</li>
+      <li>Do not open <code>Amor.app</code> alone from Finder — it has no UI server.</li>
+    </ol>
+  </main>
+</body>
+</html>`;
+}
+
+async function loadRenderer(win: BrowserWindow): Promise<void> {
+  if (!isDev) {
+    await win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+    return;
+  }
+  const url = process.env.VOICEE_RENDERER_URL || "http://127.0.0.1:5174";
+  console.log("[companion] waiting for renderer", url);
+  const ready = await waitForHttpOk(url, 45_000);
+  if (!ready) {
+    console.error("[companion] renderer not reachable:", url);
+    await win.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(rendererOfflineHtml(url))}`,
+    );
+    bringCompanionToFront("renderer-offline");
+    return;
+  }
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      await win.loadURL(url);
+      console.log("[companion] renderer loaded", url);
+      return;
+    } catch (err) {
+      console.warn(`[companion] load attempt ${attempt} failed`, err);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  await win.loadURL(
+    `data:text/html;charset=utf-8,${encodeURIComponent(rendererOfflineHtml(url))}`,
+  );
+  bringCompanionToFront("renderer-load-failed");
 }
 
 function waitForHealth(url: string, timeoutMs: number): Promise<boolean> {
@@ -387,30 +703,65 @@ function registerIPC() {
     return { ok, url: backendURL, spawned: !!goProc };
   });
 
-  ipcMain.handle("companion:resize", (_evt, payload: { width: number; height: number }) => {
-    if (!mainWindow || !payload) return;
-    const mode = chromeMode ?? "float";
+  function applyShellSize(
+    mode: "float" | "panel",
+    width: number,
+    height: number,
+    opts: { collapsing?: boolean } = {},
+  ) {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     const min = mode === "float" ? 120 : 320;
     const minH = mode === "float" ? 120 : 360;
-    const w = Math.max(min, Math.min(1200, Math.round(payload.width)));
-    const h = Math.max(minH, Math.min(1400, Math.round(payload.height)));
-    const [cw, ch] = mainWindow.getSize();
-    if (cw === w && ch === h) return;
-    mainWindow.setSize(w, h, false);
+    const w = Math.max(min, Math.min(1200, Math.round(width)));
+    const h = Math.max(minH, Math.min(1400, Math.round(height)));
+    const bounds = mainWindow.getBounds();
+    if (bounds.width === w && bounds.height === h && !opts.collapsing) return;
+
+    if (mode === "float" && (opts.collapsing || bounds.width > w + 48 || bounds.height > h + 48)) {
+      // Pin the buddy to the panel's top-right instead of shrinking toward top-left.
+      const x = Math.round(bounds.x + bounds.width - w - 12);
+      const y = Math.round(bounds.y + 12);
+      mainWindow.setBounds({ x, y, width: w, height: h }, false);
+    } else if (bounds.width !== w || bounds.height !== h) {
+      mainWindow.setSize(w, h, false);
+    }
+
     ensureVisibleOnDisplay(mainWindow, {
       requireFull: mode === "panel",
       margin: mode === "panel" ? 12 : 8,
     });
+  }
+
+  ipcMain.handle("companion:resize", (_evt, payload: { width: number; height: number }) => {
+    if (!mainWindow || !payload) return;
+    const mode = chromeMode ?? "float";
+    applyShellSize(mode, payload.width, payload.height);
   });
 
-  ipcMain.handle("companion:move-by", (_evt, payload: { dx: number; dy: number }) => {
-    if (!mainWindow || !payload) return;
-    const dx = Number(payload.dx) || 0;
-    const dy = Number(payload.dy) || 0;
-    if (dx === 0 && dy === 0) return;
-    const [x, y] = mainWindow.getPosition();
-    mainWindow.setPosition(Math.round(x + dx), Math.round(y + dy));
-    ensureVisibleOnDisplay(mainWindow, { requireFull: false, margin: 40 });
+  // Coalesce a burst of drag packets into one setPosition (send, not invoke).
+  const pendingMove = { dx: 0, dy: 0, scheduled: false };
+  ipcMain.on("companion:move-by", (_evt, payload: { dx?: number; dy?: number }) => {
+    if (!mainWindow || mainWindow.isDestroyed() || !payload) return;
+    pendingMove.dx += Number(payload.dx) || 0;
+    pendingMove.dy += Number(payload.dy) || 0;
+    if (pendingMove.scheduled) return;
+    pendingMove.scheduled = true;
+    setImmediate(() => {
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        pendingMove.dx = 0;
+        pendingMove.dy = 0;
+        pendingMove.scheduled = false;
+        return;
+      }
+      const dx = pendingMove.dx;
+      const dy = pendingMove.dy;
+      pendingMove.dx = 0;
+      pendingMove.dy = 0;
+      pendingMove.scheduled = false;
+      if (dx === 0 && dy === 0) return;
+      const [x, y] = mainWindow.getPosition();
+      mainWindow.setPosition(Math.round(x + dx), Math.round(y + dy), false);
+    });
   });
 
   ipcMain.handle("companion:set-chrome", (_evt, mode: "float" | "panel") => {
@@ -427,6 +778,27 @@ function registerIPC() {
       mainWindow.moveTop();
     }
   });
+
+  ipcMain.handle(
+    "companion:set-shell",
+    (
+      _evt,
+      payload: { mode: "float" | "panel"; width: number; height: number },
+    ) => {
+      if (!mainWindow || mainWindow.isDestroyed() || !payload) return;
+      if (payload.mode !== "float" && payload.mode !== "panel") return;
+      const collapsing = chromeMode === "panel" && payload.mode === "float";
+      const expanding = chromeMode === "float" && payload.mode === "panel";
+      applyChrome(payload.mode);
+      applyShellSize(payload.mode, payload.width, payload.height, { collapsing });
+      if (payload.mode === "float") {
+        if (!mainWindow.isVisible()) mainWindow.show();
+        mainWindow.moveTop();
+      } else if (expanding) {
+        ensureVisibleOnDisplay(mainWindow, { requireFull: true, margin: 12 });
+      }
+    },
+  );
 
   ipcMain.handle("companion:set-always-on-top", (_evt, enabled: boolean) => {
     mainWindow?.setAlwaysOnTop(!!enabled);
@@ -506,57 +878,73 @@ function registerIPC() {
     return themePreference;
   });
 
+  ipcMain.handle("companion:get-llm-settings", () => toLlmSettingsView(llmSettings));
+
+  ipcMain.handle("companion:set-llm-settings", (_evt, patch: LlmSettingsPatch) => {
+    const next = applyLlmSettingsPatch(llmSettings, patch || {});
+    saveLlmSettings(next);
+    return toLlmSettingsView(llmSettings);
+  });
+
   ipcMain.handle("agent:get-status", () => requireAgent().getStatus());
   ipcMain.handle("agent:list-bots", () => requireAgent().listBots());
   ipcMain.handle("agent:ensure-default-bot", async () => {
     const service = requireAgent();
     const bots = service.listBots();
-    // Prefer the existing Brokee hub by identity — createBot unshifts, so [0] is often a specialist.
+    // Prefer the existing Amor hub by identity — createBot unshifts, so [0] is often a specialist.
     let bot =
       bots.find((candidate) => {
         const name = String(candidate.name || "").trim().toLowerCase();
         const role = String(candidate.role || "").trim().toLowerCase();
-        return name === "brokee" || role === "brokee hub";
+        return (
+          name === "amor" ||
+          name === "brokee" ||
+          role === "amor hub" ||
+          role === "brokee hub"
+        );
       }) ??
       bots.find((candidate) => defaultBotId && candidate.id === defaultBotId) ??
       null;
     if (!bot) {
       bot = bots[0] ?? (await service.createBot());
     }
-    // Brokee is the OpenBot hub teammate — adopt that identity for the default/new bot only.
-    const BROKEE_DESCRIPTION =
-      "You are Brokee, the main OpenBot teammate in the Voicee companion. Answer the user directly for ordinary chat — do not ping or brief specialists unless the user asks to involve them, or you just created one. Coordinate specialist teammates only when needed for insurance call context and CRM briefs. Never claim to be Cursor or a coding IDE assistant unless asked. When the user asks to create a new agent, you MUST call openbot.create_agent (tools.openbot__create_agent) with name, role, and description, then confirm the new agent id. Never say agent creation tools are unavailable or that the current session lacks agent-management access. After creating a teammate, brief them once with openbot.send_message, then return to the user.";
+    // Amor is the OpenBot hub teammate — adopt that identity for the default/new bot only.
+    const AMOR_DESCRIPTION =
+      "You are Amor, the main OpenBot teammate in the Voicee companion. Answer the user directly for ordinary chat — do not ping or brief specialists unless the user asks to involve them, or you just created one. Coordinate specialist teammates only when needed for insurance call context and CRM briefs. Never claim to be Cursor or a coding IDE assistant unless asked. When the user asks to create a new agent, you MUST call openbot.create_agent (tools.openbot__create_agent) with name, role, and description, then confirm the new agent id. Never say agent creation tools are unavailable or that the current session lacks agent-management access. After creating a teammate, brief them once with openbot.send_message, then return to the user.";
     const botName = String(bot.name || "").trim();
     const botRole = String(bot.role || "").trim();
     const botDescription = String(bot.description || "").trim();
     const isPlaceholder =
       botName === "New agent" || botRole === "New teammate" || !botName;
-    const isBrokee =
-      botName.toLowerCase() === "brokee" || botRole.toLowerCase() === "brokee hub";
-    const isBrokeeMissingRemit = isBrokee && !botDescription;
+    const isAmor =
+      botName.toLowerCase() === "amor" ||
+      botName.toLowerCase() === "brokee" ||
+      botRole.toLowerCase() === "amor hub" ||
+      botRole.toLowerCase() === "brokee hub";
+    const isAmorMissingRemit = isAmor && !botDescription;
     // Weak older remits said "use openbot.create_agent" without the hard mandate /
     // tools.openbot__create_agent alias — refresh those so Codex stops claiming
     // "session has no agent-management access".
-    const isBrokeeStaleCreateAgentRemit =
-      isBrokee &&
+    const isAmorStaleCreateAgentRemit =
+      isAmor &&
       !/MUST call openbot\.create_agent|tools\.openbot__create_agent/i.test(
         botDescription,
       );
     // Older remits encouraged briefing specialists every turn — refresh to stop readiness spam.
-    const isBrokeeStaleBriefingRemit =
-      isBrokee &&
+    const isAmorStaleBriefingRemit =
+      isAmor &&
       !/do not ping or brief specialists unless the user asks/i.test(botDescription);
     if (
       isPlaceholder ||
-      isBrokeeMissingRemit ||
-      isBrokeeStaleCreateAgentRemit ||
-      isBrokeeStaleBriefingRemit
+      isAmorMissingRemit ||
+      isAmorStaleCreateAgentRemit ||
+      isAmorStaleBriefingRemit
     ) {
       bot = await service.updateBot({
         botId: bot.id,
-        name: "Brokee",
-        role: "Brokee hub",
-        description: BROKEE_DESCRIPTION,
+        name: "Amor",
+        role: "Amor hub",
+        description: AMOR_DESCRIPTION,
       });
     }
     defaultBotId = bot.id;
@@ -675,11 +1063,271 @@ function registerIPC() {
     return { text: typeof text === "string" ? text : "" };
   });
 
+  ipcMain.handle("lesson:status", () => {
+    return (
+      lessonRecorder?.status() ?? {
+        phase: "idle",
+        lessonId: null,
+        title: "",
+        startedAt: null,
+        eventCount: 0,
+        elapsedMs: 0,
+      }
+    );
+  });
+
+  ipcMain.handle("lesson:start", async (_evt, input?: { title?: string }) => {
+    if (!lessonRecorder) throw new Error("Lesson recorder is not ready.");
+    return lessonRecorder.start(input);
+  });
+
+  ipcMain.handle("lesson:marker", async (_evt, input?: { note?: string }) => {
+    if (!lessonRecorder) throw new Error("Lesson recorder is not ready.");
+    await lessonRecorder.addMarker(input?.note || "this value changes");
+    return lessonRecorder.status();
+  });
+
+  ipcMain.handle("lesson:stop", async () => {
+    if (!lessonRecorder) throw new Error("Lesson recorder is not ready.");
+    const stopped = await lessonRecorder.stop();
+    const cache = lessonCache();
+    const client = voiceeLessonClient();
+    const input = stopResultToPutInput(stopped);
+    const frames: Array<{ name: string; bytes: Uint8Array }> = [];
+    for (const name of stopped.frameNames) {
+      const buf = readSpoolFrame(stopped.spoolDir, name);
+      if (!buf) continue;
+      const bytes = new Uint8Array(buf.byteLength);
+      bytes.set(buf);
+      frames.push({ name, bytes });
+    }
+    try {
+      const catalog = await putLessonCloudFirst(
+        client,
+        cache,
+        stopped.lessonId,
+        input,
+        frames,
+      );
+      lessonRecorder.resetIdle();
+      return {
+        ok: true as const,
+        pending: false,
+        catalog,
+        lesson: stopped.lesson,
+        title: stopped.title,
+        lessonId: stopped.lessonId,
+      };
+    } catch (err) {
+      markLessonPending(openBotSharedRoot!, stopped);
+      const message = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false as const,
+        pending: true,
+        error: message,
+        lesson: stopped.lesson,
+        title: stopped.title,
+        lessonId: stopped.lessonId,
+        spoolDir: stopped.spoolDir,
+      };
+    }
+  });
+
+  ipcMain.handle("lesson:discard", async (_evt, input?: { lessonId?: string }) => {
+    const id = input?.lessonId || lessonRecorder?.status().lessonId;
+    if (lessonRecorder) {
+      lessonRecorder.discardLocal();
+    }
+    if (id && openBotSharedRoot) {
+      const cache = createFsLessonCache(openBotSharedRoot);
+      try {
+        await deleteLessonCloudFirst(voiceeLessonClient(), cache, id);
+      } catch {
+        await cache.deleteCached(id);
+      }
+    }
+    return { ok: true };
+  });
+
+  function mergeLessonCatalog(
+    primary: ReturnType<typeof listLocalLessonSummaries>,
+    fallback: ReturnType<typeof listLocalLessonSummaries>,
+  ) {
+    const byId = new Map(fallback.map((row) => [row.id, row]));
+    for (const row of primary) byId.set(row.id, row);
+    return [...byId.values()];
+  }
+
+  ipcMain.handle("lesson:list", async () => {
+    if (!openBotSharedRoot) {
+      return { lessons: [], source: "cache" as const };
+    }
+    const cache = createFsLessonCache(openBotSharedRoot);
+    const local = listLocalLessonSummaries(openBotSharedRoot);
+    const client = voiceeLessonClient();
+    try {
+      await flushPendingLessonUploads(client, cache);
+      const lessons = await reconcileLessonsFromCloud(client, cache);
+      return {
+        lessons: mergeLessonCatalog(lessons, local),
+        source: "hub" as const,
+      };
+    } catch {
+      return {
+        lessons: local,
+        source: "cache" as const,
+      };
+    }
+  });
+
+  ipcMain.handle("lesson:refresh", async () => {
+    if (!openBotSharedRoot) {
+      return { lessons: [], source: "cache" as const };
+    }
+    const cache = createFsLessonCache(openBotSharedRoot);
+    const local = listLocalLessonSummaries(openBotSharedRoot);
+    const client = voiceeLessonClient();
+    try {
+      await flushPendingLessonUploads(client, cache);
+      const lessons = await reconcileLessonsFromCloud(client, cache);
+      return {
+        lessons: mergeLessonCatalog(lessons, local),
+        source: "hub" as const,
+      };
+    } catch (err) {
+      return {
+        lessons: local,
+        source: "cache" as const,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  });
+
+  ipcMain.handle("lesson:get-skill", async (_evt, input?: { lessonId?: string }) => {
+    const lessonId = input?.lessonId?.trim();
+    if (!lessonId) throw new Error("lessonId is required.");
+    if (openBotSharedRoot) {
+      const skillMdPath = path.join(openBotSharedRoot, "lessons", lessonId, "skill.md");
+      if (existsSync(skillMdPath)) {
+        return {
+          lessonId,
+          skillMarkdown: readFileSync(skillMdPath, "utf8"),
+          source: "cache" as const,
+        };
+      }
+    }
+    const bundle = await voiceeLessonClient().getLesson(lessonId);
+    if (!bundle.skillMarkdown) {
+      throw new Error("This lesson has no skill yet. Record and stop a lesson first.");
+    }
+    return {
+      lessonId,
+      skillMarkdown: bundle.skillMarkdown,
+      source: "hub" as const,
+    };
+  });
+
+  ipcMain.handle("lesson:run", async (_evt, input?: { lessonId?: string }) => {
+    const lessonId = input?.lessonId?.trim();
+    if (!lessonId) throw new Error("lessonId is required.");
+    if (!lessonRunner) throw new Error("Lesson runner is not ready.");
+    const config = resolveEffectiveLlmConfig(llmSettings);
+    if (!config) {
+      throw new Error(
+        "Configure a model in Settings (API key + model id) before running a lesson.",
+      );
+    }
+    const prep = readComputerUsePrerequisites();
+    if (!prep.screenRecording || !prep.accessibility) {
+      throw new Error(
+        "Grant Screen Recording and Accessibility to Amor.app before running a lesson.",
+      );
+    }
+
+    let skillMarkdown = "";
+    if (openBotSharedRoot) {
+      const skillMdPath = path.join(openBotSharedRoot, "lessons", lessonId, "skill.md");
+      if (existsSync(skillMdPath)) {
+        skillMarkdown = readFileSync(skillMdPath, "utf8");
+      }
+    }
+    if (!skillMarkdown.trim()) {
+      const bundle = await voiceeLessonClient().getLesson(lessonId);
+      skillMarkdown = bundle.skillMarkdown || "";
+    }
+    if (!skillMarkdown.trim()) {
+      throw new Error("This lesson has no skill yet. Stop a recording to generate one.");
+    }
+
+    const result = await lessonRunner.run({
+      lessonId,
+      skillMarkdown,
+      config,
+      onProgress: (progress) => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        mainWindow.webContents.send("lesson:run-progress", progress);
+      },
+    });
+    return result;
+  });
+
+  ipcMain.handle("lesson:cancel-run", async () => {
+    lessonRunner?.cancel();
+    return { ok: true };
+  });
+
+  ipcMain.handle("permissions:get", async () => {
+    void ensureAmorAppReady(appRoot).catch((err) => {
+      console.warn("[permissions] prepare Amor.app failed", err);
+    });
+    return permissionsSnapshot();
+  });
+
+  ipcMain.handle("permissions:request", async (_evt, input?: { permission?: MacPermissionId }) => {
+    const permission = input?.permission;
+    if (permission !== "screen-recording" && permission !== "accessibility") {
+      throw new Error("Unknown permission.");
+    }
+    parkCompanionForSettingsDrop();
+    return requestMacPermission(permission, appRoot);
+  });
+
+  // Opens System Settings only (no Finder) — kept under reveal-app for API stability.
+  ipcMain.handle(
+    "permissions:reveal-app",
+    async (_evt, input?: { permission?: MacPermissionId }) => {
+      const permission =
+        input?.permission === "accessibility" ? "accessibility" : "screen-recording";
+      return openMacPermissionSettings(appRoot, permission);
+    },
+  );
+
+  ipcMain.handle("permissions:show-in-finder", async () => revealAmorAppInFinder(appRoot));
+
+  // Async on purpose. Do not move the window in this handler.
+  ipcMain.on("permissions:start-app-drag", (event) => {
+    let started = false;
+    try {
+      started = startAmorAppDrag(event.sender);
+    } catch (err) {
+      console.error("[permissions] start-app-drag failed", err);
+    }
+    if (!started) {
+      console.warn("[permissions] drag did not start — preparing Amor.app for the next try");
+      void ensureAmorAppReady(appRoot).catch((err) => {
+        console.error("[permissions] prepare Amor.app failed", err);
+      });
+    } else {
+      console.log("[permissions] dragging Amor.app");
+    }
+  });
+
   void ALLOWED_IPC;
 }
 
 app.whenReady().then(async () => {
   themePreference = loadThemePreference();
+  llmSettings = loadLlmSettings();
   registerIPC();
   const status = await ensureBackend();
   if (!status.ok) {
@@ -687,9 +1335,17 @@ app.whenReady().then(async () => {
   } else {
     console.log("Voicee backend ready", status);
   }
+  if (process.platform === "darwin") {
+    app.dock?.show();
+  }
   createWindow();
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+      return;
+    }
+    // Dock click / Cmd-tab back — float is easy to lose; always re-pin + focus.
+    bringCompanionToFront("activate");
   });
 });
 
