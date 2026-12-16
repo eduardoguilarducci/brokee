@@ -4,6 +4,8 @@ Status: draft for review · December 2026
 
 This is Amor's outcome-driven roadmap. It takes the vision in [VISION.md](./VISION.md), the five pillars in [STRATEGY.md](./STRATEGY.md) and the measurable outcomes in [OUTCOMES.md](./OUTCOMES.md), and orders the initiatives that deliver them into **Now**, **Next** and **Later**. The experiments that test each bet are in [EXPERIMENTS.md](./EXPERIMENTS.md).
 
+**First market (decided December 2026):** the United States, small and medium brokerages working auto, home and health insurance.
+
 The same roadmap is in machine-readable form in [roadmap/roadmap.json](./roadmap/roadmap.json), which is the canonical source. [roadmap/index.html](./roadmap/index.html) is the interactive board generated from it: open the file directly in any browser.
 
 ## How to read this
@@ -35,7 +37,7 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 |---|---|---|---|
 | **Outcome goal** | Know the baselines and make Amor safe to put in front of real brokers | Real brokers use Amor on real calls, and at least two of them pay | Scale what the pilot proved: more carrier sites, the follow-up loop, and taught routines |
 | **Target outcomes** | O5.1, O5.2, O5.5, O1.4, O1.5 | O5.3, O5.4, O1.1, O1.2, O2.1, O2.3, O4.1 to O4.4 | O1.1, O1.3, O2.4, O2.5, O3.1 to O3.4 |
-| **Items, by score** | D-01 (4.50), I-02 (4.35), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95) | I-03 (4.40), I-05 (4.25), I-11 (3.85), I-07 (3.85), I-08 (3.45), I-10 (2.80) | L-01 (3.75), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85) |
+| **Items, by score** | I-02 (4.35), I-13 (4.15), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-05 (4.25), I-11 (3.85), I-07 (3.85), I-08 (3.45), I-10 (2.80) | L-01 (3.75), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85) |
 | **Experiments** | E1 | E2, E3, E4, E5, E6 | Re-run on new sites as needed |
 
 ---
@@ -46,12 +48,13 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 
 **Why this goal.** Most targets in OUTCOMES.md are relative to baselines nobody has measured, and the demo intake still invents data. Until both are fixed, a pilot would produce numbers we cannot read and a risk we cannot accept.
 
-**Exit criteria.** First market confirmed; at least 5 brokers shadowed; baselines for O1.2, O1.3 and O2.2 recorded; no invented intake values; the pilot event log answers every OUTCOMES.md metric on internal calls.
+**Exit criteria.** Amor works for US brokers (US numbers, English, US intake forms); at least 5 US brokers shadowed; baselines for O1.2, O1.3 and O2.2 recorded; no invented intake values; the pilot event log answers every OUTCOMES.md metric on internal calls.
 
 | Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | D-01 Confirm the first market (decision) | 5 | O5.1, O5.2 | S | 5 | 3 | 5 | 5 | 5 | **4.50** |
-| 2 | I-02 Broker shadowing and interview kit | 5 | O5.1, O5.2, O5.5 | S | 5 | 3 | 5 | 4 | 5 | **4.35** |
+| — | ~~D-01 Confirm the first market~~ **Decided:** US, small and medium brokerages, auto, home and health | 5 | O5.1, O5.2 | — | | | | | | done |
+| 1 | I-02 Broker shadowing and interview kit | 5 | O5.1, O5.2, O5.5 | S | 5 | 3 | 5 | 4 | 5 | **4.35** |
+| 2 | I-13 Make Amor work for US brokers | 1 | O1.4, O5.3 | S–M | 4 | 4 | 4 | 5 | 4 | **4.15** |
 | 3 | I-04 Remove invented values from intake | 1 | O1.4, O4.3 | S | 3 | 4 | 4 | 5 | 5 | **3.95** |
 | 4 | I-01 Pilot event log | 5 | O1.1, O1.2, O1.5, O2.1, O2.3, O3.2, O4.1, O5.3 | M | 4 | 2 | 5 | 4 | 3 | **3.60** |
 | 5 | I-12 Competitive and channel review | 5 | O4.5, O5.5 | S | 3 | 2 | 4 | 4 | 5 | **3.30** |
@@ -99,9 +102,16 @@ I-11 ranks third by score but is a gate: it must be finished before the first pi
 
 ## Initiatives in detail
 
-### D-01 · Confirm the first market (decision)
+### D-01 · First market — decided
 
-Brazil is an inference from the code (+55 numbers, Portuguese intents), not a confirmed decision. The founder confirms or changes it. It sets the data rules for the event log, the interview pool, the carrier sites and the legal review. **Unblocks:** I-01, I-02, I-11, I-12.
+**Decision (founder, December 2026): the United States, small and medium brokerages working auto, home and health insurance.** This replaces the earlier inference, from +55 numbers and Portuguese intents in the code, that Brazil came first. What it sets:
+
+- **Interview pool (I-02):** owners, producers and account managers at small and medium US brokerages, sampled across all three lines.
+- **Quoting sites (I-05, D-02):** US carrier portals and the comparative raters many independent agencies use for auto and home; health enrollment sites for health.
+- **Data and legal rules (I-01, I-11):** US call-recording consent, insurance privacy and data-security rules, and health-data rules for the health line.
+- **Product readiness (I-13):** the code still assumes Brazil and has to change before a US pilot.
+
+**Unblocks:** I-01, I-02, I-11, I-12, I-13.
 
 ### I-01 · Pilot event log
 
@@ -111,7 +121,7 @@ Brazil is an inference from the code (+55 numbers, Portuguese intents), not a co
 
 ### I-02 · Broker shadowing and interview kit
 
-- **What:** A one-page observation sheet and interview guide covering every unknown baseline in OUTCOMES.md, plus the challenge questions C1, C4, C5 and C8 in EXPERIMENTS.md. A shared folder for notes, and an update to VISION.md's assumptions register after each round.
+- **What:** A one-page observation sheet and interview guide covering every unknown baseline in OUTCOMES.md, plus the challenge questions C1, C4, C5, C8, C9 and C10 in EXPERIMENTS.md. Recruit US brokers from small and medium agencies, with auto, home and health all represented, and record each broker's line mix and agency size. A shared folder for notes, and an update to VISION.md's assumptions register after each round.
 - **Alternative:** a survey. Faster, but self-reported minutes per quote are unreliable, and P1 is about observed time.
 - **Depends on:** D-01. Preparation takes days; the sessions take two to four weeks.
 
@@ -121,6 +131,15 @@ Brazil is an inference from the code (+55 numbers, Portuguese intents), not a co
 - **Alternatives:** wait until Navigator is reliable on real sites (slower, and risks building for sites that do not matter); a free pilot (easier to recruit, but O5.4 stays unknown).
 - **Depends on:** I-01, I-04, I-11, D-01, D-02, D-05.
 
+### I-13 · Make Amor work for US brokers
+
+- **What:** The code still assumes Brazil. Change it before any US pilot:
+  - The dialer's number normalization turns any 10- or 11-digit number into +55 ([src/agent/voiceeShortcuts.ts](../../src/agent/voiceeShortcuts.ts)), so a US number typed without +1 would dial Brazil. Default to +1 for US numbers.
+  - Phone placeholders, demo contacts and CRM fixtures use +55 numbers; replace them with US examples.
+  - English-first intents and Navigator instructions ("Submit", not "Enviar"); US date, address and currency formats.
+  - Intake fields for US auto (drivers, vehicles, VIN), home (property details) and health (household, income, plan), with driver's license numbers, Social Security numbers and health details treated as sensitive under the existing redaction rules.
+- **Depends on:** D-01 (done).
+
 ### I-04 · Remove invented values from intake
 
 - **What:** `defaultBrokerDob` derives a birth date from a hash of the customer's name ([src/state/brokerForm.ts](../../src/state/brokerForm.ts)), and the CRM simulation sends it to the Navigator form. Delete it from the intake path, leave missing fields empty and tell the broker what is missing, and add a test that fails if any intake field is not traced to call context or customer data.
@@ -128,7 +147,7 @@ Brazil is an inference from the code (+55 numbers, Portuguese intents), not a co
 ### I-05 · First real carrier site, with a recorded success rate
 
 - **What:** Replace `DEMO_INTAKE_URL` with a per-broker list of target sites, starting with the site pilot brokers quote on most. Record each run's time, outcome and field errors through I-01.
-- **Alternatives:** multi-carrier fan-out (L-01, do it second); a recorded Lesson per carrier site instead of the generic Navigator (tested by E4); carrier or comparison APIs, if I-12 finds any.
+- **Alternatives:** multi-carrier fan-out (L-01, do it second); a recorded Lesson per carrier site instead of the generic Navigator (tested by E4); comparative raters, which many US independent agencies already use to quote auto and home across several carriers from one entry, so Navigator may fill the rater once and then the carrier portal to bind (C9, checked in shadowing and I-12); carrier or rater APIs, if I-12 finds any.
 - **Depends on:** D-01, D-02, I-01, I-04. Effort is M per site, falling with each one.
 
 ### I-06 · Prove the app stays responsive during calls
@@ -157,12 +176,12 @@ Brazil is an inference from the code (+55 numbers, Portuguese intents), not a co
 
 ### I-11 · Trust checks before the pilot
 
-- **What:** An automated scan of stored captures, lesson traces and logs for passwords, payment numbers and government IDs each release; call-end reason logged so "the AI never drops a call" is measured; a review of first-market rules on call recording and personal data (for Brazil, including the LGPD, to be confirmed after D-01); a five-minute onboarding test, "show me what the agent is doing and stop it".
+- **What:** An automated scan of stored captures, lesson traces and logs for passwords, payment numbers and government IDs each release; call-end reason logged so "the AI never drops a call" is measured; a review, with counsel, of the US rules that apply: call-recording consent (some states require every party's consent, so Amor should announce recording on every call), the privacy and data-security rules for insurance producers (GLBA and state insurance data-security laws), health-data rules for the health line, and outbound calling and texting rules before L-03 sends anything to customers; a five-minute onboarding test, "show me what the agent is doing and stop it".
 - **Depends on:** D-01, I-01.
 
 ### I-12 · Competitive and channel review
 
-- **What:** Desk research on the tools brokers in the first market already use for quoting, CRM and customer messaging, and whether any carrier or comparison service offers an API to brokers. Informs C1, C4 and I-05's API alternative.
+- **What:** Desk research on the tools small and medium US brokerages already use: comparative raters for auto and home, agency management systems, health enrollment platforms, and customer messaging. Note which offer APIs or integrations to agencies. Informs C1, C4, C9 and I-05's alternatives.
 
 ### L-01 · Multi-carrier fan-out
 
@@ -180,22 +199,24 @@ Amor sends the customer the quote and next step by message for the broker, inste
 
 ## Where the repository starts from
 
-Reading the code turned up four facts that shape the items above:
+Reading the code turned up five facts that shape the items above:
 
 1. **The backend already keeps a call journal** (history, transcript, metrics, events). Call timing likely exists in the Voicee Go backend; what is missing is the Amor-side events and a place that joins them. This makes I-01 an extension, not a new system.
 2. **The backend already has a post-call insights path**, but the companion labels every result simulated. If the Go backend produces real summaries, I-08 is a wiring change.
 3. **The demo intake invents a date of birth.** Harmless in a demo, but it contradicts O1.4 and Navigator's own "never invent" rule. I-04 removes it before any pilot.
 4. **The performance refactor is mostly done; its proof is not.** I-06 adds the measurement.
+5. **The code assumes Brazil.** The dialer turns a bare 10- or 11-digit number into +55, and demo data, intents and Navigator instructions are Brazilian. With the US decided as the first market, I-13 fixes this before any pilot.
 
 ## Dependencies and sequence
 
 ```
-D-01 market ──┬─> I-02 shadowing ─────┬─> I-07 customer context ─> I-08 post-call ─> L-03 follow-up to customer
+D-01 US ✓ ────┬─> I-02 shadowing ─────┬─> I-07 customer context ─> I-08 post-call ─> L-03 follow-up to customer
               │        (E1)           │        (E2)                                  L-02 CRM API (if E2 fails)
               │                       ├─> I-10 repetitive-task baseline ──────────> I-09 Lessons loop (E6)
               │                       └─> D-02 carrier sites ─> I-05 carrier site ─> L-01 multi-carrier fan-out
               ├─> I-12 competitive review                          (E4)
-              └─> I-11 trust checks ──┐
+              ├─> I-13 US-ready ──────┤
+              └─> I-11 trust checks ──┤
 I-04 no invented values ──────────────┼─> I-03 concierge pilot (E3, E5, E6)
 I-01 pilot event log ─────────────────┤
 I-06 responsiveness ──────────────────┘
@@ -205,7 +226,7 @@ I-06 responsiveness ──────────────────┘
 
 | ID | Decision | Due | Unblocks |
 |---|---|---|---|
-| D-01 | Confirm the first market (Brazil is an inference from the code) | Now | I-01 data rules, I-02, I-11, I-12 |
+| D-01 | First market | **Decided December 2026:** US, small and medium brokerages, auto, home and health | I-01 data rules, I-02, I-11, I-12, I-13 |
 | D-02 | Name the first carrier or comparison sites | Next, after shadowing | I-05, E4 |
 | D-03 | Choose the first customer data source | Next, after shadowing | I-07, E2 |
 | D-04 | Navigator submits or stops at review | Settled by E5 in the pilot | Trust (O4.3) vs speed (O1.1) |

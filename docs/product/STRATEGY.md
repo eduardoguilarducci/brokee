@@ -8,6 +8,8 @@ The vision in one line:
 
 > Amor is the broker's AI teammate on every call: it listens, knows the customer, does the form-filling and follow-up in the background, and learns the brokerage's own routines by watching them once.
 
+**First market (decided, December 2026):** the United States, small and medium brokerages working auto, home and health insurance.
+
 A note on evidence. VISION.md found no customer evidence in the repository: no interviews, analytics or pilot results. So every pillar below is a bet, not a conclusion. Problem IDs (P1 to P7) and assumption IDs (A1 to A4) refer to the tables in VISION.md. Success signals are proposed measures to set up; they are not results.
 
 ## The five pillars at a glance
@@ -36,7 +38,7 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 
 **Strategic moves.**
 
-- Replace the demo form with the first two or three real carrier or comparison sites in the target market.
+- Replace the demo form with the first two or three real quoting sites US brokers use: carrier portals, and the comparative raters many independent agencies use for auto and home.
 - Treat call-time latency as a product feature: Navigator warm before the call connects, no UI stalls during a call.
 - Keep the conversation with the broker: Amor works quietly beside the call and never needs the broker to look away for long.
 
@@ -99,7 +101,7 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 - Keep these rules as non-negotiable invariants, checked in every release.
 - Make agent activity visible: the broker can see what each agent is doing and stop it at any time.
 - Decide, with broker input, whether Navigator asks before it submits a form (an open question in VISION.md).
-- Check local rules for call recording and personal data in the first market before any pilot.
+- Check US rules before any pilot: call-recording consent (some states require every party's consent), insurance privacy and data-security rules, and health-data rules for health lines.
 
 **How we'll know.** Zero incidents of a dropped call or leaked sensitive data; brokers in pilots leave automation switched on rather than turning it off; data safety does not come up as a reason not to install.
 
@@ -111,11 +113,11 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 
 **How it contributes to the vision.** The vision describes the product the code is aimed at, not a validated market. This pillar is how the vision becomes true rather than just built: it confirms who the customer is, which problems hurt most and which pillar deserves the next unit of effort. It also replaces demo data with real data, which Pillars 1 and 2 need anyway.
 
-**What it rests on.** Every assumption in the VISION.md register, most urgently A4/P1 (time lost re-typing), P3 (value of quoting on the call), A1 (who buys) and A2 (Brazil as first market).
+**What it rests on.** Every assumption in the VISION.md register, most urgently A4/P1 (time lost re-typing), P3 (value of quoting on the call) and A1 (who buys). A2, the first market, is now decided: the US.
 
 **Strategic moves.**
 
-- Make the market decision explicitly. Brazil is the current inference from the code; the founder should confirm or change it.
+- The market decision is made: the US, small and medium brokerages working auto, home and health. Make the product ready for it (US English, US phone numbers, US intake forms) before the pilot.
 - Run the validation plan in VISION.md: shadow 5 to 8 brokers for a morning, interview independent brokers and small-agency owners, ask about tools, hardware and repetitive tasks.
 - Run a supervised pilot with a handful of brokers on real calls, using the success signals from Pillars 1 to 4.
 - Run a competitive review of tools brokers already use in that market.
@@ -135,14 +137,14 @@ Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what
 
 ## What this strategy deliberately does not do
 
-- Serve large carrier call centers. The single-desk, one-person consent model targets independent brokers and small brokerages (A1).
+- Serve large carrier call centers. The single-desk, one-person consent model targets small and medium brokerages (A1).
 - Build many integrations at once. One real CRM or data source, and two or three carrier sites, before more.
 - Support Windows or Linux before the Mac assumption (A3) is tested.
 - Record screens continuously or keep sensitive data to "improve the AI."
 
 ## Decisions needed
 
-- Confirm the first market (Brazil or another).
+- ~~Confirm the first market.~~ Decided December 2026: the US, small and medium brokerages, auto, home and health.
 - Name the first carrier or comparison sites for Navigator.
 - Choose the first customer data source for the profile and daily priorities.
 - Decide whether Navigator confirms before submitting a form.

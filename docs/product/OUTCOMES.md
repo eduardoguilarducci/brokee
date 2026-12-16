@@ -8,7 +8,7 @@ This document gives each pillar in [STRATEGY.md](./STRATEGY.md) three to five me
 
 - **Baseline.** Marked **Known** only when the repository shows the value. Marked **⚠ Unknown** when no measurement exists, with the step that will establish it. As [VISION.md](./VISION.md) records, the repository holds no customer evidence, usage analytics or pilot results, so most baselines are unknown.
 - **Proposed target.** A starting point for discussion, not a commitment. Targets marked *relative* depend on a baseline that does not exist yet and should be re-set once it does.
-- **Measurement window.** Unless stated otherwise, targets apply to the supervised pilot described in Pillar 5: a handful of brokers on real calls in one market, over at least four weeks.
+- **Measurement window.** Unless stated otherwise, targets apply to the supervised pilot described in Pillar 5: a handful of brokers on real calls in the first market (the United States: small and medium brokerages working auto, home and health), over at least four weeks.
 - **IDs.** Outcome IDs (O1.1, O1.2 …) follow the pillar number. Problem (P1 to P7) and assumption (A1 to A4) IDs refer to VISION.md.
 
 ---
@@ -56,8 +56,8 @@ This document gives each pillar in [STRATEGY.md](./STRATEGY.md) three to five me
 
 | ID | Outcome | Metric | Baseline | Proposed target | Validation method |
 |---|---|---|---|---|---|
-| O5.1 | The roadmap rests on direct observation | Brokers shadowed or interviewed in the chosen market | Known: 0 recorded in the repository | 5 to 8 shadowed for a morning, plus 10 interviews with independent brokers and small-agency owners | Notes for each session stored with the team; count of completed sessions |
-| O5.2 | The assumptions register shrinks | Assumptions in VISION.md moved to confirmed or disproven | Known: 0 of 10 resolved | ≥ 6 of 10 resolved, including A1, A2, A4/P1 and P3 | Update VISION.md's register after each round; each change links the session that settled it |
+| O5.1 | The roadmap rests on direct observation | Brokers shadowed or interviewed in the chosen market | Known: 0 recorded in the repository | 5 to 8 US brokers shadowed for a morning, plus 10 interviews with owners and producers at small and medium brokerages, covering auto, home and health | Notes for each session stored with the team; count of completed sessions |
+| O5.2 | The assumptions register shrinks | Assumptions in VISION.md moved to confirmed or disproven | Known: 1 of 10 resolved (A2, the first market, by founder decision) | ≥ 6 of 10 resolved, including A1, A4/P1 and P3 | Update VISION.md's register after each round; each change links the session that settled it |
 | O5.3 | Real brokers use Amor on real calls | Active pilot brokers, each with ≥ 10 Amor-assisted calls per week | Known: 0. Private MVP with demo data only | 3 to 5 active pilot brokers for at least 4 consecutive weeks | Call logs per broker per week |
 | O5.4 | Someone will pay | Pilot brokers who agree to a paid plan or a signed letter of intent | Known: 0 named customers ([VISION.md](./VISION.md)) | ≥ 2 brokers or brokerages | Signed agreement or letter of intent |
 | O5.5 | Priorities follow evidence | A ranked list of problems P1 to P7 by severity and frequency, with the pillar order reviewed against it | Known: none. Pillar order is a bet | Ranked list published and pillar order confirmed or changed after the first interview round | Synthesis document from interviews; STRATEGY.md updated if the order changes |
@@ -86,7 +86,7 @@ None of these events are logged today. A minimal pilot log should record, per ca
 
 ## Decisions that affect these targets
 
-- **First market** (A2). Sets which carrier sites O1.1 to O1.4 are measured on, and the data rules for the pilot log.
+- **First market** (A2). **Decided:** the US, small and medium brokerages, auto, home and health. O1.1 to O1.4 are measured on US carrier portals or comparative raters, and the pilot log follows US recording-consent and insurance data rules. Targets may need setting per line, since auto, home and health quote differently.
 - **First carrier sites** for Navigator. O1.1's target is per site and may differ by site.
 - **First customer data source**. Determines whether O2.1 and O2.4 are measurable.
 - **Whether Navigator confirms before submitting.** A confirmation step slows O1.1 but may raise O4.3.

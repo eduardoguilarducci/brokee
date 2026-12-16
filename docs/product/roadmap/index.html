@@ -512,6 +512,9 @@
       border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); color: var(--text-secondary); background: var(--fill-muted);
     }
     .chip.kind { color: var(--color-warning); border-color: var(--color-warning-border); }
+    .chip.done { color: var(--color-success); border-color: var(--color-success-border); background: var(--color-success-bg); }
+    .card.is-done { border-color: var(--color-success-border); }
+    .market { font-size: var(--wi-text-caption); color: var(--text-primary); margin-top: var(--wi-space-1); }
     .detail { margin-top: var(--wi-space-3); border-top: var(--wi-border-width) solid var(--border-subtle); padding-top: var(--wi-space-2); font-size: var(--wi-text-caption); }
     .detail p { margin: 0 0 var(--wi-space-2); }
     .bars { display: grid; grid-template-columns: auto 1fr auto; gap: var(--wi-space-1) var(--wi-space-2); align-items: center; margin: var(--wi-space-2) 0; }
@@ -533,6 +536,7 @@
       <div>
         <h1 id="title">Amor — Roadmap</h1>
         <div class="meta" id="meta"></div>
+        <div class="market" id="market"></div>
       </div>
       <div class="controls">
         <label for="pillar">Pillar</label>
@@ -569,6 +573,7 @@
     "VISION.md",
     "STRATEGY.md",
     "OUTCOMES.md",
+    "ROADMAP.md",
     "EXPERIMENTS.md"
   ],
   "evidence_note": "The repository holds no customer evidence. Every score is a judgement from the product documents, and confidence is low by design until the Now horizon reports.",
@@ -770,7 +775,7 @@
         "O1.4",
         "O1.5"
       ],
-      "exit_criteria": "First market confirmed; at least 5 brokers shadowed; baselines for O1.2, O1.3 and O2.2 recorded; no invented intake values; pilot event log answers every OUTCOMES.md metric on internal calls."
+      "exit_criteria": "Amor works for US brokers (US numbers, English, US intake forms); at least 5 US brokers shadowed; baselines for O1.2, O1.3 and O2.2 recorded; no invented intake values; pilot event log answers every OUTCOMES.md metric on internal calls."
     },
     {
       "id": "next",
@@ -813,7 +818,7 @@
     {
       "id": "D-01",
       "kind": "decision",
-      "title": "Confirm the first market",
+      "title": "First market: United States (decided)",
       "pillar": "P5",
       "horizon": "now",
       "outcomes": [
@@ -829,11 +834,11 @@
         "ease": 5
       },
       "score": 4.5,
-      "summary": "Founder confirms or changes Brazil as the first market. It sets the data rules, carrier sites and interview pool.",
+      "summary": "Decided by the founder in December 2026: the United States, small and medium brokerages working auto, home and health insurance. It sets the interview pool, the quoting sites, the data and legal rules, and the product changes in I-13.",
       "depends_on": [],
       "experiments": [],
-      "why_this_horizon": "Blocks shadowing, trust checks, the competitive review and the event log's data rules.",
-      "status": "not started"
+      "why_this_horizon": "Decided. It unblocks shadowing, US readiness, trust checks, the competitive review and the event log's data rules.",
+      "status": "done"
     },
     {
       "id": "I-02",
@@ -855,7 +860,7 @@
         "ease": 5
       },
       "score": 4.35,
-      "summary": "Observation sheet and interview guide covering every unknown baseline and challenges C1, C4, C5, C8. Shadow 5 to 8 brokers, interview 10.",
+      "summary": "Observation sheet and interview guide covering every unknown baseline and challenges C1, C4, C5, C8, C9, C10. Shadow 5 to 8 US brokers and interview 10, across small and medium agencies and all three lines.",
       "depends_on": [
         "D-01"
       ],
@@ -863,6 +868,33 @@
         "E1"
       ],
       "why_this_horizon": "Highest score among startable items; every target in OUTCOMES.md that says relative depends on it.",
+      "status": "not started"
+    },
+    {
+      "id": "I-13",
+      "kind": "initiative",
+      "title": "Make Amor work for US brokers",
+      "pillar": "P1",
+      "horizon": "now",
+      "outcomes": [
+        "O1.4",
+        "O5.3"
+      ],
+      "effort": "S–M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 5,
+        "ease": 4
+      },
+      "score": 4.15,
+      "summary": "The dialer turns bare 10- or 11-digit numbers into +55, and demo data, intents and Navigator instructions are Brazilian. Default to +1, use US demo data, English-first intents and 'Submit', and US intake fields for auto, home and health with sensitive IDs redacted.",
+      "depends_on": [
+        "D-01"
+      ],
+      "experiments": [],
+      "why_this_horizon": "The US decision makes this a hard blocker for any US pilot; small and fully in our control.",
       "status": "not started"
     },
     {
@@ -942,7 +974,7 @@
         "ease": 5
       },
       "score": 3.3,
-      "summary": "Desk research on the quoting, CRM and messaging tools brokers in the first market use, and whether any carrier offers an API.",
+      "summary": "Desk research on the tools small and medium US brokerages use: comparative raters for auto and home, agency management systems, health enrollment platforms and messaging, and which offer APIs to agencies.",
       "depends_on": [
         "D-01"
       ],
@@ -1036,7 +1068,7 @@
         "ease": 2
       },
       "score": 4.25,
-      "summary": "Replace the demo intake URL with the site pilot brokers quote on most; record each run's time, outcome and field errors.",
+      "summary": "Replace the demo intake URL with the US quoting site pilot brokers use most: a carrier portal or a comparative rater for auto and home, or an enrollment site for health. Record each run's time, outcome and field errors.",
       "depends_on": [
         "D-01",
         "D-02",
@@ -1071,7 +1103,7 @@
         "ease": 3
       },
       "score": 3.85,
-      "summary": "Sensitive-data scan each release, call-end reason logged, first-market recording and data rules reviewed, five-minute control test at onboarding.",
+      "summary": "Sensitive-data scan each release, call-end reason logged, a review with counsel of US rules (state call-recording consent, insurance privacy and data-security rules, health-data rules, outbound calling and texting), five-minute control test at onboarding.",
       "depends_on": [
         "D-01",
         "I-01"
@@ -1290,16 +1322,18 @@
   "experiments": [
     {
       "id": "E1",
-      "question": "Where do broker conversations happen, and on what hardware?",
+      "question": "Where do US broker conversations happen, on what hardware, with which quoting tools, and in which lines?",
       "horizon": "now",
       "runs_in": "I-02",
       "tests": [
         "C1",
         "C8",
+        "C9",
+        "C10",
         "A3"
       ],
-      "decides": "Whether Amor must reach calls it does not place; whether Lessons can stay macOS-only",
-      "threshold": "Under half of customer conversations on phone calls means re-scope Pillar 1 around messages",
+      "decides": "Whether Amor must reach calls it does not place; whether Lessons can stay macOS-only; where re-typing happens; which line leads the pilot",
+      "threshold": "Under half of conversations on phone calls means re-scope Pillar 1 around messages; the pilot leads with the line with the most re-typing per quote",
       "status": "not started"
     },
     {
@@ -1366,14 +1400,17 @@
   "decisions": [
     {
       "id": "D-01",
-      "decision": "Confirm the first market (Brazil is an inference from the code)",
+      "decision": "First market: United States, small and medium brokerages, auto, home and health",
       "unblocks": [
         "I-01",
         "I-02",
         "I-11",
-        "I-12"
+        "I-12",
+        "I-13"
       ],
-      "horizon": "now"
+      "horizon": "now",
+      "status": "decided",
+      "decided": "2026-12"
     },
     {
       "id": "D-02",
@@ -1382,7 +1419,8 @@
         "I-05",
         "E4"
       ],
-      "horizon": "next"
+      "horizon": "next",
+      "status": "open"
     },
     {
       "id": "D-03",
@@ -1391,14 +1429,16 @@
         "I-07",
         "E2"
       ],
-      "horizon": "next"
+      "horizon": "next",
+      "status": "open"
     },
     {
       "id": "D-04",
       "decision": "Navigator submits or stops at review",
       "unblocks": [],
       "horizon": "next",
-      "settled_by": "E5"
+      "settled_by": "E5",
+      "status": "open"
     },
     {
       "id": "D-05",
@@ -1406,7 +1446,8 @@
       "unblocks": [
         "I-03"
       ],
-      "horizon": "next"
+      "horizon": "next",
+      "status": "open"
     }
   ],
   "not_doing": [
@@ -1414,7 +1455,18 @@
     "Windows support before E1 answers the hardware question",
     "Further performance refactoring without measurements from I-06",
     "Anything that sends call content or broker activity to a third party for analytics"
-  ]
+  ],
+  "first_market": {
+    "decision": "D-01",
+    "decided": "2026-12",
+    "country": "United States",
+    "segment": "Small and medium insurance brokerages",
+    "lines": [
+      "auto",
+      "home",
+      "health"
+    ]
+  }
 }</script>
   <script>
     const LABELS = { impact: "Impact", customer_value: "Customer value", strategic_alignment: "Alignment", confidence: "Confidence", ease: "Ease" };
@@ -1434,13 +1486,17 @@
       document.getElementById("title").textContent = data.title;
       document.getElementById("meta").textContent = `Status: ${data.status} · updated ${data.updated} · ${data.items.length} items`;
       document.getElementById("evidence").textContent = data.evidence_note;
+      const m = data.first_market;
+      document.getElementById("market").textContent = m
+        ? `First market (${m.decision}, decided ${m.decided}): ${m.country} · ${m.segment} · ${m.lines.join(", ")}`
+        : "";
 
       const board = document.getElementById("board");
       board.replaceChildren();
       for (const h of data.horizons) {
         const items = data.items
           .filter(i => i.horizon === h.id && (!pillarFilter || i.pillar === pillarFilter))
-          .sort((a, b) => b.score - a.score);
+          .sort((a, b) => (a.status === "done") === (b.status === "done") ? b.score - a.score : a.status === "done" ? -1 : 1);
         const col = el("section", { class: `col ${h.id}`, "aria-labelledby": `h-${h.id}` },
           el("div", { class: "col-head" },
             el("h2", { id: `h-${h.id}` }, h.label, el("span", { class: "tf" }, h.timeframe)),
@@ -1457,12 +1513,13 @@
             bar.firstChild.style.width = `${v * 20}%`;
             bars.append(el("span", {}, label), bar, el("span", {}, String(v)));
           }
-          const card = el("details", { class: "card" },
+          const card = el("details", { class: i.status === "done" ? "card is-done" : "card" },
             el("summary", {},
               el("div", {},
                 el("div", { class: "id" }, `${i.id} · Pillar ${i.pillar.slice(1)} · ${pillarName[i.pillar]}`),
                 el("div", { class: "title" }, i.title),
                 el("div", { class: "chips" },
+                  i.status === "done" ? el("span", { class: "chip done" }, i.kind === "decision" ? "decided" : "done") : null,
                   i.kind !== "initiative" ? el("span", { class: "chip kind" }, i.kind) : null,
                   i.condition ? el("span", { class: "chip kind" }, `if ${i.condition}`) : null,
                   el("span", { class: "chip" }, `Effort ${i.effort}`),
@@ -1491,9 +1548,9 @@
         exp.append(el("tr", {}, el("td", {}, e.id), el("td", {}, e.horizon), el("td", {}, e.runs_in), el("td", {}, e.question), el("td", {}, e.threshold), el("td", {}, e.status)));
 
       const dec = document.getElementById("decisions");
-      dec.replaceChildren(el("tr", {}, ...["ID", "Decision", "Horizon", "Unblocks"].map(t => el("th", { scope: "col" }, t))));
+      dec.replaceChildren(el("tr", {}, ...["ID", "Decision", "Status", "Horizon", "Unblocks"].map(t => el("th", { scope: "col" }, t))));
       for (const d of data.decisions)
-        dec.append(el("tr", {}, el("td", {}, d.id), el("td", {}, d.decision), el("td", {}, d.horizon),
+        dec.append(el("tr", {}, el("td", {}, d.id), el("td", {}, d.decision), el("td", {}, d.status || "open"), el("td", {}, d.horizon),
           el("td", {}, d.settled_by ? `Settled by ${d.settled_by}` : d.unblocks.join(", "))));
 
       const w = data.scoring.weights;
