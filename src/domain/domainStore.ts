@@ -20,6 +20,7 @@ import { createSelectableStore, useSelectableStore } from "../state/selectableSt
 import type { ChatTurn } from "../state/chatTurns";
 import type { CrmGatherSnapshot } from "../state/crmScrapeSimulation";
 import type { CrmLookupSnapshot } from "../crm/crmLookupState";
+import type { NewClientDraft } from "../crm/newContact";
 import {
   createLessonsAgent,
   createNavigatorAgent,
@@ -64,6 +65,8 @@ export type DomainState = {
   crmLookup: CrmLookupSnapshot | null;
   /** Which Navigator tab is in front: the broker's CRM or the agent browser. */
   navigatorTab: "crm" | "agent";
+  /** Caller not in the CRM: draft of the new client, held in Amor until the broker saves (I-21). */
+  newClient: NewClientDraft | null;
   brokerQuoteNumber: string | null;
   bots: OpenBotBotSummary[];
   mainBotId: string | null;
@@ -145,6 +148,7 @@ export const domainStore = createSelectableStore<DomainState>({
   crmGather: null,
   crmLookup: null,
   navigatorTab: "agent",
+  newClient: null,
   brokerQuoteNumber: null,
   bots: [],
   mainBotId: null,

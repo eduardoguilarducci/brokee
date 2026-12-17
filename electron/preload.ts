@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { LlmSettingsPatch, LlmSettingsView } from "../src/lessons/modelSettings";
 import type { CrmSettingsView } from "../src/crm/crmSettings";
 import type { LookupResult, LookupStep } from "../src/crm/lookupRunner";
+import type { CreateContactResult, NewContactFormResult } from "../src/crm/contactCreator";
+import type { FillValue } from "../src/crm/newContact";
 
 export type CrmLookupRequest = {
   lookupId: string;
@@ -193,6 +195,10 @@ export type VoiceeAgentAPI = {
   crmForgetRecipe: () => Promise<CrmSettingsView>;
   crmLookup: (input: CrmLookupRequest) => Promise<CrmLookupReply>;
   crmCancel: () => Promise<void>;
+  /** New client (I-21): read the CRM's New contact form (types nothing). */
+  crmNewContactForm: () => Promise<NewContactFormResult>;
+  /** New client (I-21): only after the broker pressed Save in Amor. */
+  crmCreateContact: (input: { values: FillValue[]; name: string }) => Promise<CreateContactResult>;
   /** Show the CRM view in the browser slot (true) or hand the slot back (false). */
   crmReveal: (on: boolean) => Promise<CrmSettingsView>;
   /** Adaptive navigation engine (only when Amor runs with AMOR_NAV_ENGINE=1). */
@@ -283,6 +289,8 @@ const agent: VoiceeAgentAPI = {
   crmForgetRecipe: () => ipcRenderer.invoke("crm:forget-recipe"),
   crmLookup: (input) => ipcRenderer.invoke("crm:lookup", input),
   crmCancel: () => ipcRenderer.invoke("crm:cancel"),
+  crmNewContactForm: () => ipcRenderer.invoke("crm:new-contact-form"),
+  crmCreateContact: (input) => ipcRenderer.invoke("crm:create-contact", input),
   navStart: (input) => ipcRenderer.invoke("nav:start", input),
   navCancel: (id) => ipcRenderer.invoke("nav:cancel", { id }),
   navApprove: (approvalId, ok) => ipcRenderer.invoke("nav:approve", { approvalId, ok }),

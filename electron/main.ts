@@ -44,6 +44,7 @@ import {
 } from "./macPermissions";
 import { DesktopHost } from "./desktopControl";
 import { CrmNavigator, type CrmLookupInput } from "./crmNavigator";
+import type { FillValue } from "../src/crm/newContact";
 import { NavigationService, navEngineEnabled } from "./navigationService";
 import type { NavigationRequest } from "../src/navigation/types";
 import { LessonRunner } from "./lessonRunner";
@@ -164,6 +165,8 @@ const ALLOWED_IPC = new Set([
   "crm:lookup",
   "crm:cancel",
   "crm:reveal",
+  "crm:new-contact-form",
+  "crm:create-contact",
   "nav:start",
   "nav:cancel",
   "nav:approve",
@@ -1152,6 +1155,17 @@ function registerIPC() {
     }),
   );
   ipcMain.handle("crm:cancel", () => requireCrm().cancel());
+  ipcMain.handle("crm:new-contact-form", () => requireCrm().readNewContactForm());
+  ipcMain.handle("crm:create-contact", (_evt, input: { values?: unknown; name?: unknown }) => {
+    const values = Array.isArray(input?.values)
+      ? input.values
+          .filter((v): v is { selector: string; value: string; kind: string } => Boolean(v) && typeof v.selector === "string" && typeof v.value === "string")
+          .slice(0, 60)
+          .map((v) => ({ selector: v.selector.slice(0, 300), value: v.value.slice(0, 500), kind: String(v.kind || "text") as FillValue["kind"] }))
+      : [];
+    if (values.length === 0) throw new Error("Nothing to save.");
+    return requireCrm().createContact({ values, name: String(input?.name || "").slice(0, 120) });
+  });
 
   // ——— Adaptive navigation engine (experimental, behind AMOR_NAV_ENGINE) ———
   const navHandles = new Map<string, ReturnType<NavigationService["start"]>>();

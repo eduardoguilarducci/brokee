@@ -35,6 +35,10 @@ export type CompanionActions = {
   showNavigatorTab: (tab: "crm" | "agent") => void;
   /** Show or hide the Navigator beside the call (wider window). */
   setNavigatorSide: (on: boolean) => void;
+  /** New client draft (I-21): the broker corrected or typed a field. */
+  editNewClientField: (key: string, value: string) => void;
+  /** New client draft (I-21): the broker pressed Save; only now is the CRM written. */
+  saveNewClient: () => void;
   navigateLessons: () => void;
   navigateExecutor: (id: string) => void;
   startLesson: () => Promise<void>;

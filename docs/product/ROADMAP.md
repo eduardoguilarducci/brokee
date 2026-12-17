@@ -38,7 +38,7 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 |---|---|---|---|
 | **Outcome goal** | Know the baselines and make Amor safe to put in front of real brokers | Real brokers use Amor on real calls, and at least two of them pay | Scale what the pilot proved: more carrier sites, the follow-up loop, and taught routines |
 | **Target outcomes** | O5.1, O5.2, O5.5, O1.4, O1.5 | O5.3, O5.4, O1.1, O1.2, O2.1, O2.3, O4.1 to O4.4 | O1.1, O1.3, O2.4, O2.5, O3.1 to O3.4 |
-| **Items, by score** | I-20 (4.50, first goal), I-02 (4.35), I-13 (4.15), I-19 (4.00, first goal), I-04 (3.95), I-01 (3.60), I-18 (3.45, first goal), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-16 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-17 (3.60), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85), L-05 (2.75) |
+| **Items, by score** | I-20 (4.50, first goal), I-02 (4.35), I-13 (4.15), I-19 (4.00, first goal), I-21 (4.20, after the first goal), I-04 (3.95), I-01 (3.60), I-18 (3.45, first goal), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-16 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-17 (3.60), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85), L-05 (2.75) |
 | **Experiments** | E1 | E2, E3, E4, E5, E6, E8 | E7, and re-run earlier ones on new sites as needed |
 
 ## Product areas and the first 10 brokers
@@ -53,7 +53,7 @@ For the first 10 US brokers, the focus is **Communications done really well**, a
 |---|---|---|---|
 | Account & Setup | I-19 | I-14 | — |
 | Communications | I-13, I-06 | I-16, I-17 | L-03 |
-| Navigator | I-20, I-18, I-04 | I-05, D-06, D-07, I-15 | L-01, L-04 |
+| Navigator | I-20, I-21, I-18, I-04 | I-05, D-06, D-07, I-15 | L-01, L-04 |
 | Brain | — | I-07, I-08 | L-02, I-09, L-05 |
 | Trust | — | I-11 | — |
 | Discovery & pilot | D-01, I-02, I-01, I-12 | I-03, I-10 | — |
@@ -109,6 +109,7 @@ Set by the founder on 2026-12-17: **open Amor, call a customer, see the call tra
 | 1 | I-18 A test web CRM with US demo customers | 2 | Navigator | O2.1 | S | 3 | 2 | 4 | 5 | 5 | **3.45** |
 | 2 | I-20 Find the caller in the CRM when the call starts | 2 | Navigator | O2.1, O1.1, O4.4 | M | 5 | 5 | 5 | 3 | 3 | **4.50** |
 | 3 | I-19 Connect the CRM in Settings, signed in inside Amor | 2 | Account & Setup | O2.1, O4.2 | S–M | 4 | 4 | 4 | 4 | 4 | **4.00** |
+| 4 | I-21 Register a new caller from the live call (added 2026-12-17, right after G1) | 2 | Navigator | O2.1, O1.3, O1.4, O4.4 | M | 4 | 5 | 5 | 3 | 3 | **4.20** |
 
 **Experiment in this horizon:** E1 (where conversations happen, and on what hardware), run inside I-02.
 
@@ -214,11 +215,19 @@ I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is
 - **Why:** the lookup is only repeatable once the CRM stays signed in between calls, and a broker has to be able to set it without a config file.
 - **Depends on:** D-06, D-07.
 
+### I-21 · Register a new caller from the live call
+
+- **What:** when the caller isn't in the CRM, Amor searches again by the name heard on the call before treating them as new (a miss by phone may be a spouse's or work phone). Navigator then opens the CRM's own New contact form and reads which fields it requires; nothing is hard-coded per CRM. The call screen shows those fields as a silent checklist held in Amor that ticks off as the customer says each value, with "Still missing" telling the broker what to ask. The broker can fix any value; a field nobody mentions stays blank. Save stays disabled until the required fields are filled, and only the broker's Save makes Amor fill and submit the CRM's form.
+- **Why:** "not in your CRM" was the dead end of the first goal, and it is the most common case for a small broker taking new leads. Decided in the brainstorm of 2026-12-17 (checklist during the call, the broker decides to save). Clickable prototype: [prototypes/g1-call-flow.html](./prototypes/g1-call-flow.html), outcome "New caller".
+- **Outcomes:** O2.1, O1.3, O1.4 (nothing invented), O4.4 (the broker controls the only write).
+- **Depends on:** I-20 (CRM view, page agent, name re-search), I-19.
+- **Note on I-15:** this is the first write path and a narrow exception to "Amor never presses the CRM's Save": a new contact is created only after the broker presses Save in Amor.
+
 ### I-15 · CRM autofill on the live call, in Amor's browser
 
 Settings (I-19) and the read path (I-20) were split out on 2026-12-17 for the first goal; I-15 keeps lookup on ring by replay, trigger phrases and the confirmed write path.
 
-- **What:** The broker connects their web CRM once (D-06). Amor learns how to find a customer by phone number in that CRM and saves it as a recorded workflow. When a call rings, Amor replays the lookup in a background tab, so the record is open before the broker says "let me find your record". The broker's own phrases trigger actions ("let me update your address"); Amor stages values from the transcript into the matching fields, shows numbers with the words they came from, and waits for the broker's confirm. Reading is automatic; writing is confirmed, and Amor never presses the CRM's own Save. If the CRM signs the broker out, Amor hands the tab back instead of getting stuck.
+- **What:** The broker connects their web CRM once (D-06). Amor learns how to find a customer by phone number in that CRM and saves it as a recorded workflow. When a call rings, Amor replays the lookup in a background tab, so the record is open before the broker says "let me find your record". The broker's own phrases trigger actions ("let me update your address"); Amor stages values from the transcript into the matching fields, shows numbers with the words they came from, and waits for the broker's confirm. Reading is automatic; writing is confirmed, and Amor never presses the CRM's own Save on its own (the one exception is I-21: a new client is created only after the broker presses Save in Amor). If the CRM signs the broker out, Amor hands the tab back instead of getting stuck.
 - **Why:** it is the moment Amor is built toward, and it removes re-typing (P1) in the system brokers use most, not only in carrier sites.
 - **Outcomes:** O2.1 (calls start with the real record), O1.3 (broker time saved), O1.4 (fields filled correctly, nothing invented), O4.4 (the broker sees and controls every action).
 - **Alternatives:** Freefall or Opensky driving the CRM by streaming the screen (L-04; E8 compares them); a CRM API integration (L-02, still conditional on E2); a CSV import (I-07, which stays as the fallback for brokers without a web CRM).

@@ -727,6 +727,39 @@
       "score": 4.0
     },
     {
+      "id": "I-21",
+      "kind": "initiative",
+      "title": "Register a new caller from the live call",
+      "pillar": "P2",
+      "horizon": "now",
+      "area": "navigator",
+      "outcomes": [
+        "O2.1",
+        "O1.3",
+        "O1.4",
+        "O4.4"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 5,
+        "strategic_alignment": 5,
+        "confidence": 3,
+        "ease": 3
+      },
+      "summary": "When the caller isn't in the CRM, Amor doesn't stop at \"not found\". It searches again by the name heard on the call (a miss by phone alone may be a spouse's or work phone), and only then treats the caller as new. Navigator opens the CRM's own New contact form and reads which fields it requires, so nothing is hard-coded per CRM. The call screen shows those fields as a silent checklist held in Amor: each one ticks off as the customer says it (name, line of business, ZIP, date of birth, email…) and \"Still missing\" tells the broker what to ask. The broker can fix any value. Nothing is invented: a field nobody mentions stays blank. Save stays disabled until every required field is filled, and only the broker's Save makes Amor fill and submit the CRM's form. Decided in the brainstorm of 2026-12-17; clickable prototype: docs/product/prototypes/g1-call-flow.html (New caller).",
+      "depends_on": [
+        "I-20",
+        "I-19"
+      ],
+      "experiments": [
+        "E8"
+      ],
+      "why_this_horizon": "The founder asked for it right after the first goal's lookup worked: \"not in your CRM\" was the dead end of the G1 prototype and is the most common case for a small broker taking new leads. It reuses I-20's CRM view and page agent, and it is the first, narrow, broker-confirmed write path ahead of I-15.",
+      "status": "in progress",
+      "score": 4.2
+    },
+    {
       "id": "I-15",
       "kind": "initiative",
       "title": "CRM autofill on the live call, in Amor's browser",
@@ -748,7 +781,7 @@
         "ease": 2
       },
       "score": 4.05,
-      "summary": "The moment Amor is built toward: the broker calls a customer, sees the transcript live, and the details appear in their CRM without being typed. Amor learns the CRM's find-by-phone lookup once and replays it without a model when the call rings, so the record is open before the broker asks. The broker's own phrases trigger actions; values from the transcript are staged into fields and confirmed by the broker. Reading is automatic, writing is confirmed, and Amor never presses the CRM's Save. Settings (I-19) and the read path, finding the caller on the call (I-20), were split out on 2026-12-17 for the first goal; I-15 is what remains: lookup on ring by replay, trigger phrases and the confirmed write path. Spec: docs/product/specs/onboarding-and-crm-autofill.md.",
+      "summary": "The moment Amor is built toward: the broker calls a customer, sees the transcript live, and the details appear in their CRM without being typed. Amor learns the CRM's find-by-phone lookup once and replays it without a model when the call rings, so the record is open before the broker asks. The broker's own phrases trigger actions; values from the transcript are staged into fields and confirmed by the broker. Reading is automatic, writing is confirmed, and Amor never presses the CRM's Save on its own. One exception, decided 2026-12-17 with I-21: a new client is created in the CRM only after the broker presses Save in Amor. Settings (I-19) and the read path, finding the caller on the call (I-20), were split out on 2026-12-17 for the first goal; I-15 is what remains: lookup on ring by replay, trigger phrases and the confirmed write path. Spec: docs/product/specs/onboarding-and-crm-autofill.md.",
       "depends_on": [
         "I-19",
         "I-20",
