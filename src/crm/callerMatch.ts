@@ -242,6 +242,14 @@ export type TranscriptTurn = {
 };
 
 const NAME_WORD = "[A-Z][a-zA-Z'\\-]+";
+/** Words that start ordinary short sentences ("Sounds good.", "It's fine."), never a bare name. */
+const NOT_BARE = new Set([
+  "it's", "its", "this", "that", "that's", "there", "sounds", "looks", "see", "got", "have", "nice", "talk",
+  "bye", "goodbye", "you", "we", "they", "he", "she", "i", "i'm", "me", "my", "your", "our", "what", "who",
+  "how", "why", "when", "where", "one", "two", "all", "any", "please", "excuse", "let", "let's", "can",
+  "will", "would", "could", "should", "do", "did", "does", "is", "are", "was", "were", "be", "been",
+  "street", "avenue", "road", "insurance", "policy", "auto", "home", "health", "life", "quote", "claim",
+]);
 const NOT_NAMES = new Set([
   "calling", "here", "speaking", "fine", "good", "great", "okay", "ok", "sorry", "just",
   "looking", "trying", "interested", "the", "a", "with", "from", "not", "so", "very",
@@ -286,16 +294,25 @@ export function heardCustomerName(turns: TranscriptTurn[]): { firstName?: string
   for (const turn of turns) {
     const text = turn.text || "";
     const broker = turn.direction === "TX";
-    if (!broker) {
-      for (const m of text.matchAll(
-        new RegExp(`\\b(?:[Mm]y name is|[Mm]y name's|[Tt]his is|I am|I'm|[Ii]t's|[Nn]ame is)\\s+(${NAME_WORD}(?:\\s+${NAME_WORD}){0,2})`, "g"),
-      )) {
-        consider(cleanName(m[1]));
-      }
-      for (const m of text.matchAll(new RegExp(`\\b[Ll]ast name is\\s+(${NAME_WORD})`, "g"))) {
-        consider({ lastName: m[1] });
-      }
-    } else {
+    // "It's Michael Okafor", "My name is…": usually the customer, but the same words can
+    // land on the broker's side of the transcript (shared mic, a broker repeating it).
+    // There only a full name counts, and never "This is Sam from Oak Street Insurance".
+    for (const m of text.matchAll(
+      new RegExp(`\\b(?:[Mm]y name is|[Mm]y name's|[Tt]his is|I am|I'm|[Ii]t's|[Nn]ame is)\\s+(${NAME_WORD}(?:\\s+${NAME_WORD}){0,2})([^.!?]*)`, "g"),
+    )) {
+      const n = cleanName(m[1]);
+      if (broker && (!n?.firstName || !n.lastName || /^\s*,?\s*(?:from|with|at|calling|here)\b/i.test(m[2]))) continue;
+      consider(n);
+    }
+    for (const m of text.matchAll(new RegExp(`\\b[Ll]ast name is\\s+(${NAME_WORD})`, "g"))) {
+      consider({ lastName: m[1] });
+    }
+    // A turn that is only a name: "Michael Okafor."
+    const bare = text.trim().match(new RegExp(`^(${NAME_WORD}\\s+${NAME_WORD}(?:\\s+${NAME_WORD})?)[.!]?$`));
+    if (bare && !bare[1].split(/\s+/).some((w) => NOT_BARE.has(w.toLowerCase()) || NOT_NAMES.has(w.toLowerCase()))) {
+      consider(cleanName(bare[1]));
+    }
+    if (broker) {
       for (const m of text.matchAll(
         new RegExp(`\\b(?:speaking (?:with|to)|[Ii]s this|talking (?:with|to)|[Hh]i|[Hh]ello|[Gg]ood (?:morning|afternoon|evening))\\s*,?\\s+(${NAME_WORD}(?:\\s+${NAME_WORD})?)`, "g"),
       )) {
