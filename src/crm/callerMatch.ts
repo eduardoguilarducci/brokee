@@ -73,10 +73,32 @@ function tokens(raw: string | null | undefined): string[] {
  */
 export function tokenEq(a: string, b: string): boolean {
   if (a === b) return true;
+  const na = NICKNAMES[a] ?? a;
+  const nb = NICKNAMES[b] ?? b;
+  if (na === nb) return true;
   const shorter = Math.min(a.length, b.length);
   if (shorter < 5 || a[0] !== b[0]) return false;
   return editDistance(a, b, shorter >= 8 ? 2 : 1) <= (shorter >= 8 ? 2 : 1);
 }
+
+/** Common US short forms, so "Mike Okafor" finds "Michael Okafor". */
+const NICKNAMES: Record<string, string> = Object.fromEntries(
+  (
+    [
+      ["michael", "mike mikey mick"], ["william", "will bill billy liam"], ["robert", "rob bob bobby robbie"],
+      ["richard", "rick dick rich"], ["james", "jim jimmy jamie"], ["john", "jack johnny"], ["joseph", "joe joey"],
+      ["thomas", "tom tommy"], ["christopher", "chris"], ["daniel", "dan danny"], ["matthew", "matt"],
+      ["anthony", "tony"], ["steven", "steve"], ["stephen", "steve"], ["edward", "ed eddie ted"],
+      ["kenneth", "ken kenny"], ["andrew", "andy drew"], ["benjamin", "ben benny"], ["samuel", "sam sammy"],
+      ["alexander", "alex"], ["nicholas", "nick"], ["jonathan", "jon"], ["gregory", "greg"], ["raymond", "ray"],
+      ["patricia", "pat patty trish"], ["elizabeth", "liz beth betty lizzie"], ["jennifer", "jen jenny"],
+      ["katherine", "kate katie kathy"], ["catherine", "cathy kate"], ["margaret", "maggie peggy meg"],
+      ["victoria", "vicky tori"], ["stephanie", "steph"], ["deborah", "deb debbie"], ["rebecca", "becky"],
+      ["susan", "sue susie"], ["teresa", "terry tess"], ["francisco", "paco frank"], ["francis", "frank"],
+      ["frederick", "fred"], ["eduardo", "edu"], ["guillermo", "memo"], ["jose", "pepe"], ["alejandro", "alex"],
+    ] as Array<[string, string]>
+  ).flatMap(([full, shorts]) => shorts.split(" ").map((s) => [s, full] as [string, string])),
+);
 
 /** Levenshtein distance, stopping early once it exceeds max. */
 function editDistance(a: string, b: string, max: number): number {
@@ -152,11 +174,40 @@ function dedupe(list: CrmCandidate[]): CrmCandidate[] {
   return out;
 }
 
+/**
+ * Two results are the same person when the names agree and nothing contradicts it:
+ * a CRM often lists someone twice on one screen (a search dropdown over a table).
+ */
+export function samePerson(a: CrmCandidate, b: CrmCandidate): boolean {
+  const ta = tokens(a.title);
+  const tb = tokens(b.title);
+  if (ta.length < 2 || tb.length < 2) return false;
+  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  if (!short.every((t) => long.some((u) => tokenEq(u, t)))) return false;
+  const da = a.phones.map((p) => p.replace(/\D/g, "").slice(-10));
+  const db = b.phones.map((p) => p.replace(/\D/g, "").slice(-10));
+  if (da.length > 0 && db.length > 0 && !da.some((d) => db.includes(d))) return false;
+  return true;
+}
+
+/** Keep one result per person: the best scored, and among equals one with a link. */
+function onePerPerson(ranked: ScoredCandidate[]): ScoredCandidate[] {
+  const out: ScoredCandidate[] = [];
+  for (const c of ranked) {
+    const i = out.findIndex((o) => samePerson(o, c));
+    if (i < 0) out.push(c);
+    else if (c.score === out[i].score && !out[i].href && c.href) out[i] = c;
+  }
+  return out;
+}
+
 export function decideMatch(candidates: CrmCandidate[], who: CallerIdentity): MatchDecision {
-  const ranked = dedupe(candidates)
-    .map((c) => scoreCandidate(c, who))
-    .filter((c) => c.score >= MIN_SCORE)
-    .sort((a, b) => b.score - a.score);
+  const ranked = onePerPerson(
+    dedupe(candidates)
+      .map((c) => scoreCandidate(c, who))
+      .filter((c) => c.score >= MIN_SCORE)
+      .sort((a, b) => b.score - a.score),
+  );
   if (ranked.length === 0) return { kind: "none", ranked };
 
   const best = ranked[0];

@@ -130,4 +130,18 @@ assert(normalizeCrmUrl("not a url") === null, "rejects junk");
   const e = decideMatch(withEmail, { email: "Carmen@Example.com" });
   assert(e.kind === "found" && e.basis === "email", `email match: ${e.kind}`);
 }
+{
+  // BayDesk lists Michael Okafor twice on one screen: the search dropdown and the table row.
+  const dropdown = { ref: "a", title: "Michael Okafor", text: "Michael Okafor Customer · 305-555-0109", phones: ["305-555-0109"], href: null };
+  const row = { ref: "b", title: "Michael Okafor", text: "Michael Okafor Customer Active 305-555-0109 michael.okafor@example.com Cutler Bay", phones: ["305-555-0109"], href: null };
+  const other = { ref: "c", title: "Michelle Okafor", text: "Michelle Okafor 305-555-0190", phones: ["305-555-0190"], href: null };
+  const d1 = decideMatch([dropdown, row], { firstName: "Michael", lastName: "Okafor" });
+  assert(d1.kind === "found" && d1.best.title === "Michael Okafor", `one person listed twice: ${d1.kind}`);
+  const d2 = decideMatch([dropdown, row], { firstName: "Mike", lastName: "Okafor" });
+  assert(d2.kind === "found", `nickname Mike → Michael: ${d2.kind}`);
+  const d3 = decideMatch([dropdown, row, other], { lastName: "Okafor" });
+  assert(d3.kind === "ambiguous" && d3.tied.length === 2, `two different Okafors stay a choice: ${d3.kind}`);
+  const twin = { ...row, phones: ["305-555-0199"], text: "Michael Okafor 305-555-0199" };
+  assert(decideMatch([dropdown, twin], { firstName: "Michael", lastName: "Okafor" }).kind === "ambiguous", "same name, different phones: two people");
+}
 console.log("callerMatch.test.ts OK");

@@ -111,6 +111,35 @@ const GRID = page(
   </script>`,
 );
 
+// Like BayDesk: a header search whose dropdown sits over a table that already lists
+// everyone, so one person shows up twice; dropdown results open on mousedown only.
+const DESK = page(
+  "Desk CRM",
+  `<div id="app"></div><script>
+  const people = ${JSON.stringify(PEOPLE)};
+  const fmt = d => d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6);
+  function list() {
+    document.getElementById('app').innerHTML =
+      '<header><input aria-label="Search contacts, policies and tasks" placeholder="Search contacts, policy #, tasks…"><div id="dd"></div></header>' +
+      '<table><tbody>' + people.map(p => '<tr style="cursor:pointer" data-id="'+p.id+'"><td><span class="font-medium">'+p.first+' '+p.last+'</span></td><td>Customer</td><td>'+fmt(p.phone)+'</td><td>'+p.email+'</td></tr>').join('') + '</tbody></table>';
+    const input = document.querySelector('header input');
+    input.addEventListener('input', () => {
+      const q = input.value.toLowerCase();
+      const hits = q.length < 2 ? [] : people.filter(p => (p.first+' '+p.last).toLowerCase().includes(q) || fmt(p.phone).includes(q) || p.email.includes(q));
+      document.getElementById('dd').innerHTML = hits.map(p => '<button type="button" data-id="'+p.id+'"><span class="font-medium">'+p.first+' '+p.last+'</span><span>Customer · '+fmt(p.phone)+'</span></button>').join('');
+      document.querySelectorAll('#dd button').forEach(b => b.addEventListener('mousedown', () => { location.hash = '#/contacts/'+b.dataset.id; }));
+    });
+    document.querySelectorAll('tr[data-id]').forEach(r => r.addEventListener('click', () => { location.hash = '#/contacts/'+r.dataset.id; }));
+  }
+  function show(id) {
+    const p = people.find(x => x.id === id);
+    document.getElementById('app').innerHTML = '<h1>'+p.first+' '+p.last+'</h1><dl><dt>Phone</dt><dd>'+fmt(p.phone)+'</dd><dt>Email</dt><dd>'+p.email+'</dd></dl>';
+  }
+  function route() { const m = location.hash.match(/contacts\\/(\\d+)/); if (m) show(m[1]); else list(); }
+  window.addEventListener('hashchange', route); route();
+  </script>`,
+);
+
 const LOCKED = page("Sign in", `<main><h1>Sign in</h1><form><input type="email" placeholder="Email"><input type="password"></form></main>`);
 
 async function main() {
@@ -119,6 +148,7 @@ async function main() {
     res.setHeader("content-type", "text/html");
     if (url.pathname.startsWith("/grid")) return res.end(GRID);
     if (url.pathname.startsWith("/locked")) return res.end(LOCKED);
+    if (url.pathname.startsWith("/desk")) return res.end(DESK);
     return res.end(classic(url));
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -188,6 +218,19 @@ async function main() {
     r = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055559999", firstName: "Andrea", lastName: "Smith" } });
     assert(r.status === "not_found", `new person stays not_found: ${r.status}`);
     results.push(`classic new person "Andrea Smith" → not_found in ${r.totalMs} ms`);
+
+    // Dropdown over a full table: the same person twice is one match (exact and misspelled name).
+    for (const who of [
+      { phone: "+13055559999", firstName: "Andre", lastName: "Baptiste" },
+      { phone: "+13055559999", firstName: "Andrea", lastName: "Batiste" },
+    ]) {
+      r = await findCallerInCrm(driver, { baseUrl: `${origin}/desk`, who, skipPhone: true });
+      assert(r.status === "found" && r.record.name === "Andre Baptiste", `desk ${who.firstName}: ${r.status} ${JSON.stringify((r as { candidates?: unknown }).candidates ?? "")}`);
+      results.push(`desk (dropdown over table) "${who.firstName} ${who.lastName}" → ${r.record.name} in ${r.totalMs} ms`);
+    }
+    r = await findCallerInCrm(driver, { baseUrl: `${origin}/desk`, who: { phone: "+13055550104" } });
+    assert(r.status === "found" && r.record.name === "Carmen Delgado", `desk phone: ${r.status}`);
+    results.push(`desk phone → ${r.record.name} in ${r.totalMs} ms`);
 
     // Unknown number, no name.
     r = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055559999" } });
