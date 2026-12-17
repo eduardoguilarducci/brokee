@@ -3,21 +3,17 @@ type Props = {
   label?: string;
 };
 
-export function ListeningBar({ active, label = "Listening…" }: Props) {
-  if (!active) return null;
-
+/** Under the transcript, as in the Goal 1 prototype: four bars and what Amor hears. */
+export function ListeningBar({ active, label = "Listening · both sides" }: Props) {
   return (
-    <div className="listening-bar no-drag" role="status" aria-live="polite">
-      <span className="listening-bar-label">{label}</span>
-      <div className="listening-waveform" aria-hidden>
+    <div className={`listen-bar no-drag${active ? " is-live" : ""}`} role="status" aria-live="polite">
+      <span className="listen-bars" aria-hidden>
         <i />
         <i />
         <i />
         <i />
-        <i />
-        <i />
-        <i />
-      </div>
+      </span>
+      <span>{label}</span>
     </div>
   );
 }

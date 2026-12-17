@@ -8,7 +8,7 @@ type Props = {
   toolbar: ReactNode;
   children: ReactNode;
   banner?: ReactNode;
-  /** Shown beside the main column (Navigator during a call). */
+  /** Shown right of the toolbar, like the Goal 1 prototype (Amor's browser during a call). */
   side?: ReactNode;
 };
 
@@ -29,8 +29,8 @@ export function ApplicationShell({
             {banner}
             <WorkspaceContainer view={workspace}>{children}</WorkspaceContainer>
           </div>
-          {side}
           {toolbar}
+          {side}
         </div>
       </div>
     </div>

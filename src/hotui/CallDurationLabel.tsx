@@ -10,6 +10,8 @@ type Props = {
   ticking: boolean;
   placeholder?: string;
   className?: string;
+  /** Two-digit minutes ("00:07"), as the call card shows the clock. */
+  clock?: boolean;
 };
 
 /**
@@ -22,6 +24,7 @@ export function CallDurationLabel({
   ticking,
   placeholder = "0:00",
   className,
+  clock = false,
 }: Props) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -37,6 +40,7 @@ export function CallDurationLabel({
   }
 
   const end = endMs != null ? endMs : now;
-  const label = formatDuration(Math.max(0, end - startMs));
+  const raw = formatDuration(Math.max(0, end - startMs));
+  const label = clock ? raw.padStart(5, "0") : raw;
   return <span className={className}>{label}</span>;
 }

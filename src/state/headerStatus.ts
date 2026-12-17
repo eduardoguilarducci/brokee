@@ -11,7 +11,7 @@ export type HeaderStatusInput = {
 
 export function headerStatusMessage(input: HeaderStatusInput): string {
   if (input.backendOK === false) return "Connection unavailable.";
-  if (input.callActive) return "On a call.";
+  if (input.callActive) return "On a call";
   if (input.waitingApproval) return "Waiting for approval.";
   if (input.browserNavigating) return "Navigating.";
   if (input.busy) return "Working in the background.";

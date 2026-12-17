@@ -152,6 +152,7 @@ const HeaderBound = memo(function HeaderBound() {
       mediaStatus={mediaStatus}
       audioAdapter={audioAdapter}
       callActive={callActive}
+      showCallChip={workspaceType !== "calls"}
       listening={listening}
       busy={showMainBusy}
       activeTurnId={activeTurnId}
@@ -347,6 +348,8 @@ const CallsPane = memo(function CallsPane() {
       startMs={durationStartMs}
       endMs={durationEndMs}
       ticking={call?.state === "ESTABLISHED"}
+      placeholder="00:00"
+      clock
     />
   );
 

@@ -127,6 +127,13 @@ export function profileFromResult(phone: string, r: LookupResult): CustomerProfi
   ].filter(Boolean);
   const status = field(/^status$/i);
   const type = field(/^type$|^lines?$|line of business|^lob$/i);
+  const city = field(/^(city|location|town)$/i) ?? cityFromAddress(rec.address);
+  const since = field(/since|^created( on)?$|^customer date$/i);
+  const summary = [city, since ? `client since ${since}` : null, type].filter(Boolean).join(" · ");
+  const shown = /^(name|full name|first name|last name|phone|mobile|e-?mail|type|lines?|line of business|lob|status|city|location|town|address|street|date of birth|dob|birthday)$|note|since|^created/i;
+  const policyLike = /polic|renew|coverage|premium|carrier|vehicle|auto|home|life|quote/i;
+  const rest = rec.fields.filter((f) => f.value.trim() && !shown.test(f.label.trim()));
+  const crmFields = [...rest.filter((f) => policyLike.test(f.label)), ...rest.filter((f) => !policyLike.test(f.label))].slice(0, 4);
   return {
     contactId: rec.url,
     phoneNumber: rec.phone ? formatUsPhone(rec.phone) : phone,
@@ -135,8 +142,20 @@ export function profileFromResult(phone: string, r: LookupResult): CustomerProfi
     loadState: "known",
     recordUrl: rec.url,
     notes: notes.length ? notes.join(" · ") : null,
+    crmSummary: summary || null,
+    crmFields,
+    crmNote: field(/most recent note|^notes?$/i),
     pendingActions: status ? [] : null,
   };
+}
+
+/** "Homestead, FL" from "204 Sample St, Homestead, FL 33030"; null when the address has no city part. */
+function cityFromAddress(address: string | null): string | null {
+  if (!address) return null;
+  const parts = address.split(",").map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 3) return null;
+  const state = parts[parts.length - 1].replace(/\s*\d{5}(-\d{4})?$/, "");
+  return state ? `${parts[parts.length - 2]}, ${state}` : parts[parts.length - 2];
 }
 
 /** One line for the Navigator log, with per-step timings (E8 speed evidence). */

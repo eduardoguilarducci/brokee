@@ -1,10 +1,10 @@
-import { Phone, PhoneCall } from "lucide-react";
+import { Phone } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { CallView, CustomerProfile, InsightsSnapshot, Quote, QuoteCompare } from "../api/client";
 import { normalizeE164 } from "../agent/voiceeShortcuts";
 import { CallWorkspace } from "../components/CallWorkspace";
 import type { TranscriptLine } from "../components/LiveTranscript";
-import { Button } from "../components/ui";
+import { displayPhone } from "../components/CallHeader";
 import type { TabId } from "../machines/presentation";
 import type { CrmGatherSnapshot } from "../state/crmScrapeSimulation";
 import { DEMO_RECENT_CONTACTS, type RecentContact } from "../state/recentContacts";
@@ -137,77 +137,70 @@ function CallsDialer({
     setDial("");
   }
 
+  const willDial = normalized ? displayPhone(normalized) : null;
+
   return (
     <div className="calls-workspace no-drag">
-      <header className="calls-workspace-header">
-        <div className="calls-workspace-title-row">
-          <span className="calls-workspace-icon" aria-hidden>
-            <Phone size={18} />
-          </span>
-          <div>
-            <h1 className="calls-workspace-title">Calls</h1>
-            <p className="sub">Dial via SIP · transcription lands here during the call.</p>
-          </div>
+      <form className="dialer" onSubmit={submit} aria-label="New call">
+        <div className="dialer-section">New call</div>
+        <label className="dialer-label" htmlFor="calls-dial-input">
+          Phone number
+        </label>
+        <input
+          id="calls-dial-input"
+          ref={inputRef}
+          className="dialer-input"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={dial}
+          onChange={(e) => setDial(e.target.value)}
+          placeholder="(512) 555-0142"
+          disabled={busy}
+        />
+        <div className="dialer-norm" aria-live="polite">
+          {willDial ? (
+            <>
+              Will dial <b>{willDial}</b>
+              {normalized?.startsWith("+1") ? " (US)" : null}.
+            </>
+          ) : (
+            "Type a US number. Amor adds +1."
+          )}
         </div>
-      </header>
+        <button type="submit" className="dialer-call" disabled={busy || !normalized}>
+          <Phone aria-hidden size={16} />
+          Call
+        </button>
+        <p className="dialer-hint">Amor does everything after the Call button: it finds the caller in your CRM while the phone rings.</p>
+      </form>
 
-      <section className="calls-dial-panel" aria-label="New number">
-        <form className="calls-dial-form" onSubmit={submit}>
-          <label className="calls-dial-label" htmlFor="calls-dial-input">
-            Phone number
-          </label>
-          <div className="calls-dial-row">
-            <input
-              id="calls-dial-input"
-              ref={inputRef}
-              className="input calls-dial-input"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={dial}
-              onChange={(e) => setDial(e.target.value)}
-              placeholder="US number — e.g. (512) 555-0142"
-              disabled={busy}
-              aria-label="Phone number to dial"
-            />
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={busy || !normalized}
-              title="Place SIP call"
-            >
-              <PhoneCall aria-hidden size={16} />
-              Call
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      <section className="calls-recent" aria-label="Recent customers">
-        <h2 className="home-section-title">Recent customers</h2>
-        <ul className="calls-recent-list">
-          {contacts.map((c) => (
-            <li key={c.id} className="calls-recent-item">
-              <div className="calls-recent-identity">
-                <div className="calls-recent-name">{c.name}</div>
-                <div className="sub calls-recent-meta">
-                  {c.company} · <span className="calls-recent-phone">{c.phone}</span>
-                </div>
-              </div>
-              <Button
-                variant="primary"
-                type="button"
-                disabled={busy}
-                title={`Call ${c.name}`}
-                onClick={() => onDial(c.phone)}
-              >
-                <Phone aria-hidden size={14} />
-                Dial
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {contacts.length > 0 ? (
+        <section className="calls-recent" aria-label="Recent">
+          <div className="dialer-section">Recent</div>
+          <ul className="calls-recent-list">
+            {contacts.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className="calls-recent-row"
+                  disabled={busy}
+                  title={`Call ${c.name}`}
+                  onClick={() => onDial(c.phone)}
+                >
+                  <span className="calls-recent-identity">
+                    <span className="calls-recent-name">{c.name}</span>
+                    <span className="calls-recent-meta">
+                      {c.company} · <span className="calls-recent-phone">{displayPhone(c.phone)}</span>
+                    </span>
+                  </span>
+                  <Phone aria-hidden size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {error ? <div className="err">{error}</div> : null}
     </div>

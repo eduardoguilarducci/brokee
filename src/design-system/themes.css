@@ -158,6 +158,17 @@
   --call-control-size: 64px;
   --call-end-size: 56px;
   --call-avatar-size: 44px;
+  /* Goal 1 call screen (docs/product/prototypes/g1-call-flow.html) */
+  --call-nav-bg: var(--wi-soft-teal);
+  --call-nav-fg: var(--wi-ink);
+  --call-nav-blob: var(--wi-teal);
+  --call-nav-halo: rgba(15, 156, 138, 0.18);
+  --call-found-bg: var(--wi-soft-blue);
+  --call-found-fg: var(--wi-deep-blue);
+  --call-you-bg: var(--wi-soft-blue);
+  --call-listen-bar: var(--wi-amor-rose);
+  --call-end-bg: var(--wi-danger);
+  --call-end-bg-hover: var(--wi-danger-strong);
   --badge-radius: var(--wi-radius-sm);
   --status-dot-size: 8px;
 
@@ -296,4 +307,15 @@
 
   --palette-command-bg: var(--bg-elevated);
   --palette-command-border: var(--border-default);
+
+  --call-nav-bg: rgba(15, 156, 138, 0.16);
+  --call-nav-fg: var(--text-primary);
+  --call-nav-blob: var(--wi-teal);
+  --call-nav-halo: rgba(15, 156, 138, 0.28);
+  --call-found-bg: var(--wi-dark-blue-surface);
+  --call-found-fg: #7aa0ff;
+  --call-you-bg: var(--wi-dark-blue-surface);
+  --call-listen-bar: var(--wi-amor-rose-soft);
+  --call-end-bg: var(--wi-danger);
+  --call-end-bg-hover: var(--wi-danger-strong);
 }
