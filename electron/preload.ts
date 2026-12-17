@@ -1,5 +1,17 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { LlmSettingsPatch, LlmSettingsView } from "../src/lessons/modelSettings";
+import type { CrmSettingsView } from "../src/crm/crmSettings";
+import type { LookupResult, LookupStep } from "../src/crm/lookupRunner";
+
+export type CrmLookupRequest = {
+  lookupId: string;
+  phone?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  openRecord?: boolean;
+};
+export type CrmLookupReply = LookupResult & { lookupId: string; crmUrl: string };
+export type CrmProgress = { lookupId: string; steps: LookupStep[]; elapsedMs: number };
 
 export type CompanionChrome = "float" | "panel";
 export type CursorClientPoint = { x: number; y: number };
@@ -174,6 +186,16 @@ export type VoiceeAgentAPI = {
     screenCaptureProbeOk: boolean;
   }>;
   startPermissionAppDrag: () => void;
+  /** Broker's web CRM: address, connection, caller lookup (Goal 1). */
+  crmGetSettings: () => Promise<CrmSettingsView>;
+  crmSetUrl: (url: string) => Promise<CrmSettingsView>;
+  crmForgetRecipe: () => Promise<CrmSettingsView>;
+  crmLookup: (input: CrmLookupRequest) => Promise<CrmLookupReply>;
+  crmCancel: () => Promise<void>;
+  /** Show the CRM view in the browser slot (true) or hand the slot back (false). */
+  crmReveal: (on: boolean) => Promise<CrmSettingsView>;
+  onCrmProgress: (listener: (progress: CrmProgress) => void) => () => void;
+  onCrmStatus: (listener: (status: CrmSettingsView) => void) => () => void;
 };
 
 const companion: CompanionAPI = {
@@ -247,6 +269,22 @@ const agent: VoiceeAgentAPI = {
     // Official Electron pattern: async send during dragstart. sendSync blocks the
     // renderer and macOS cancels the file drag before it can leave the window.
     ipcRenderer.send("permissions:start-app-drag");
+  },
+  crmGetSettings: () => ipcRenderer.invoke("crm:get-settings"),
+  crmSetUrl: (url) => ipcRenderer.invoke("crm:set-url", { url }),
+  crmForgetRecipe: () => ipcRenderer.invoke("crm:forget-recipe"),
+  crmLookup: (input) => ipcRenderer.invoke("crm:lookup", input),
+  crmCancel: () => ipcRenderer.invoke("crm:cancel"),
+  crmReveal: (on) => ipcRenderer.invoke("crm:reveal", { on }),
+  onCrmProgress: (listener) => {
+    const handler = (_: Electron.IpcRendererEvent, progress: CrmProgress) => listener(progress);
+    ipcRenderer.on("crm:progress", handler);
+    return () => ipcRenderer.removeListener("crm:progress", handler);
+  },
+  onCrmStatus: (listener) => {
+    const handler = (_: Electron.IpcRendererEvent, status: CrmSettingsView) => listener(status);
+    ipcRenderer.on("crm:status", handler);
+    return () => ipcRenderer.removeListener("crm:status", handler);
   },
 };
 

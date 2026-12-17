@@ -43,6 +43,7 @@ import {
   type MacPermissionId,
 } from "./macPermissions";
 import { DesktopHost } from "./desktopControl";
+import { CrmNavigator, type CrmLookupInput } from "./crmNavigator";
 import { LessonRunner } from "./lessonRunner";
 import {
   applyLlmSettingsPatch,
@@ -155,6 +156,12 @@ const ALLOWED_IPC = new Set([
   "agent:set-queue-paused",
   "agent:interrupt",
   "browser:open",
+  "crm:get-settings",
+  "crm:set-url",
+  "crm:forget-recipe",
+  "crm:lookup",
+  "crm:cancel",
+  "crm:reveal",
   "browser:read-active-text",
   "lesson:status",
   "lesson:start",
@@ -176,6 +183,8 @@ const ALLOWED_IPC = new Set([
 type ThemePreference = "light" | "dark" | "system";
 
 let mainWindow: BrowserWindow | null = null;
+/** Dedicated, always-warm view for the broker's web CRM (Goal 1 caller lookup). */
+let crmNavigator: CrmNavigator | null = null;
 let goProc: ChildProcess | null = null;
 let chromeMode: "float" | "panel" | null = null;
 let agentService: AgentService | null = null;
@@ -501,6 +510,22 @@ function createWindow() {
   });
 
   void createAgentRuntime(mainWindow);
+
+  const win = mainWindow;
+  crmNavigator = new CrmNavigator(
+    win,
+    path.join(app.getPath("userData"), "amor-crm-settings.json"),
+    (channel, payload) => {
+      if (!win.isDestroyed()) win.webContents.send(channel, payload);
+    },
+  );
+  // Load the CRM in the background shortly after launch, so the first call's
+  // lookup doesn't wait for the CRM to boot.
+  setTimeout(() => void crmNavigator?.warm(), 1500);
+  win.on("closed", () => {
+    crmNavigator?.destroy();
+    crmNavigator = null;
+  });
 }
 
 function waitForHttpOk(url: string, timeoutMs: number): Promise<boolean> {
@@ -837,7 +862,25 @@ function registerIPC() {
       _evt,
       bounds: { x: number; y: number; width: number; height: number } | null,
     ) => {
+      crmNavigator?.setSlotBounds(
+        bounds
+          ? {
+              x: Math.max(0, Math.floor(bounds.x)),
+              y: Math.max(0, Math.floor(bounds.y)),
+              width: Math.max(1, Math.floor(bounds.width)),
+              height: Math.max(1, Math.floor(bounds.height)),
+            }
+          : null,
+      );
       if (!browserHost) return;
+      if (crmNavigator?.isRevealed() && bounds) {
+        // The CRM view covers the slot; keep the agent browser out of the way.
+        if (lastBrowserOverlay !== null) {
+          lastBrowserOverlay = null;
+          await browserHost.setVisible({ visible: false });
+        }
+        return;
+      }
       if (!bounds) {
         if (lastBrowserOverlay === null) return;
         lastBrowserOverlay = null;
@@ -1035,6 +1078,11 @@ function registerIPC() {
     "browser:open",
     async (_evt, input: { url: string; fresh?: boolean }) => {
       if (!browserHost) throw new Error("Browser host is not ready.");
+      // Agent browsing takes the slot back from the CRM view.
+      if (crmNavigator?.isRevealed()) {
+        crmNavigator.reveal(false);
+        await showAgentBrowserInSlot();
+      }
       const url = String(input?.url || "");
       const fresh = !!input?.fresh;
       // New call / explicit fresh: wipe prior tabs so the form starts from scratch.
@@ -1051,6 +1099,46 @@ function registerIPC() {
       return browserHost.open(url);
     },
   );
+
+  /** Give the browser slot back to the agent browser (after the CRM view hides). */
+  async function showAgentBrowserInSlot(): Promise<void> {
+    const slot = crmNavigator?.slotBounds() ?? null;
+    if (!browserHost || !slot) {
+      lastBrowserOverlay = null;
+      return;
+    }
+    lastBrowserOverlay = slot;
+    await browserHost.setVisible({ visible: true, bounds: slot });
+  }
+
+  // ——— CRM (Goal 1: find the caller in the broker's web CRM) ———
+  const requireCrm = () => {
+    if (!crmNavigator) throw new Error("CRM view is not ready.");
+    return crmNavigator;
+  };
+  ipcMain.handle("crm:get-settings", () => requireCrm().getSettings());
+  ipcMain.handle("crm:set-url", (_evt, input: { url: string }) => requireCrm().setUrl(String(input?.url || "")));
+  ipcMain.handle("crm:forget-recipe", () => requireCrm().forgetRecipe());
+  ipcMain.handle("crm:lookup", (_evt, input: CrmLookupInput) =>
+    requireCrm().lookup({
+      lookupId: String(input?.lookupId || Date.now()),
+      phone: input?.phone ? String(input.phone) : null,
+      firstName: input?.firstName ? String(input.firstName) : null,
+      lastName: input?.lastName ? String(input.lastName) : null,
+      openRecord: input?.openRecord !== false,
+    }),
+  );
+  ipcMain.handle("crm:cancel", () => requireCrm().cancel());
+  ipcMain.handle("crm:reveal", async (_evt, input: { on: boolean }) => {
+    const on = Boolean(input?.on);
+    requireCrm().reveal(on);
+    if (!on) await showAgentBrowserInSlot();
+    else if (browserHost && lastBrowserOverlay !== null) {
+      lastBrowserOverlay = null;
+      await browserHost.setVisible({ visible: false });
+    }
+    return requireCrm().getSettings();
+  });
 
   ipcMain.handle("browser:read-active-text", async () => {
     if (!browserHost) throw new Error("Browser host is not ready.");
@@ -1354,6 +1442,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  crmNavigator?.destroy();
   void browserHost?.destroy();
   void agentService?.stop();
   if (goProc) {

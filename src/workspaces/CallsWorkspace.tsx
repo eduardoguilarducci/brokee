@@ -166,7 +166,7 @@ function CallsDialer({
               autoComplete="tel"
               value={dial}
               onChange={(e) => setDial(e.target.value)}
-              placeholder="E.164 — e.g. +5511999998888"
+              placeholder="US number — e.g. (512) 555-0142"
               disabled={busy}
               aria-label="Phone number to dial"
             />

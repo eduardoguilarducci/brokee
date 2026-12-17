@@ -60,10 +60,16 @@ export function CallContactCard({
   const policyLabel = policy
     ? [policy.type, policy.status].filter(Boolean).join(" · ")
     : gathering || load === "loading"
-      ? "Retrieving from broker form…"
-      : profile?.relationshipStatus === "existing_customer"
-        ? "Existing customer"
-        : "Active call";
+      ? "Looking up this customer…"
+      : profile?.recordUrl && load === "known"
+        ? ["From your CRM", profile.relationshipStatus !== "existing_customer" ? profile.relationshipStatus : null]
+            .filter(Boolean)
+            .join(" · ")
+        : profile?.relationshipStatus === "existing_customer"
+          ? "Existing customer"
+          : load === "unknown"
+            ? "Not in your CRM"
+            : "Active call";
 
   const currentPremium = profile?.currentAnnualPremium ?? null;
   const quotePool = profile?.openQuotes?.length ? profile.openQuotes : quotes;
@@ -99,7 +105,7 @@ export function CallContactCard({
         <div className="call-contact-identity">
           <div className="call-contact-name-row">
             <strong className="call-contact-name">
-              {name || (gathering || load === "loading" ? "Gathering profile…" : "Unknown contact")}
+              {name || (gathering || load === "loading" ? "Finding customer…" : "Unknown contact")}
             </strong>
             <div className="call-contact-badges">
               {isRenewal ? <span className="pill call-renewal-pill">Renewal</span> : null}

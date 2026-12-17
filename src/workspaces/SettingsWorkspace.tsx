@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ThemePreference } from "../theme/theme";
 import { ThemeToggle } from "../components/ui";
+import { crmConnectionLabel, type CrmSettingsView } from "../crm/crmSettings";
+import { getCompanionActions } from "../domain/companionActions";
 import {
   LLM_PRESETS,
   type LlmPreset,
@@ -59,6 +61,40 @@ export function SettingsWorkspace({
     void refreshLlm();
   }, [refreshLlm]);
 
+  // ——— CRM (Goal 1) ———
+  const [crm, setCrm] = useState<CrmSettingsView | null>(null);
+  const [crmDraft, setCrmDraft] = useState("");
+  const [crmNote, setCrmNote] = useState<string | null>(null);
+  const crmAvailable = typeof window.voiceeAgent?.crmGetSettings === "function";
+
+  useEffect(() => {
+    if (!crmAvailable) return;
+    void window.voiceeAgent.crmGetSettings().then((view) => {
+      setCrm(view);
+      setCrmDraft(view.url);
+    });
+    return window.voiceeAgent.onCrmStatus((view) => setCrm(view));
+  }, [crmAvailable]);
+
+  async function saveCrmUrl() {
+    if (!crm || crmDraft.trim() === crm.url) return;
+    setCrmNote(null);
+    try {
+      const view = await window.voiceeAgent.crmSetUrl(crmDraft.trim());
+      setCrm(view);
+      setCrmDraft(view.url);
+      setCrmNote("Saved. Amor is loading your CRM in the background.");
+    } catch (err) {
+      setCrmNote(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(err));
+    }
+  }
+
+  async function forgetCrmRecipe() {
+    const view = await window.voiceeAgent.crmForgetRecipe();
+    setCrm(view);
+    setCrmNote("Amor will work out your CRM's search again on the next call.");
+  }
+
   async function saveLlm(patch: {
     preset?: LlmPreset;
     model?: string;
@@ -96,6 +132,61 @@ export function SettingsWorkspace({
               Manage agents
             </button>
           </div>
+        </section>
+      ) : null}
+
+      {crmAvailable ? (
+        <section className="settings-section" aria-label="CRM">
+          <h2 className="home-section-title">CRM</h2>
+          <p className="sub settings-note">
+            When a call connects, Amor finds the customer in your CRM by phone number or by the
+            name heard on the call, and opens their record. Any web CRM works. Amor only reads
+            it: it never saves, submits or deletes anything there.
+          </p>
+          {!crm ? (
+            <p className="sub">Loading CRM settings…</p>
+          ) : (
+            <>
+              <label className="settings-field">
+                <span>Web address</span>
+                <input
+                  className="input settings-input"
+                  value={crmDraft}
+                  onChange={(e) => setCrmDraft(e.target.value)}
+                  onBlur={() => void saveCrmUrl()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void saveCrmUrl();
+                  }}
+                  placeholder="https://your-crm.example.com"
+                  autoComplete="off"
+                  spellCheck={false}
+                  inputMode="url"
+                />
+              </label>
+              <div className="settings-row">
+                <span className="sub">
+                  {crmConnectionLabel(crm.connection)}
+                  {crm.recorded ? " · lookup recorded" : ""}
+                  {crm.url === crm.defaultUrl ? " · demo CRM" : ""}
+                </span>
+                <span className="settings-preset-row">
+                  <button type="button" className="btn primary" onClick={() => getCompanionActions().openCrmRecord()}>
+                    {crm.connection === "signed_out" ? "Sign in" : "Open CRM"}
+                  </button>
+                  {crm.recorded ? (
+                    <button type="button" className="btn" onClick={() => void forgetCrmRecipe()}>
+                      Relearn search
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+              <p className="sub settings-note">
+                You sign in inside Amor&apos;s browser. Amor never sees your password; the session
+                stays in Amor&apos;s own CRM profile so you stay signed in between calls.
+              </p>
+              {crmNote ? <p className="sub settings-note">{crmNote}</p> : null}
+            </>
+          )}
         </section>
       ) : null}
 

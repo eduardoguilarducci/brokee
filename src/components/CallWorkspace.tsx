@@ -11,6 +11,9 @@ import { CallContactCard } from "./CallContactCard";
 import { CallControlsBar } from "./CallControlsBar";
 import { CallHeader } from "./CallHeader";
 import { CrmGatherPanel } from "./CrmGatherPanel";
+import { CrmLookupPanel } from "./CrmLookupPanel";
+import { useDomain } from "../domain/domainStore";
+import { getCompanionActions } from "../domain/companionActions";
 import { ListeningBar } from "./ListeningBar";
 import { LiveInsightsStrip } from "./LiveInsightsStrip";
 import { LiveTranscript, type TranscriptLine } from "./LiveTranscript";
@@ -96,6 +99,8 @@ export function CallWorkspace({
     return call.destination || call.callerId || "";
   }, [call]);
 
+  const crmLookup = useDomain((s) => s.crmLookup);
+  const lookupForThisCall = crmLookup && crmLookup.callId === call.id ? crmLookup : null;
   const customerLabel = profile?.fullName || "Customer";
   const ended = ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
   const connected = call.state === "ESTABLISHED";
@@ -113,8 +118,8 @@ export function CallWorkspace({
         direction={call.direction || "OUTBOUND"}
         state={call.state}
         contextLabel={
-          gathering && !profile?.fullName
-            ? "On a call · Gathering CRM…"
+          (gathering || lookupForThisCall?.status === "running") && !profile?.fullName
+            ? "On a call · Finding in your CRM…"
             : contextFromProfile(profile)
         }
         muted={muted}
@@ -125,7 +130,15 @@ export function CallWorkspace({
 
       {browserOverlay}
 
-      {crmGather?.active ? <CrmGatherPanel gather={crmGather} /> : null}
+      {lookupForThisCall ? (
+        <CrmLookupPanel
+          lookup={lookupForThisCall}
+          onOpenCrm={() => getCompanionActions().openCrmRecord()}
+          onPickCandidate={(name) => getCompanionActions().pickCrmCandidate(name)}
+        />
+      ) : crmGather?.active ? (
+        <CrmGatherPanel gather={crmGather} />
+      ) : null}
 
       <CallContactCard
         profile={profile}

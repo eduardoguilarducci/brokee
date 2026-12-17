@@ -12,15 +12,19 @@ export type VoiceeShortcut =
 
 const E164 = /^\+[1-9]\d{7,14}$/;
 
-/** Normalize a typed/spoken phone fragment to E.164 when possible. */
+/**
+ * Normalize a typed/spoken phone fragment to E.164 when possible.
+ * Amor's first market is the US (decided 2026-12-16), so bare national numbers
+ * default to +1. Numbers that already carry a country code are kept as typed.
+ */
 export function normalizeE164(raw: string): string | null {
   let n = raw.replace(/[^\d+]/g, "");
   if (!n) return null;
   if (!n.startsWith("+")) {
-    if (n.startsWith("00") && n.length > 2) n = `+${n.slice(2)}`;
-    else if (n.startsWith("55") && n.length >= 12 && n.length <= 13) n = `+${n}`;
-    else if (n.startsWith("0") && (n.length === 11 || n.length === 12)) n = `+55${n.slice(1)}`;
-    else if (n.length === 10 || n.length === 11) n = `+55${n}`;
+    if (n.startsWith("011") && n.length > 3) n = `+${n.slice(3)}`;
+    else if (n.startsWith("00") && n.length > 2) n = `+${n.slice(2)}`;
+    else if (n.length === 10) n = `+1${n}`;
+    else if (n.length === 11 && n.startsWith("1")) n = `+${n}`;
     else n = `+${n}`;
   }
   return E164.test(n) ? n : null;

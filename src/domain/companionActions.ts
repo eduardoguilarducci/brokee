@@ -27,6 +27,10 @@ export type CompanionActions = {
   navigateCall: () => void;
   navigateCalls: () => void;
   navigateBrowser: () => void;
+  /** Show the broker's CRM (the caller's record, or its sign-in page) in Amor's browser. */
+  openCrmRecord: () => void;
+  /** Broker picked who is on the call when several CRM contacts share the number. */
+  pickCrmCandidate: (name: string) => void;
   navigateLessons: () => void;
   navigateExecutor: (id: string) => void;
   startLesson: () => Promise<void>;
