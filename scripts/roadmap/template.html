@@ -513,6 +513,7 @@
         el("p", {}, el("strong", {}, "Done when: "), g.done_when),
         g.not_in_scope ? el("p", {}, el("strong", {}, "Not in this goal: "), g.not_in_scope) : null,
         g.set_by ? el("p", {}, el("strong", {}, "Set by: "), g.set_by) : null,
+        g.status ? el("p", {}, el("strong", {}, "Status: "), g.status) : null,
         g.start_with ? el("div", { class: "goal-start" },
           el("div", {}, el("strong", {}, "Start with: "), el("button", { type: "button", class: "linkish", onclick: () => openDrawer(g.start_with) }, `${g.start_with} · ${(data.items.find(x => x.id === g.start_with) || {}).title || ""}`)),
           el("div", {}, g.start_with_why)) : null,
@@ -624,6 +625,7 @@
           i.condition ? el("span", { class: "chip warn" }, `if ${i.condition}`) : null,
           el("span", { class: "score" }, `Score ${i.score.toFixed(2)}`)),
         el("h4", {}, "What it is"), el("p", {}, i.summary),
+        i.today ? [el("h4", {}, `Where it is today · ${i.status}`), el("p", {}, i.today)] : null,
         i.goal && goalById[i.goal] ? [el("h4", {}, "Goal"), el("p", {}, el("button", { type: "button", class: "linkish", onclick: () => { closeDrawer(); state.view = "goals"; render(); } }, `${i.goal} · ${goalById[i.goal].name}`))] : null,
         el("h4", {}, `Why ${h.label}`), el("p", { class: "muted" }, i.why_this_horizon),
         el("h4", {}, "Outcomes it moves"),
@@ -656,6 +658,7 @@
       document.getElementById("title").textContent = data.title;
       document.getElementById("meta").replaceChildren(
         el("span", {}, `Status: ${data.status}`), el("span", {}, `Updated ${data.updated}`),
+        data.synced_with ? el("span", {}, `Synced with ${data.synced_with}`) : null,
         el("span", {}, `${data.items.length} items · ${areas.length} product areas · ${data.pillars.length} pillars · ${data.outcomes.length} outcomes`),
         el("span", {}, `Sources: ${data.sources.join(", ")}`));
       const m = data.first_market;
