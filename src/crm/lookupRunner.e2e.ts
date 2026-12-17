@@ -15,7 +15,12 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { createRequire } from "node:module";
 import { crmPageScript, type PageCommand } from "./pageAgent";
-import { findCallerInCrm, type PageDriver } from "./lookupRunner";
+import { findCallerInCrm, type LookupResult, type PageDriver } from "./lookupRunner";
+import { findCustomerHandler, type FindCustomerContext } from "./recipeWorkflow";
+import { NavigationEngine } from "../navigation/engine";
+import type { NavDriver } from "../navigation/observation";
+import { navPageScript } from "../navigation/pageRuntime";
+import { MemoryStore, WorkflowRegistry } from "../navigation/registry";
 
 type PwPage = {
   evaluate(script: string): Promise<unknown>;
@@ -184,6 +189,42 @@ async function main() {
     r = await findCallerInCrm(driver, { baseUrl: `${origin}/locked`, who: { phone: "+13055550117" } });
     assert(r.status === "signed_out", `locked: ${r.status}`);
     results.push("sign-in page → signed_out");
+
+    // Through the navigation engine: the first lookup learns the CRM's search as a
+    // workflow (no customer values stored); the next one replays it.
+    {
+      const registryStore = new MemoryStore();
+      const registry = new WorkflowRegistry(registryStore);
+      const contexts = new Map<string, FindCustomerContext>();
+      const engine = new NavigationEngine({
+        registry,
+        handlers: {
+          find_customer: findCustomerHandler({
+            pageDriver: () => driver,
+            baseUrl: () => `${origin}/`,
+            fallbackRecipe: () => null,
+            context: (id) => contexts.get(id) ?? null,
+          }),
+        },
+      });
+      const navDriver: NavDriver = { exec: (cmd) => pg.evaluate(navPageScript(cmd)), load: driver.load, waitForLoad: driver.waitForLoad, currentUrl: driver.currentUrl };
+      const viaEngine = async (id: string, phone: string) => {
+        let result: LookupResult | null = null;
+        contexts.set(id, { who: { phone }, openRecord: true, isCancelled: () => false, onResult: (r) => (result = r) });
+        const o = await engine.request({ id, source: "call", objective: "find_customer", inputs: { phone }, target: { url: `${origin}/` }, scope: { orgId: "o", userId: "u" } }, navDriver).outcome;
+        return { o, result: result as LookupResult | null };
+      };
+      await driver.load(`${origin}/`);
+      const first = await viaEngine("e1", "+13055550117");
+      assert(first.o.ok && first.result?.status === "found" && first.o.path[0] === "structured", `engine first: ${first.o.message} ${first.o.path}`);
+      assert(registry.all().length === 1, "learned one workflow");
+      const second = await viaEngine("e2", "+13055550104");
+      assert(second.o.ok && second.o.workflowReused && second.o.path[0] === "known_workflow" && second.o.metrics.llmCalls === 0, `engine replay: ${second.o.message} ${second.o.path} reused=${second.o.workflowReused}`);
+      assert(second.result?.status === "found" && second.result.record.name === "Carmen Delgado", "replay found the right person");
+      const json = JSON.stringify(registryStore.load());
+      assert(!/555-?01|5550117|5550104|Andre|Carmen|Baptiste|Delgado/.test(json), `workflow has no phone numbers or names: ${json}`);
+      results.push(`engine: learned the search in ${first.o.metrics.totalMs} ms, replayed in ${second.o.metrics.totalMs} ms (0 model calls)`);
+    }
   } finally {
     await browser.close();
     server.close();

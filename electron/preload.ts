@@ -12,6 +12,7 @@ export type CrmLookupRequest = {
 };
 export type CrmLookupReply = LookupResult & { lookupId: string; crmUrl: string };
 export type CrmProgress = { lookupId: string; steps: LookupStep[]; elapsedMs: number };
+export type NavEventPayload = { requestId: string; event: import("../src/navigation/types").NavigationEvent };
 
 export type CompanionChrome = "float" | "panel";
 export type CursorClientPoint = { x: number; y: number };
@@ -194,6 +195,13 @@ export type VoiceeAgentAPI = {
   crmCancel: () => Promise<void>;
   /** Show the CRM view in the browser slot (true) or hand the slot back (false). */
   crmReveal: (on: boolean) => Promise<CrmSettingsView>;
+  /** Adaptive navigation engine (only when Amor runs with AMOR_NAV_ENGINE=1). */
+  navStart: (input: { objective: string; inputs: Record<string, string>; url?: string }) => Promise<{ id: string }>;
+  navCancel: (id: string) => Promise<boolean>;
+  navApprove: (approvalId: string, ok: boolean) => Promise<boolean>;
+  navResume: (id: string, done: boolean) => Promise<boolean>;
+  navSummary: () => Promise<unknown>;
+  onNavEvent: (listener: (payload: NavEventPayload) => void) => () => void;
   onCrmProgress: (listener: (progress: CrmProgress) => void) => () => void;
   onCrmStatus: (listener: (status: CrmSettingsView) => void) => () => void;
 };
@@ -275,6 +283,16 @@ const agent: VoiceeAgentAPI = {
   crmForgetRecipe: () => ipcRenderer.invoke("crm:forget-recipe"),
   crmLookup: (input) => ipcRenderer.invoke("crm:lookup", input),
   crmCancel: () => ipcRenderer.invoke("crm:cancel"),
+  navStart: (input) => ipcRenderer.invoke("nav:start", input),
+  navCancel: (id) => ipcRenderer.invoke("nav:cancel", { id }),
+  navApprove: (approvalId, ok) => ipcRenderer.invoke("nav:approve", { approvalId, ok }),
+  navResume: (id, done) => ipcRenderer.invoke("nav:resume", { id, done }),
+  navSummary: () => ipcRenderer.invoke("nav:summary"),
+  onNavEvent: (callback) => {
+    const handler = (_event: unknown, payload: unknown) => callback(payload as NavEventPayload);
+    ipcRenderer.on("nav:event", handler);
+    return () => ipcRenderer.removeListener("nav:event", handler);
+  },
   crmReveal: (on) => ipcRenderer.invoke("crm:reveal", { on }),
   onCrmProgress: (listener) => {
     const handler = (_: Electron.IpcRendererEvent, progress: CrmProgress) => listener(progress);

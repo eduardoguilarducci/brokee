@@ -78,6 +78,7 @@ export function CrmLookupPanel({ lookup, onOpenCrm, onPickCandidate }: Props) {
             · matched by {lookup.basis === "phone+name" ? "phone and name" : lookup.basis}
           </span>
         ) : null}
+        {lookup.via ? <span className="crm-progress-quote"> · {lookup.via}</span> : null}
       </div>
 
       {steps.length > 0 ? (

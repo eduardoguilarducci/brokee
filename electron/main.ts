@@ -44,6 +44,8 @@ import {
 } from "./macPermissions";
 import { DesktopHost } from "./desktopControl";
 import { CrmNavigator, type CrmLookupInput } from "./crmNavigator";
+import { NavigationService, navEngineEnabled } from "./navigationService";
+import type { NavigationRequest } from "../src/navigation/types";
 import { LessonRunner } from "./lessonRunner";
 import {
   applyLlmSettingsPatch,
@@ -162,6 +164,11 @@ const ALLOWED_IPC = new Set([
   "crm:lookup",
   "crm:cancel",
   "crm:reveal",
+  "nav:start",
+  "nav:cancel",
+  "nav:approve",
+  "nav:resume",
+  "nav:summary",
   "browser:read-active-text",
   "lesson:status",
   "lesson:start",
@@ -185,6 +192,8 @@ type ThemePreference = "light" | "dark" | "system";
 let mainWindow: BrowserWindow | null = null;
 /** Dedicated, always-warm view for the broker's web CRM (Goal 1 caller lookup). */
 let crmNavigator: CrmNavigator | null = null;
+/** Adaptive navigation engine (experimental, AMOR_NAV_ENGINE=1). */
+let navigationService: NavigationService | null = null;
 let goProc: ChildProcess | null = null;
 let chromeMode: "float" | "panel" | null = null;
 let agentService: AgentService | null = null;
@@ -519,6 +528,19 @@ function createWindow() {
       if (!win.isDestroyed()) win.webContents.send(channel, payload);
     },
   );
+  if (navEngineEnabled()) {
+    const crm = crmNavigator;
+    navigationService = new NavigationService({
+      file: path.join(app.getPath("userData"), "amor-nav-workflows.json"),
+      llm: () => resolveEffectiveLlmConfig(llmSettings),
+      handlers: { find_customer: crm.findCustomerHandler() },
+      emit: (channel, payload) => {
+        if (!win.isDestroyed()) win.webContents.send(channel, payload);
+      },
+    });
+    crm.useEngine(navigationService);
+    console.log("[nav] adaptive navigation engine on (AMOR_NAV_ENGINE)");
+  }
   // Load the CRM in the background shortly after launch, so the first call's
   // lookup doesn't wait for the CRM to boot.
   setTimeout(() => void crmNavigator?.warm(), 1500);
@@ -1129,6 +1151,38 @@ function registerIPC() {
     }),
   );
   ipcMain.handle("crm:cancel", () => requireCrm().cancel());
+
+  // ——— Adaptive navigation engine (experimental, behind AMOR_NAV_ENGINE) ———
+  const navHandles = new Map<string, ReturnType<NavigationService["start"]>>();
+  const requireNav = () => {
+    if (!navigationService) throw new Error("The navigation engine is off. Start Amor with AMOR_NAV_ENGINE=1.");
+    return navigationService;
+  };
+  const NAV_OBJECTIVES = new Set<NavigationRequest["objective"]>(["fill_form", "create_customer", "update_contact", "read_record"]);
+  ipcMain.handle("nav:start", (_evt, input: { objective: string; inputs: Record<string, string>; url?: string }) => {
+    const nav = requireNav();
+    const objective = String(input?.objective) as NavigationRequest["objective"];
+    if (!NAV_OBJECTIVES.has(objective)) throw new Error(`Unsupported objective: ${objective}`);
+    const inputs = Object.fromEntries(
+      Object.entries(input?.inputs ?? {})
+        .filter(([k, v]) => /^[a-z_]{2,40}$/.test(k) && typeof v === "string")
+        .map(([k, v]) => [k, String(v).slice(0, 500)]),
+    );
+    const crm = requireCrm();
+    const url = input?.url ? String(input.url) : crm.getSettings().currentUrl || crm.getSettings().url;
+    // Requests from the window never arrive pre-approved: saving asks the broker (nav:approve).
+    const h = nav.start({ source: "navigator", objective, inputs, target: { url }, preApproved: false }, crm.navDriver());
+    navHandles.set(h.id, h);
+    void h.outcome.finally(() => navHandles.delete(h.id));
+    return { id: h.id };
+  });
+  ipcMain.handle("nav:cancel", (_evt, input: { id: string }) => {
+    navHandles.get(String(input?.id))?.cancel("stopped by the broker");
+    return true;
+  });
+  ipcMain.handle("nav:approve", (_evt, input: { approvalId: string; ok: boolean }) => requireNav().engine.approve(String(input?.approvalId), Boolean(input?.ok)));
+  ipcMain.handle("nav:resume", (_evt, input: { id: string; done: boolean }) => requireNav().engine.resumeFromHuman(String(input?.id), Boolean(input?.done)));
+  ipcMain.handle("nav:summary", () => (navigationService ? navigationService.summary() : { enabled: false }));
   ipcMain.handle("crm:reveal", async (_evt, input: { on: boolean }) => {
     const on = Boolean(input?.on);
     requireCrm().reveal(on);

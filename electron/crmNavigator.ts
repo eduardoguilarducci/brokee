@@ -24,6 +24,11 @@ import {
   type PageDriver,
 } from "../src/crm/lookupRunner";
 import type { CallerIdentity } from "../src/crm/callerMatch";
+import { findCustomerHandler } from "../src/crm/recipeWorkflow";
+import type { ObjectiveHandler } from "../src/navigation/engine";
+import type { NavDriver } from "../src/navigation/observation";
+import { navPageScript } from "../src/navigation/pageRuntime";
+import type { NavigationService } from "./navigationService";
 import {
   DEFAULT_CRM_URL,
   normalizeCrmUrl,
@@ -33,7 +38,18 @@ import {
 
 type Stored = { url: string; recipes: Record<string, CrmRecipe> };
 
-const PARTITION = "persist:amor-crm";
+/**
+ * Browser profile for the CRM. One per organization + user: authenticated
+ * profiles are never shared across unrelated users or organizations. The
+ * default (local) scope keeps the original profile so existing sign-ins survive.
+ */
+export function crmPartitionFor(scope: { orgId: string; userId: string } | null): string {
+  if (!scope || scope.orgId === "local") return "persist:amor-crm";
+  let h = 5381;
+  const k = `${scope.orgId}\u0000${scope.userId}`;
+  for (let i = 0; i < k.length; i++) h = ((h << 5) + h + k.charCodeAt(i)) | 0;
+  return `persist:amor-crm-${(h >>> 0).toString(36)}`;
+}
 /** Size the hidden view lays pages out at (a common laptop viewport). */
 const HIDDEN_BOUNDS = { x: 0, y: 0, width: 1280, height: 860 };
 
@@ -46,6 +62,9 @@ export class CrmNavigator {
   private bounds: { x: number; y: number; width: number; height: number } | null = null;
   private activeLookup = 0;
   private connection: CrmConnection = "not_set_up";
+  private nav: NavigationService | null = null;
+  /** Lookups in flight through the engine, by navigation request id. */
+  private readonly viaEngine = new Map<string, { input: CrmLookupInput; token: number; started: number; result?: LookupResult }>();
 
   constructor(
     private readonly window: BrowserWindow,
@@ -123,7 +142,7 @@ export class CrmNavigator {
     if (this.view && !this.view.webContents.isDestroyed()) return this.view;
     const view = new WebContentsView({
       webPreferences: {
-        partition: PARTITION,
+        partition: crmPartitionFor(this.nav?.scope ?? null),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -217,7 +236,7 @@ export class CrmNavigator {
   private driver(): PageDriver {
     const wc = this.ensureView().webContents;
     return {
-      run: (cmd: PageCommand) => runInPage(wc, cmd),
+      run: (cmd: PageCommand) => runInPage(wc, crmPageScript(cmd)),
       load: async (url: string) => {
         await wc.loadURL(url).catch((err) => {
           if (!String(err).includes("ERR_ABORTED")) throw err;
@@ -228,8 +247,94 @@ export class CrmNavigator {
     };
   }
 
+  /** The same view, driven by the navigation engine's page runtime. */
+  navDriver(): NavDriver {
+    const d = this.driver();
+    const wc = this.ensureView().webContents;
+    return { exec: (cmd) => runInPage(wc, navPageScript(cmd)), load: d.load, waitForLoad: d.waitForLoad, currentUrl: d.currentUrl };
+  }
+
+  /** Route lookups through the navigation engine (AMOR_NAV_ENGINE). Call before the view is created. */
+  useEngine(nav: NavigationService): void {
+    this.nav = nav;
+  }
+
+  /**
+   * find_customer for the engine: the existing lookup runner, with its recipe
+   * kept as a versioned workflow in the registry (the first learned workflow).
+   */
+  findCustomerHandler(): ObjectiveHandler {
+    return findCustomerHandler({
+      pageDriver: () => this.driver(),
+      baseUrl: () => this.stored.url,
+      fallbackRecipe: (origin) => this.stored.recipes[origin] ?? null,
+      context: (requestId) => {
+        const ctx = this.viaEngine.get(requestId);
+        if (!ctx) return null;
+        return {
+          who: { phone: ctx.input.phone, firstName: ctx.input.firstName, lastName: ctx.input.lastName },
+          openRecord: ctx.input.openRecord !== false,
+          isCancelled: () => ctx.token !== this.activeLookup,
+          onStep: (steps: LookupStep[]) => {
+            if (ctx.token !== this.activeLookup) return;
+            this.emit("crm:progress", { lookupId: ctx.input.lookupId, steps, elapsedMs: Date.now() - ctx.started });
+          },
+          onResult: (r) => {
+            ctx.result = r;
+          },
+        };
+      },
+    });
+  }
+
+  private async lookupViaEngine(input: CrmLookupInput, token: number): Promise<LookupResult> {
+    const nav = this.nav!;
+    const id = `crm_${input.lookupId}`;
+    const ctx = { input, token, started: Date.now() } as { input: CrmLookupInput; token: number; started: number; result?: LookupResult };
+    this.viaEngine.set(id, ctx);
+    try {
+      const name = [input.firstName, input.lastName].filter(Boolean).join(" ");
+      const h = nav.start(
+        {
+          id,
+          source: "call",
+          objective: "find_customer",
+          inputs: { ...(input.phone ? { phone: input.phone } : {}), ...(name ? { full_name: name } : {}), ...(input.lastName ? { last_name: input.lastName } : {}) },
+          target: { url: this.stored.url, appId: safeOrigin(this.stored.url) },
+          deadlineMs: 15_000,
+        },
+        this.navDriver(),
+      );
+      const outcome = await h.outcome;
+      if (ctx.result) {
+        if (ctx.result.status === "found" && ctx.result.recipe) {
+          this.stored.recipes[ctx.result.recipe.origin] = ctx.result.recipe;
+          this.save();
+        }
+        return { ...ctx.result, engine: { strategy: outcome.strategy, reused: outcome.workflowReused, llmCalls: outcome.metrics.llmCalls } };
+      }
+      const common = { steps: [], totalMs: outcome.metrics.totalMs, recipe: null, query: null };
+      // The engine routed to the broker (sign-in page): Amor never types credentials.
+      if (outcome.path.includes("human") || outcome.path.length === 0) {
+        const view = this.view?.webContents.getURL() ?? this.stored.url;
+        if (/sign|log ?in|password|credential/i.test(outcome.message) || outcome.path.includes("human")) return { status: "signed_out", url: view, ...common };
+      }
+      return { status: "error", message: outcome.message, ...common };
+    } finally {
+      this.viaEngine.delete(id);
+    }
+  }
+
   async lookup(input: CrmLookupInput): Promise<LookupResult & { lookupId: string; crmUrl: string }> {
     const token = ++this.activeLookup;
+    if (this.nav) {
+      this.ensureView();
+      const result = await this.lookupViaEngine(input, token);
+      if (result.status === "signed_out") this.connection = "signed_out";
+      else if (result.status !== "error") this.connection = "connected";
+      this.emitStatus();
+      return { ...result, lookupId: input.lookupId, crmUrl: this.stored.url };
+    }
     this.ensureView();
     const base = this.stored.url;
     let origin = "";
@@ -278,6 +383,14 @@ export class CrmNavigator {
   }
 }
 
+function safeOrigin(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return url;
+  }
+}
+
 function sameOrigin(a: string, b: string): boolean {
   try {
     return new URL(a).origin === new URL(b).origin;
@@ -304,8 +417,7 @@ function waitForLoad(wc: WebContents, ms: number): Promise<void> {
  * or Enter that loads a new page), the old page's promise never settles: wait
  * for the new page instead and run the command again there, once.
  */
-async function runInPage(wc: WebContents, cmd: PageCommand, retried = false): Promise<unknown> {
-  const script = crmPageScript(cmd);
+async function runInPage(wc: WebContents, script: string, retried = false): Promise<unknown> {
   let onNav: ((...args: unknown[]) => void) | null = null;
   const navigated = new Promise<"navigated">((resolve) => {
     onNav = (...args: unknown[]) => {
@@ -322,13 +434,13 @@ async function runInPage(wc: WebContents, cmd: PageCommand, retried = false): Pr
     if (out === "navigated" || out === "timeout") {
       if (retried) throw new Error(`CRM page did not answer (${out})`);
       await waitForLoad(wc, 6000);
-      return runInPage(wc, cmd, true);
+      return runInPage(wc, script, true);
     }
     return out;
   } catch (err) {
     if (!retried && /context|destroyed|navigat/i.test(String(err))) {
       await waitForLoad(wc, 6000);
-      return runInPage(wc, cmd, true);
+      return runInPage(wc, script, true);
     }
     throw err;
   } finally {

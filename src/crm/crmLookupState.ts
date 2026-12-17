@@ -31,6 +31,8 @@ export type CrmLookupSnapshot = {
   /** People who share the number (ambiguous): pick one or wait for a name. */
   candidates: Array<{ title: string; detail: string }>;
   message: string | null;
+  /** How the navigation engine did it (only when AMOR_NAV_ENGINE is on). */
+  via: string | null;
 };
 
 export function hostOf(url: string): string {
@@ -62,14 +64,23 @@ export function startingSnapshot(input: {
     recordUrl: null,
     candidates: [],
     message: null,
+    via: null,
   };
+}
+
+/** "Saved workflow · no model" style line for the lookup panel. */
+export function engineLine(r: Pick<LookupResult, "engine">): string | null {
+  if (!r.engine) return null;
+  const how = r.engine.reused ? "saved workflow" : r.engine.strategy === "structured" ? "learned this CRM's search" : (r.engine.strategy ?? "navigator");
+  const model = r.engine.llmCalls === 0 ? "no model" : `${r.engine.llmCalls} model call${r.engine.llmCalls === 1 ? "" : "s"}`;
+  return `${how} · ${model}`;
 }
 
 export function snapshotFromResult(
   prev: CrmLookupSnapshot,
   r: LookupResult & { crmUrl: string },
 ): CrmLookupSnapshot {
-  const base = { ...prev, steps: r.steps, elapsedMs: r.totalMs, crmHost: hostOf(r.crmUrl) };
+  const base = { ...prev, steps: r.steps, elapsedMs: r.totalMs, crmHost: hostOf(r.crmUrl), via: engineLine(r) };
   switch (r.status) {
     case "found":
       return { ...base, status: "found", name: r.record.name, basis: r.basis, recordUrl: r.record.url, candidates: [], message: null };

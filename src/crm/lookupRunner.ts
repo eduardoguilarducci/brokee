@@ -86,6 +86,8 @@ export type LookupResult = LookupOutcome & {
   /** Updated recipe to save when the lookup found someone. */
   recipe: CrmRecipe | null;
   query: string | null;
+  /** Set when the lookup ran through the navigation engine (AMOR_NAV_ENGINE). */
+  engine?: { strategy: string | null; reused: boolean; llmCalls: number };
 };
 
 export type LookupRequest = {
