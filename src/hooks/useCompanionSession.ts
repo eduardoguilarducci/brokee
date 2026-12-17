@@ -2464,6 +2464,8 @@ export function useCompanionSession() {
         break;
       }
       case "media.diagnostics": {
+        // Warning only: a call with no audio from the other side keeps running.
+        // Never hang up here; only the broker or the other side ends a call.
         const callId = getDomain().call?.id;
         if (!callId || isStaleCallEvent(evt.callId, callId)) break;
         if (silentRemoteWarnedRef.current === callId) break;

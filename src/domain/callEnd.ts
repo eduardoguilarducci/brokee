@@ -42,6 +42,7 @@ export function describeCallEnd(input: CallEndInput): string {
 export const SILENT_REMOTE_AFTER_MS = 6_000;
 
 /**
+ * Drives a warning only. Missing audio must never end the call.
  * True when the call has been answered for a while but the backend has not
  * received a single audio frame from the other side.
  */
