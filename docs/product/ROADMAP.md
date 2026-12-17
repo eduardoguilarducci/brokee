@@ -41,6 +41,16 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 | **Items, by score** | I-20 (4.50, first goal), I-02 (4.35), I-13 (4.15), I-19 (4.00, first goal), I-21 (4.20, after the first goal), I-04 (3.95), I-01 (3.60), I-18 (3.45, first goal), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-16 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-17 (3.60), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85), L-05 (2.75) |
 | **Experiments** | E1 | E2, E3, E4, E5, E6, E8 | E7, and re-run earlier ones on new sites as needed |
 
+## Status at a glance (synced with main at f123af2, 2026-12-17)
+
+| Status | Items |
+|---|---|
+| Done | D-01, D-06, D-07, I-18 (BayDesk demo CRM), I-19 (Settings → CRM), I-20 (find the caller), I-21 (register a new caller) |
+| In progress | I-13 (+1 default done; Brazilian demo fixtures and US intake fields left), I-04 (CRM path invents nothing; demo intake still invents a date of birth), I-15 (lookup replay and new-contact write exist; trigger phrases and confirmed updates left; navigation engine behind `AMOR_NAV_ENGINE`), I-16 (call-end and silence warnings; far-side audio blocked on the desk setup) |
+| Not started | I-01, I-02, I-03, I-05, I-06, I-07, I-08, I-10, I-11, I-12, I-14, I-17, and all Later items |
+
+The board shows the same in each item's "Where it is today".
+
 ## Product areas and the first 10 brokers
 
 Decided 2026-12-17 (details in [PRODUCT_AREAS.md](./PRODUCT_AREAS.md)). Amor's app is organized as one foundation, three pillars and one cross-cutting area, built in the order data flows on a call:
@@ -70,17 +80,19 @@ Set by the founder on 2026-12-17: **open Amor, call a customer, see the call tra
 
 **Not in this goal:** writing into the CRM (I-15), onboarding (I-14), the pilot bar for transcript accuracy (I-16), and recorded replay of the lookup (spec 4.3).
 
+**Status (synced with main at f123af2, 2026-12-17):** built, not yet signed off. Every step exists; the done-when call has not been made because the caller's audio does not reach the desk Mac.
+
 | Step | State today | Where it is | Item |
 |---|---|---|---|
 | 1. Open Amor | Works | The Electron app runs on the Mac (`npm run dev`). An internal test needs no sign-in. | — |
-| 2. Call a US number | Partly | Calls go through the Voicee backend. A bare 10-digit US number becomes +55 (`normalizeE164`); type +1 until I-13's +1 default lands. | I-13 (the +1 part only) |
-| 3. Transcribe the call live | Works | Calls start with transcription on; both sides stream into the call screen. Accuracy on US English is not measured yet. | I-16 (later) |
-| 4. A CRM with the test customer in it | Missing | No CRM exists. The "CRM" step today fills a Google Form with made-up demo customers (`crmScrapeSimulation`). | **I-18** |
-| 5. Point Amor at the CRM, kept signed in | Missing | No CRM setting. A config value is enough for the first run. | **I-19** |
-| 6. Find the caller by phone and open the record | Missing | Navigator and the embedded browser drive pages already, but on a call they fill the demo form with fixture data. | **I-20** |
-| 7. Show the found customer on the call screen | Partly | The customer card exists but is filled from demo fixtures. | **I-20** |
+| 2. Call a US number | Works | Bare 10-digit numbers default to +1 (PR #15); call screen and dialer match the prototype (PR #27). The desk caller ID is a Brazilian mobile and test calls dial that same number, where the far side hangs up after 19 to 28 s (voicemail). | I-13 |
+| 3. Transcribe the call live | Partly | The broker's side streams live. No audio from the far side reaches the Mac (0 received frames on every call, NAT), so the caller isn't transcribed; Amor warns after 6 s (PR #25). | **I-16** |
+| 4. A CRM with the test customer in it | Works | BayDesk demo CRM (Miami customers, 305-555-01xx) is the default. 555 numbers can't ring: add a customer with a number you can dial for the sign-off call. | I-18 (done) |
+| 5. Point Amor at the CRM, kept signed in | Works | Settings → CRM, own signed-in browser partition, Signed out / Sign in on the call screen (PR #15). | I-19 (done) |
+| 6. Find the caller and open the record | Works | Search starts at Call press: phone first, then the name or email heard on the call, tolerant of misspellings and nicknames; CRM shown live in the Navigator (PRs #15, #17, #19 to #23, #26). About 0.4 s by phone, 1.5 s by name on BayDesk. | I-20 (done) |
+| 7. Show the found customer on the call screen | Works | The call card shows the customer as the CRM has them; an unknown caller gets the new-client checklist (I-21). | I-20 (done) |
 
-**Start with I-20.** It is the only step that does not exist at all and it carries the most risk: can Navigator find a customer in a real web CRM fast enough? Do the +1 fix and set up the test CRM (I-18) on the way in; build I-19 once the lookup works.
+**Next for this goal: I-16's audio path.** Fix the far-side audio (port forward or symmetric RTP, or run the call hub on the server), add a BayDesk customer whose number you can dial, and make the done-when call.
 
 ---
 
@@ -201,6 +213,7 @@ I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is
 - **What:** a real web CRM account used as a stand-in (a free tier is enough), loaded with 5 to 10 US test customers whose numbers the team can call.
 - **Why:** there is no CRM to look anyone up in; today's "CRM" step is a Google Form filled with made-up customers. Replaced by the first pilot broker's CRM once I-02 names it.
 - **Depends on:** nothing. No code.
+- **Status: done.** The BayDesk demo CRM is the default address; three stand-in CRMs run in `npm run test:crm-e2e`. Its 555 numbers can't ring.
 
 ### I-20 · Find the caller in the CRM when the call starts
 
@@ -208,12 +221,14 @@ I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is
 - **Why:** step 6 of the first goal and the step that does not exist yet. It replaces `crmScrapeSimulation` and the demo intake form on this path, and gives E8 its first real timings.
 - **Outcomes:** O2.1, O1.1, O4.4.
 - **Depends on:** I-18. E8 times it.
+- **Status: done.** Search starts at Call press (on ring for incoming), phone first, then name or email from the transcript; the working lookup is saved per CRM and replayed. About 0.4 s by phone, 1.5 s by name on BayDesk.
 
 ### I-19 · Connect the CRM in Settings, signed in inside Amor
 
 - **What:** spec 4.1, split out of I-15. The broker pastes the CRM's address in Settings and signs in inside Amor's browser; the session is kept in its own partition; Settings shows Connected, Signed out or Not set up.
 - **Why:** the lookup is only repeatable once the CRM stays signed in between calls, and a broker has to be able to set it without a config file.
 - **Depends on:** D-06, D-07.
+- **Status: done** (PR #15).
 
 ### I-21 · Register a new caller from the live call
 
@@ -222,6 +237,7 @@ I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is
 - **Outcomes:** O2.1, O1.3, O1.4 (nothing invented), O4.4 (the broker controls the only write).
 - **Depends on:** I-20 (CRM view, page agent, name re-search), I-19.
 - **Note on I-15:** this is the first write path and a narrow exception to "Amor never presses the CRM's Save": a new contact is created only after the broker presses Save in Amor.
+- **Status: done** (PRs #18, #21, #24). The broker's model reads any CRM's New contact form from labels only, never values.
 
 ### I-15 · CRM autofill on the live call, in Amor's browser
 
@@ -233,6 +249,7 @@ Settings (I-19) and the read path (I-20) were split out on 2026-12-17 for the fi
 - **Alternatives:** Freefall or Opensky driving the CRM by streaming the screen (L-04; E8 compares them); a CRM API integration (L-02, still conditional on E2); a CSV import (I-07, which stays as the fallback for brokers without a web CRM).
 - **Depends on:** I-19, I-20, D-06, D-07, I-04 (no invented values), I-13, I-11, I-01. E8 runs before the write path is built.
 - **Spec:** [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md), section 4.
+- **Status: in progress.** Lookup at Call press with recorded replay (I-20) and the new-contact write (I-21) exist. The adaptive navigation engine is in the code behind `AMOR_NAV_ENGINE`, off by default. Left: trigger phrases, confirmed updates to an existing record, E8.
 
 ### I-16 · Calls and transcripts good enough to act on
 

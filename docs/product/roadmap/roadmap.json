@@ -361,7 +361,8 @@
         "E1"
       ],
       "why_this_horizon": "Highest score among startable items; every target in OUTCOMES.md that says relative depends on it.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-13",
@@ -389,8 +390,9 @@
       ],
       "experiments": [],
       "why_this_horizon": "The US decision makes this a hard blocker for any US pilot; small and fully in our control.",
-      "status": "not started",
-      "goal": "G1"
+      "status": "in progress",
+      "goal": "G1",
+      "today": "Done: bare 10-digit numbers now default to +1 (normalizeE164, PR #15), and the dialer understands English \"call\" and \"dial\". Still open: the demo fixtures in crmScrapeSimulation are Brazilian +55 customers, the browser premise still says \"Submit/Enviar\", US intake fields for auto, home and health are not defined, and the desk setup's caller ID is a Brazilian mobile."
     },
     {
       "id": "I-04",
@@ -416,7 +418,8 @@
       "depends_on": [],
       "experiments": [],
       "why_this_horizon": "Days of work, fully in our control, and a hard blocker for any pilot.",
-      "status": "not started"
+      "status": "in progress",
+      "today": "On the CRM path nothing is invented: the new-client checklist leaves any field nobody said blank (I-21). defaultBrokerDob still fills a made-up date of birth in the demo intake (crmScrapeSimulation), which runs when no CRM view is available. Left: delete it and add the test that fails on untraced values."
     },
     {
       "id": "I-01",
@@ -450,7 +453,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "Every pilot outcome is unmeasurable without it, so it has to exist before the pilot starts.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-12",
@@ -478,7 +482,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "Cheap, and its answer changes I-05 (API vs browser) and I-07 (which data source).",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-06",
@@ -505,7 +510,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "Lowest-scoring Now item, kept here because the O1.5 baseline must come from daily use before the pilot.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-03",
@@ -545,7 +551,8 @@
         "E6"
       ],
       "why_this_horizon": "Top-scoring item overall, placed in Next only because it depends on the Now work.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-05",
@@ -581,7 +588,8 @@
         "E5"
       ],
       "why_this_horizon": "Highest impact on the wedge, but low confidence until shadowing names the site; the concierge pilot covers the gap meanwhile.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "D-06",
@@ -656,13 +664,14 @@
         "confidence": 5,
         "ease": 5
       },
-      "summary": "Amor has no CRM to look a caller up in: today's 'CRM' step fills a Google Form with made-up demo customers. Set up a real web CRM account as a stand-in (a free-tier web CRM is enough) and load 5 to 10 US test customers whose phone numbers are ones the team can call. Replaced by the first pilot broker's CRM once shadowing (I-02) names it.",
+      "summary": "A web CRM with US demo customers for the first goal. Chosen: the BayDesk demo CRM, with fake CRMs in the end-to-end tests so Amor is not tied to one CRM. Replaced by the first pilot broker's CRM once shadowing (I-02) names it.",
       "depends_on": [],
       "experiments": [],
       "goal": "G1",
-      "why_this_horizon": "Step 4 of the first goal. No code, about an hour, and nothing can be looked up without it.",
-      "status": "not started",
-      "score": 3.45
+      "why_this_horizon": "Step 4 of the first goal: nothing can be looked up without a CRM.",
+      "status": "done",
+      "score": 3.45,
+      "today": "Using the BayDesk demo CRM (baydesk-quote-compass.lovable.app, no login, Miami customers on 305-555-01xx numbers), the default in Settings → CRM. Three stand-in CRMs run in npm run test:crm-e2e so nothing is tied to BayDesk. Gap: 555 numbers can't ring, so a true end-to-end call needs a BayDesk record with a number the team can dial."
     },
     {
       "id": "I-20",
@@ -684,7 +693,7 @@
         "confidence": 3,
         "ease": 3
       },
-      "summary": "The read path of I-15, built first. When a call connects, Navigator opens the CRM in Amor's embedded browser, searches the customer's phone number and opens their record. The call screen shows the customer as the CRM has them (name, policies, notes) instead of the demo fixture, and the CRM tab can be brought forward. Version 1 lets the model work out the lookup each time; recording it once and replaying without a model (spec 4.3) comes after it works. Read only: Amor types nothing into the CRM. Replaces crmScrapeSimulation and the demo intake form on this path.",
+      "summary": "The read path of I-15, built first. When a call connects, Navigator opens the CRM in Amor's embedded browser, searches the customer's phone number and opens their record. The call screen shows the customer as the CRM has them (name, policies, notes) instead of the demo fixture, and the CRM tab can be brought forward. The lookup runs from the page structure without a model and is saved per CRM, so it replays on the next call. Read only: Amor types nothing into the CRM. Replaces crmScrapeSimulation and the demo intake form on this path.",
       "depends_on": [
         "I-18"
       ],
@@ -692,9 +701,10 @@
         "E8"
       ],
       "goal": "G1",
-      "why_this_horizon": "Step 6 of the first goal and the step that does not exist yet. Navigator and the embedded browser already exist, so this is mostly wiring and replacing the simulation. Gives E8 its first real timings.",
-      "status": "not started",
-      "score": 4.5
+      "why_this_horizon": "Step 6 of the first goal, and the step that did not exist when the goal was set. Built first on 2026-12-17; it gives E8 its first real timings.",
+      "status": "done",
+      "score": 4.5,
+      "today": "Built in PRs #15, #17, #19 to #23, #26 and the name-detection commit. Amor searches the CRM by phone the moment Call is pressed (incoming calls on ring), then by the name or email heard on the call (titles, \"X, is that you?\", misspellings, nicknames, one person listed twice). The CRM is shown live in the Navigator beside the call, and the found customer fills the call card. The working lookup is saved per CRM and replayed next time. On BayDesk: about 0.4 s by phone, 1.5 s by name."
     },
     {
       "id": "I-19",
@@ -723,8 +733,9 @@
       "experiments": [],
       "goal": "G1",
       "why_this_horizon": "Step 5 of the first goal. Small, and the lookup (I-20) is only repeatable once the CRM stays signed in between calls.",
-      "status": "not started",
-      "score": 4.0
+      "status": "done",
+      "score": 4.0,
+      "today": "Settings → CRM holds the address (BayDesk by default, changeable per broker); Amor's CRM browser keeps its own signed-in partition (persist:amor-crm) between calls; Settings and the call screen show Signed out with a Sign in button. Built in PR #15."
     },
     {
       "id": "I-21",
@@ -756,8 +767,9 @@
         "E8"
       ],
       "why_this_horizon": "The founder asked for it right after the first goal's lookup worked: \"not in your CRM\" was the dead end of the G1 prototype and is the most common case for a small broker taking new leads. It reuses I-20's CRM view and page agent, and it is the first, narrow, broker-confirmed write path ahead of I-15.",
-      "status": "in progress",
-      "score": 4.2
+      "status": "done",
+      "score": 4.2,
+      "today": "Built in PR #18, then PR #21 (search by name and email before treating the caller as new) and PR #24 (the broker's model reads any CRM's New contact form; it sees labels, never values). The checklist ticks off from the transcript, a field nobody says stays blank, and Amor creates the contact only after the broker presses Save."
     },
     {
       "id": "I-15",
@@ -796,7 +808,8 @@
         "E8"
       ],
       "why_this_horizon": "It is the aha for pilot brokers, but it needs no invented values (I-04), US readiness (I-13), trust checks (I-11) and the event log (I-01). E8 runs before the write path.",
-      "status": "not started"
+      "status": "in progress",
+      "today": "Part of it now exists through I-20 and I-21: lookup at Call press with a recorded lookup replayed per CRM, and the one broker-confirmed write (new contact). The adaptive navigation engine (workflow replay, self-repair, telemetry) is in the code behind AMOR_NAV_ENGINE, off by default. Left: trigger phrases, staged and confirmed updates to an existing record, and E8's timings against screen streaming."
     },
     {
       "id": "I-14",
@@ -825,7 +838,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "Pilot brokers install Amor themselves; onboarding has to get them to a first helped call before the pilot starts.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-11",
@@ -856,7 +870,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "Must be finished before the first pilot call; starts once the market is confirmed.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-07",
@@ -888,7 +903,8 @@
         "E2"
       ],
       "why_this_horizon": "Needs interviews to confirm what brokers keep their customers in.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-08",
@@ -918,7 +934,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "Needs the event log and real customer data to be measurable.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "I-10",
@@ -945,7 +962,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "Low score, but it is a pre-pilot baseline that costs almost nothing.",
-      "status": "not started"
+      "status": "not started",
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "L-01",
@@ -1135,8 +1153,9 @@
       ],
       "experiments": [],
       "why_this_horizon": "Decided 2026-12-17: Communications is the area the first 10 brokers get done really well, and CRM autofill (I-15) is only as good as the transcript it reads. It must pass before the pilot's first real call.",
-      "status": "not started",
-      "score": 4.4
+      "status": "in progress",
+      "score": 4.4,
+      "today": "Started with PR #25: the call screen says who ended the call and warns when no audio arrives from the other side. Known blocker on the desk setup: no audio from the far side reaches the Mac (0 received frames on every logged call, a NAT problem), so the caller is neither heard nor transcribed. Fix is network-side (port forward or symmetric RTP) or running the call hub on the server. Accuracy is not measured yet."
     },
     {
       "id": "I-17",
@@ -1168,7 +1187,8 @@
       ],
       "why_this_horizon": "Part of Communications' pilot bar (nothing the customer sends gets lost). Confidence is low until shadowing (E1) shows how much happens over text.",
       "status": "not started",
-      "score": 3.6
+      "score": 3.6,
+      "today": "Nothing in the repository yet."
     },
     {
       "id": "L-05",
@@ -1408,59 +1428,61 @@
       "statement": "Open Amor, call a customer, see the call transcribed live, and Amor finds that customer in the CRM and opens their record.",
       "done_when": "On an internal call to a test customer's US number, the customer's CRM record is open in Amor's browser and their name is on the call screen, with nothing typed by the broker and no demo data.",
       "not_in_scope": "Writing into the CRM (I-15), onboarding (I-14), the pilot bar for transcript accuracy (I-16), recorded replay of the lookup.",
-      "start_with": "I-20",
-      "start_with_why": "It is the only step that does not exist at all, it carries the most risk (can Navigator find a customer in a real web CRM fast enough?), and the rest is either already built or under an hour of preparation. Do the +1 fix (part of I-13) and set up the test CRM (I-18) on the way in.",
+      "start_with": "I-16",
+      "start_with_why": "Every step is built. What stands between this and a signed-off goal is the call itself: fix the audio path so the caller's side is heard and transcribed, add a BayDesk customer whose number you can actually dial, and make the done-when call.",
       "steps": [
         {
           "n": 1,
           "label": "Open Amor",
           "state": "works",
           "item": null,
-          "today": "The Electron app opens on the Mac (npm run dev). No sign-in is needed for an internal test, so onboarding (I-14) is not on this path."
+          "today": "The Electron app opens on the Mac (npm run dev). No sign-in is needed for an internal test."
         },
         {
           "n": 2,
           "label": "Call a US number",
-          "state": "partly",
+          "state": "works",
           "item": "I-13",
-          "today": "Calls are placed through the Voicee backend and work today. A bare 10-digit US number is turned into +55 (normalizeE164), so type numbers with +1 until the I-13 +1 default lands. Only that part of I-13 is needed for this goal."
+          "today": "Bare 10-digit numbers default to +1 (PR #15). The call screen and dialer match the prototype (PR #27). On the desk setup the caller ID is a Brazilian mobile and test calls dial that same number, where the far side hangs up after 19 to 28 s (voicemail)."
         },
         {
           "n": 3,
           "label": "Transcribe the call live",
-          "state": "works",
+          "state": "partly",
           "item": "I-16",
-          "today": "Calls start with transcription on; lines stream into the call screen with both sides (direction) and partials. Accuracy on US English is not measured yet: that is I-16, not needed for this goal."
+          "today": "The broker's side streams into the transcript live. No audio from the far side reaches the Mac (0 received frames on every call, NAT), so the caller is not transcribed; Amor warns after 6 s (PR #25). Name search still works from the broker's read-back (\"Andre, is that you?\")."
         },
         {
           "n": 4,
           "label": "Have a CRM with the test customer in it",
-          "state": "missing",
+          "state": "works",
           "item": "I-18",
-          "today": "There is no CRM. The 'CRM' step today is a Google Form intake filled with made-up demo customers (crmScrapeSimulation)."
+          "today": "BayDesk demo CRM (Miami customers, 305-555-01xx), the default address. Its 555 numbers can't ring, so add a customer with a number you can dial for the sign-off call."
         },
         {
           "n": 5,
           "label": "Point Amor at the CRM and keep it signed in",
-          "state": "missing",
+          "state": "works",
           "item": "I-19",
-          "today": "No CRM setting exists. For the first run the CRM address can be a config value."
+          "today": "Settings → CRM with a signed-in browser partition kept between calls, and Signed out / Sign in on the call screen (PR #15)."
         },
         {
           "n": 6,
           "label": "Find the caller in the CRM and open the record",
-          "state": "missing",
+          "state": "works",
           "item": "I-20",
-          "today": "Navigator and the embedded browser exist and already drive pages, but on a call they fill the demo form with fixture data (and an invented date of birth). Nothing searches a CRM by phone number."
+          "today": "Search starts when Call is pressed: by phone first, then by the name or email heard on the call, tolerant of misspellings and nicknames. The CRM is shown live in the Navigator (PRs #15, #17, #19 to #23, #26). About 0.4 s by phone and 1.5 s by name on BayDesk."
         },
         {
           "n": 7,
           "label": "Show the found customer on the call screen",
-          "state": "partly",
+          "state": "works",
           "item": "I-20",
-          "today": "The customer card exists, but it is filled from demo fixtures, not from the CRM."
+          "today": "The call card shows the customer as the CRM has them, and an unknown caller gets the new-client checklist (I-21, PR #27 layout)."
         }
-      ]
+      ],
+      "status": "Built. Not yet signed off: the done-when call (a test customer's US number, caller heard and transcribed) has not been made, because far-side audio does not reach the desk Mac."
     }
-  ]
+  ],
+  "synced_with": "main at f123af2 (PRs #13 to #27 and \"improve customer name detection\"), 2026-12-17"
 }
