@@ -13,9 +13,10 @@
 import { settlePage, summarizeRecord, withinCrm, type CrmRecordSummary, type PageDriver } from "./lookupRunner";
 import type { PageForm, PageNavLink, PageProbe, PageRecord } from "./pageAgent";
 import { slotOf, type CrmFormField, type FillValue } from "./newContact";
+import { interpretByRules } from "./formInterpreter";
 
 export type NewContactFormResult =
-  | { status: "ok"; fields: CrmFormField[]; url: string; ms: number }
+  | { status: "ok"; fields: CrmFormField[]; url: string; ms: number; readBy?: "model" | "rules" }
   | { status: "no_form" | "signed_out"; url: string; ms: number }
   | { status: "error"; message: string; ms: number };
 
@@ -28,7 +29,15 @@ const isContactForm = (f: PageForm) =>
   f.found && f.fields.length >= 2 && f.fields.some((x) => ["first_name", "last_name", "full_name"].includes(slotOf(x.label)));
 
 const toFields = (f: PageForm): CrmFormField[] =>
-  f.fields.map(({ selector, label, required, kind, options }) => ({ selector, label, required, kind, options }));
+  f.fields.map(({ selector, label, required, kind, options, value }) => ({
+    selector,
+    label,
+    required,
+    kind,
+    options,
+    // Only a select's preselected choice is a real default; prefilled text is usually a sample.
+    defaultValue: kind === "select" && value ? value : null,
+  }));
 
 export async function openNewContactForm(driver: PageDriver, baseUrl: string): Promise<NewContactFormResult> {
   const t0 = Date.now();
@@ -42,7 +51,7 @@ export async function openNewContactForm(driver: PageDriver, baseUrl: string): P
 
     // Already on a New contact form (e.g. the broker opened it)?
     let form = await run<PageForm>({ op: "readForm" });
-    if (isContactForm(form)) return { status: "ok", fields: toFields(form), url: form.url, ms: ms() };
+    if (isContactForm(form)) return { status: "ok", fields: interpretByRules(toFields(form)), url: form.url, ms: ms() };
 
     const tryButton = async (): Promise<PageForm | null> => {
       const clicked = await run<{ ok: boolean }>({ op: "newContact" });
@@ -71,7 +80,7 @@ export async function openNewContactForm(driver: PageDriver, baseUrl: string): P
       }
     }
     if (!isContactForm(form)) return { status: "no_form", url: driver.currentUrl(), ms: ms() };
-    return { status: "ok", fields: toFields(form), url: form.url, ms: ms() };
+    return { status: "ok", fields: interpretByRules(toFields(form)), url: form.url, ms: ms() };
   } catch (err) {
     return { status: "error", message: err instanceof Error ? err.message : String(err), ms: ms() };
   }

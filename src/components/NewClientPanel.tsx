@@ -83,7 +83,14 @@ function Row({ field, fresh, canEdit, onEdit }: { field: DraftField; fresh: bool
         )
       ) : (
         <span className="new-client-value" title={field.value ?? undefined}>
-          {field.value ?? (field.required ? "listening…" : "not said, left blank")}
+          {field.value ??
+            (field.required
+              ? field.question
+                ? `listening… ask: "${field.question}"`
+                : "listening…"
+              : field.defaultValue
+                ? `not said · your CRM will put ${field.defaultValue}`
+                : "not said, left blank")}
         </span>
       )}
       {!editing && canEdit && (ok || field.required) ? (
@@ -123,7 +130,13 @@ export function NewClientPanel({ draft, ended, onEdit, onSave }: Props) {
         </span>
       </div>
       <p className="new-client-note">
-        Not in your CRM by phone or by name. I fill these from the call; nothing is written to your CRM until you press Save.
+        Not in your CRM by phone, name or email. I fill these from your CRM's New contact form as the caller says them;
+        nothing is written to your CRM until you press Save.
+        {required.some((f) => f.requiredBy === "model")
+          ? " I read your CRM's form and picked what a usable record needs."
+          : required.some((f) => f.requiredBy === "amor")
+            ? " Your CRM doesn't mark any field as required, so I ask for name, phone and email."
+            : null}
       </p>
       <ul className="new-client-list">
         {draft.fields.map((f) => (

@@ -1,4 +1,5 @@
 import { digitRuns, extractHeard, spokenDate, spokenEmail } from "./heardFields";
+import { applyModelAnswer, interpretByRules } from "./formInterpreter";
 import {
   applyHeard,
   canSave,
@@ -124,6 +125,60 @@ eq(extractHeard([{ direction: "RX", text: "Sorry, I'm driving home." }], draft.f
     draft.fields,
   );
   eq([heard["#first"], heard["#last"], heard["#email"]], ["Andrea", "Batiste", "eduardo@global.com"], "broker read-back counts, questions don't");
+}
+
+// A form that marks nothing required, with a preselected choice (BayDesk's New Contact
+// dialog read live on 2026-12-17 is one; nothing below is specific to it).
+{
+  const FORM2: CrmFormField[] = [
+    { selector: "#full", label: "Full name", required: false, kind: "text", options: [] },
+    { selector: "#type", label: "Type", required: false, kind: "select", options: ["Prospect", "Customer"], defaultValue: "Prospect" },
+    { selector: "#phone", label: "Phone", required: false, kind: "text", options: [] },
+    { selector: "#email", label: "Email", required: false, kind: "text", options: [] },
+    { selector: "#city", label: "City", required: false, kind: "select", options: ["Palmetto Bay", "Pinecrest", "Cutler Bay"], defaultValue: "Palmetto Bay" },
+  ];
+  const req = (fields: CrmFormField[]) => fields.filter((f) => f.required).map((f) => `${f.label}:${f.requiredBy}`);
+
+  // No model: rules ask for the basics.
+  const byRules = interpretByRules(FORM2);
+  eq(req(byRules), ["Full name:amor", "Phone:amor", "Email:amor"], "rules: name, phone, email");
+
+  // A model reading the same labels (its answer is validated, never trusted blindly).
+  const answer = JSON.stringify({
+    fields: [
+      { i: 0, slot: "full_name", ask: true, question: "Could I get your full name?" },
+      { i: 1, slot: "other", ask: false },
+      { i: 2, slot: "phone", ask: true, question: "Best number to reach you?" },
+      { i: 3, slot: "email", ask: true, question: "And your email?" },
+      { i: 4, slot: "city", ask: true, question: "Which city do you live in?" },
+      { i: 99, slot: "ssn", ask: true },
+    ],
+  });
+  const byModel = applyModelAnswer(FORM2, answer)!;
+  eq(req(byModel), ["Full name:model", "Phone:model", "Email:model", "City:model"], "model picks what to ask, unknown index ignored");
+  eq(byModel[4].question, "Which city do you live in?", "question kept");
+  eq(applyModelAnswer(FORM2, "sorry, no JSON"), null, "unusable answer → rules");
+  // The form's own required mark can't be removed by the model.
+  const marked = applyModelAnswer([{ ...FORM2[0], required: true }], JSON.stringify({ fields: [{ i: 0, slot: "full_name", ask: false }] }))!;
+  eq(marked[0].required && marked[0].requiredBy, "crm", "CRM's mark wins");
+
+  let d = draftFromForm(startingDraft("c", "+5511998959898"), { fields: byModel, url: "https://crm.test/" }, "+55 11 99895-9898");
+  assert(!canSave(d), "name, email and city still missing");
+  d = applyHeard(
+    d,
+    extractHeard(
+      [
+        { direction: "TX", text: "It's Michael Okafor." },
+        { direction: "TX", text: "And the email is michael.o@example.com." },
+        { direction: "RX", text: "I live in Pinecrest." },
+      ],
+      d.fields,
+    ),
+    "00:10",
+  );
+  eq(missingRequired(d).map((f) => f.label), [], "all heard");
+  eq([d.fields[0].value, d.fields[3].value, d.fields[4].value], ["Michael Okafor", "michael.o@example.com", "Pinecrest"], "values");
+  assert(canSave(d), "ready to save");
 }
 
 console.log("newContact.test.ts OK");

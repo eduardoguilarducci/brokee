@@ -531,6 +531,7 @@ function createWindow() {
       if (!win.isDestroyed()) win.webContents.send(channel, payload);
     },
   );
+  crmNavigator.useModel(() => resolveEffectiveLlmConfig(llmSettings));
   if (navEngineEnabled()) {
     const crm = crmNavigator;
     navigationService = new NavigationService({
