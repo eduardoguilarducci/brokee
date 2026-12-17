@@ -164,6 +164,15 @@ async function main() {
     assert(r.status === "found" && r.record.name === "Carlos Lopez", "household resolved by name");
     results.push(`classic shared phone → ambiguous, then "Carlos" → ${r.record.name}`);
 
+    // Watch mode (broker sees the CRM): types visibly, same answer, a little slower.
+    {
+      const w = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055550117" }, watch: () => true });
+      assert(w.status === "found" && w.record.name === "Andre Baptiste", `watch mode: ${w.status}`);
+      const g = await findCallerInCrm(driver, { baseUrl: `${origin}/grid`, who: { phone: "+19995550000", firstName: "Andre", lastName: "Baptiste" }, watch: () => true });
+      assert(g.status === "found", `watch mode grid: ${g.status}`);
+      results.push(`watch mode → ${w.record.name} in ${w.totalMs} ms; grid by name in ${g.totalMs} ms`);
+    }
+
     // Unknown number, no name.
     r = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055559999" } });
     assert(r.status === "not_found", `classic not found: ${r.status}`);

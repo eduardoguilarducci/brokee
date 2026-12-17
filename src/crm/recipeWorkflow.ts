@@ -52,6 +52,8 @@ export type FindCustomerContext = {
   who: CallerIdentity;
   openRecord: boolean;
   isCancelled: () => boolean;
+  /** The broker can see the CRM (live view in the call screen). */
+  watch?: () => boolean;
   onStep?: (steps: LookupStep[]) => void;
   onResult: (r: LookupResult) => void;
 };
@@ -85,6 +87,7 @@ export function findCustomerHandler(deps: {
       openRecord: ctx.openRecord,
       deadlineMs: request.deadlineMs ?? 15_000,
       isCancelled: () => token.cancelled || ctx.isCancelled(),
+      watch: ctx.watch,
       onStep: ctx.onStep,
     });
     ctx.onResult(result);

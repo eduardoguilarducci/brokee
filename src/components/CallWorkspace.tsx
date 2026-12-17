@@ -11,9 +11,9 @@ import { CallContactCard } from "./CallContactCard";
 import { CallControlsBar } from "./CallControlsBar";
 import { CallHeader } from "./CallHeader";
 import { CrmGatherPanel } from "./CrmGatherPanel";
-import { BrowserHostSlot } from "./BrowserHostSlot";
 import { CrmLookupPanel } from "./CrmLookupPanel";
 import { useDomain } from "../domain/domainStore";
+import { useChrome } from "../chrome/chromeStore";
 import { getCompanionActions } from "../domain/companionActions";
 import { ListeningBar } from "./ListeningBar";
 import { LiveInsightsStrip } from "./LiveInsightsStrip";
@@ -102,10 +102,9 @@ export function CallWorkspace({
 
   const crmLookup = useDomain((s) => s.crmLookup);
   const lookupForThisCall = crmLookup && crmLookup.callId === call.id ? crmLookup : null;
-  const crmLive = useDomain((s) => s.crmLive);
+  const navigatorSide = useChrome((s) => s.navigatorSide);
   const customerLabel = profile?.fullName || "Customer";
   const ended = ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
-  const showCrmLive = Boolean(lookupForThisCall && crmLive);
   const connected = call.state === "ESTABLISHED";
   const gathering = Boolean(crmGather?.active);
   const listeningActive =
@@ -133,20 +132,14 @@ export function CallWorkspace({
 
       {browserOverlay}
 
-      {/* Right under the header, so its position never moves while the panels below change. */}
-      {showCrmLive ? (
-        <div className="crm-live">
-          <BrowserHostSlot active={!ended} label="Your CRM, live" />
-        </div>
-      ) : null}
 
       {lookupForThisCall ? (
         <CrmLookupPanel
           lookup={lookupForThisCall}
           onOpenCrm={() => getCompanionActions().openCrmRecord()}
           onPickCandidate={(name) => getCompanionActions().pickCrmCandidate(name)}
-          live={showCrmLive}
-          onToggleLive={(on) => getCompanionActions().setCrmLive(on)}
+          live={navigatorSide}
+          onToggleLive={(on) => getCompanionActions().setNavigatorSide(on)}
         />
       ) : crmGather?.active ? (
         <CrmGatherPanel gather={crmGather} />

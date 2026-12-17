@@ -759,7 +759,8 @@ function registerIPC() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const min = mode === "float" ? 120 : 320;
     const minH = mode === "float" ? 120 : 360;
-    const w = Math.max(min, Math.min(1200, Math.round(width)));
+    // Up to 1500: the call shell plus the Navigator beside it.
+    const w = Math.max(min, Math.min(1500, Math.round(width)));
     const h = Math.max(minH, Math.min(1400, Math.round(height)));
     const bounds = mainWindow.getBounds();
     if (bounds.width === w && bounds.height === h && !opts.collapsing) return;

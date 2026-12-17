@@ -19,7 +19,7 @@ type Props = {
   lookup: CrmLookupSnapshot;
   onOpenCrm: () => void;
   onPickCandidate: (name: string) => void;
-  /** The CRM is visible live in the call screen. */
+  /** The Navigator (with the CRM tab) is open beside the call. */
   live: boolean;
   onToggleLive: (on: boolean) => void;
 };
@@ -121,7 +121,7 @@ export function CrmLookupPanel({ lookup, onOpenCrm, onPickCandidate, live, onTog
         <div className="crm-lookup-actions">
           <button type="button" className="btn" onClick={() => onToggleLive(!live)} aria-pressed={live}>
             {live ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />}
-            {live ? "Hide CRM" : "Show CRM here"}
+            {live ? "Hide Navigator" : "Watch in Navigator"}
           </button>
           {!running ? (
           <button type="button" className="btn" onClick={onOpenCrm}>

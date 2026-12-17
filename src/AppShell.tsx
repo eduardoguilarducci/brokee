@@ -15,6 +15,7 @@ import { useCompanionActions, useDomain } from "./domain";
 import { useFloatDrag } from "./hooks/useFloatDrag";
 import { CallDurationLabel, setComposerDraft } from "./hotui";
 import { windowSizeFor } from "./machines/presentation";
+import { NavigatorSidePanel } from "./components/NavigatorSidePanel";
 import { headerStatusMessage } from "./state/headerStatus";
 import { chatSpeakerLabel, visibleChatTurns } from "./state/chatVisibility";
 import { LESSONS_ID, mergeExecutionToolbar, NAVIGATOR_ID } from "./state/executionAgents";
@@ -672,9 +673,13 @@ const PanelShell = memo(function PanelShell({
   onCycleTheme: () => void;
 }) {
   const workspace = useChrome((s) => s.workspace);
+  const navigatorSide = useChrome((s) => s.navigatorSide);
+  // Beside the call only: the Navigator screen has its own copy of the browser slot.
+  const side = navigatorSide && workspace.type === "calls" ? <NavigatorSidePanel /> : null;
   return (
     <ApplicationShell
       workspace={workspace}
+      side={side}
       header={<HeaderBound />}
       toolbar={<ToolbarBound />}
       banner={<BannerBound />}
@@ -697,6 +702,7 @@ export const AppShell = memo(function AppShell({
 }) {
   const panelOpen = useChrome((s) => s.panelOpen);
   const presentation = useChrome((s) => s.presentation);
+  const navigatorSide = useChrome((s) => s.navigatorSide && s.workspace.type === "calls");
   const callActive = useDomain((s) => s.callActive);
   const floatOnly = !panelOpen;
 
@@ -709,6 +715,7 @@ export const AppShell = memo(function AppShell({
     const size = windowSizeFor(presentation, {
       panelOpen,
       callActive,
+      navigatorSide,
     });
     const mode = floatOnly ? ("float" as const) : ("panel" as const);
     const api = window.companion;
@@ -733,7 +740,7 @@ export const AppShell = memo(function AppShell({
     return () => {
       cancelled = true;
     };
-  }, [presentation, panelOpen, callActive, floatOnly]);
+  }, [presentation, panelOpen, callActive, floatOnly, navigatorSide]);
 
   if (floatOnly) return <FloatBuddy />;
   return (

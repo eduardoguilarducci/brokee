@@ -8,6 +8,8 @@ type Props = {
   toolbar: ReactNode;
   children: ReactNode;
   banner?: ReactNode;
+  /** Shown beside the main column (Navigator during a call). */
+  side?: ReactNode;
 };
 
 export function ApplicationShell({
@@ -16,16 +18,18 @@ export function ApplicationShell({
   toolbar,
   children,
   banner,
+  side,
 }: Props) {
   return (
     <div className="shell shell-amor">
       <div className={`card amor-card state-${workspace.type}`}>
-        <div className="amor-layout">
+        <div className={`amor-layout${side ? " has-side" : ""}`}>
           <div className="amor-main-column">
             {header}
             {banner}
             <WorkspaceContainer view={workspace}>{children}</WorkspaceContainer>
           </div>
+          {side}
           {toolbar}
         </div>
       </div>

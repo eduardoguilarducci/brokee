@@ -10,12 +10,15 @@ export type ChromeState = {
   workspace: WorkspaceView;
   panelOpen: boolean;
   presentation: PresentationState;
+  /** Navigator shown beside the call (wider window), like the Goal 1 prototype. */
+  navigatorSide: boolean;
 };
 
 export const chromeStore = createSelectableStore<ChromeState>({
   workspace: homeWorkspace(),
   panelOpen: true,
   presentation: "idle",
+  navigatorSide: false,
 });
 
 export function useChrome<S>(
