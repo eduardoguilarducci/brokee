@@ -30,6 +30,9 @@ Each of these is built into the current code or plan. None is proven wrong; each
 | C10 | One product fits auto, home and health brokers. | Auto and home are property and casualty lines with raters and carrier portals; health runs on enrollment platforms and open-enrollment seasons, carries health data, and may be a different broker. Leading with all three at once may spread the pilot thin. | E1 |
 | C11 | Navigator only needs Amor's embedded browser. | Brokers' work lives in their own apps and signed-in browser sessions: raters, agency management systems, carrier portals. A computer-use agent that acts on the broker's own Mac during the call, as OpenAI's Sky does for general Mac users, may reach far more of it, at a higher cost in speed, reliability and trust. | E7 |
 | C12 | Open-source agents that are days old are a safe base for L-04. | Freefall and Opensky both started in December 2026. Their interfaces, safety model and maintainers may change or stall, and Freefall's Mac app is not yet signed. Amor may need its own fork and a way to swap either one out. | E7 |
+| C13 | Web CRMs can be driven from Amor's embedded browser (D-07). | Some agency systems draw screens as images or canvas, nest frames, expire sessions quickly or ask for MFA often. If the page structure can't be read, or sessions don't last between calls, a screen-streaming agent (L-04) may be needed for the CRM after all. | E8 |
+| C14 | The broker's own phrases are reliable triggers. | Brokers may not say "let me find your record" out loud, or may say it in many ways. Lookup on ring covers reads; writes may need another trigger, such as a button. | E8, then the pilot (I-03) |
+| C15 | Brokers will connect their CRM after the first call, without it being an onboarding step (D-06). | Brokers may dismiss the prompt and never open Settings, so the CRM moment never happens. | Pilot (I-03): share of brokers with a connected CRM by the end of week 1 |
 
 ---
 
@@ -43,6 +46,7 @@ Each of these is built into the current code or plan. None is proven wrong; each
 | E4 | Next | I-05 first carrier site | Generic Navigator or a recorded skill per carrier site? | How I-05 scales to more sites (L-01) | Pick the one with the better p90 time and fewer field errors | Days | Not started |
 | E5 | Next | I-03 concierge pilot | Should Navigator submit, or stop at review? | Decision D-04 | Keep auto-submit only if O4.3 stays ≥ 80 % and field errors are zero | None beyond the pilot | Not started |
 | E6 | Next | I-03 concierge pilot | Will brokers teach Amor themselves? | Whether I-09 leads with self-service capture, or with team-recorded and Navigator-derived skills | Fewer than half record a lesson unprompted by week 3 → lead with team-recorded and Navigator-derived skills | None beyond the pilot | Not started |
+| E8 | Next | I-15 CRM autofill | Is Amor's embedded browser at least as fast and reliable on a web CRM as Freefall and Opensky streaming the screen? | Whether D-07 stands, or CRM work moves onto L-04 | Embedded median no slower than screen streaming; record open before the lookup phrase on ≥ 80 % of calls when started on ring; zero values in the wrong field | Days | Not started |
 | E7 | Later | L-04 Navigator on the whole Mac | Can Navigator, built on Freefall and Opensky, act on call intent fast and safely enough in the broker's own apps? | How L-04 splits the work between Freefall and Opensky, and whether Navigator goes beyond the embedded browser | Over 20 scripted calls: intent right on ≥ 90 %, task within O1.1's 60 s median, zero actions outside approved apps | One to two weeks | Not started |
 
 ## Experiment cards
@@ -101,6 +105,14 @@ Each of these is built into the current code or plan. None is proven wrong; each
 - **Measure.** Intent recognition accuracy, time from intent to task done (O1.1), field errors (O1.4), actions outside the approved apps, broker interventions (O4.4).
 - **Threshold.** Intent right on at least 90 % of calls, task done within a 60 s median, and zero actions outside approved apps → build L-04 on the winning split. Otherwise Navigator stays browser-only and Amor keeps watching both projects.
 - **Tests.** C11, C12, C8, C9.
+
+### E8 · Embedded browser versus screen streaming on a web CRM
+
+- **Hypothesis.** For a web CRM, Amor's embedded browser, reading the page structure and replaying a recorded lookup, is at least as fast as a screen-streaming agent, and more reliable and private.
+- **Method.** On one demo web CRM, then on the first pilot broker's CRM, run 20 times each: (a) "find the customer by phone and open the record", (b) "stage three fields from a transcript" (address, date of birth, vehicle). Compare three setups: the embedded browser with model-driven steps, the embedded browser replaying the recorded lookup, and Opensky and Freefall driving the same CRM in a normal browser by streaming the screen. Start the lookup on ring in 20 scripted calls and note whether the record is open before the broker's lookup phrase.
+- **Measure.** Median and p90 time per task; share of calls where the record was open before the lookup phrase; values in the wrong field; how often a replay step needed a model repair; sign-outs and MFA prompts per day.
+- **Threshold.** Embedded median no slower than screen streaming, record open before the lookup phrase on ≥ 80 % of calls, zero values in the wrong field → D-07 stands and I-15's write path is built. Screen streaming > 30 % faster at the median, or the embedded browser can't drive the pilot CRM → revisit D-07 and move CRM work onto L-04.
+- **Tests.** C13, C14, D-07.
 
 ## Results log
 

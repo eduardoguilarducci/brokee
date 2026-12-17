@@ -733,7 +733,8 @@
     "STRATEGY.md",
     "OUTCOMES.md",
     "ROADMAP.md",
-    "EXPERIMENTS.md"
+    "EXPERIMENTS.md",
+    "docs/product/specs/onboarding-and-crm-autofill.md"
   ],
   "evidence_note": "The repository holds no customer evidence. Every score is a judgement from the product documents, and confidence is low by design until the Now horizon reports.",
   "scoring": {
@@ -1242,6 +1243,123 @@
       "status": "not started"
     },
     {
+      "id": "D-06",
+      "kind": "decision",
+      "title": "CRM is web-based, set in Settings (decided)",
+      "pillar": "P2",
+      "horizon": "next",
+      "outcomes": [
+        "O2.1"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 4,
+        "ease": 5
+      },
+      "score": 4.1,
+      "summary": "Decided by the founder on 2026-12-16: every broker's CRM is a web application, connected in Settings (paste the link, sign in inside Amor), not during onboarding. Amor also asks for it at the end of the broker's first call. Revisit if shadowing finds desktop-only agency systems.",
+      "depends_on": [],
+      "experiments": [],
+      "why_this_horizon": "Decided. It shapes I-14 (no CRM step in onboarding) and I-15 (the CRM runs in Amor's browser).",
+      "status": "done"
+    },
+    {
+      "id": "D-07",
+      "kind": "decision",
+      "title": "CRM work runs in Amor's embedded browser (decided, revisit with E8)",
+      "pillar": "P2",
+      "horizon": "next",
+      "outcomes": [
+        "O1.1",
+        "O4.2"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 3,
+        "ease": 4
+      },
+      "score": 3.85,
+      "summary": "Decided by the founder on 2026-12-16, to revisit once implementation shows how it performs: CRM lookups and fills run in Amor's own embedded browser, driven through the page structure with recorded lookups that replay without a model. It borrows Freefall's and Opensky's speed techniques but not their screen streaming, sends only the CRM tab to a model and needs no macOS Accessibility or Screen Recording. E8 decides whether it stands.",
+      "depends_on": [
+        "D-06"
+      ],
+      "experiments": [
+        "E8"
+      ],
+      "why_this_horizon": "Decided, with E8 as the checkpoint before I-15's write path is built.",
+      "status": "done"
+    },
+    {
+      "id": "I-15",
+      "kind": "initiative",
+      "title": "CRM autofill on the live call, in Amor's browser",
+      "pillar": "P2",
+      "horizon": "next",
+      "outcomes": [
+        "O2.1",
+        "O1.3",
+        "O1.4",
+        "O4.4"
+      ],
+      "effort": "M–L",
+      "scores": {
+        "impact": 5,
+        "customer_value": 5,
+        "strategic_alignment": 4,
+        "confidence": 2,
+        "ease": 2
+      },
+      "score": 4.05,
+      "summary": "The moment Amor is built toward: the broker calls a customer, sees the transcript live, and the details appear in their CRM without being typed. Amor learns the CRM's find-by-phone lookup once and replays it without a model when the call rings, so the record is open before the broker asks. The broker's own phrases trigger actions; values from the transcript are staged into fields and confirmed by the broker. Reading is automatic, writing is confirmed, and Amor never presses the CRM's Save. Spec: docs/product/specs/onboarding-and-crm-autofill.md.",
+      "depends_on": [
+        "D-06",
+        "D-07",
+        "I-04",
+        "I-13",
+        "I-11",
+        "I-01"
+      ],
+      "experiments": [
+        "E8"
+      ],
+      "why_this_horizon": "It is the aha for pilot brokers, but it needs no invented values (I-04), US readiness (I-13), trust checks (I-11) and the event log (I-01). E8 runs before the write path.",
+      "status": "not started"
+    },
+    {
+      "id": "I-14",
+      "kind": "initiative",
+      "title": "Easy onboarding: email code, verified phone, microphone",
+      "pillar": "P5",
+      "horizon": "next",
+      "outcomes": [
+        "O5.3",
+        "O4.5"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 4,
+        "ease": 3
+      },
+      "score": 3.9,
+      "summary": "Three steps, one screen each, no trips to macOS System Settings: sign in with a 6-digit email code (no password, no magic link); verify the business number with Twilio Verify by SMS or voice call, so outbound calls show the broker's own number; allow the microphone. Accessibility and Screen Recording are asked later, only for features that control other Mac apps. Ends on Home with \"Make your first call\". Spec: docs/product/specs/onboarding-and-crm-autofill.md.",
+      "depends_on": [
+        "I-13",
+        "I-11"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Pilot brokers install Amor themselves; onboarding has to get them to a first helped call before the pilot starts.",
+      "status": "not started"
+    },
+    {
       "id": "I-11",
       "kind": "initiative",
       "title": "Trust checks before the pilot",
@@ -1407,7 +1525,7 @@
         "ease": 1
       },
       "score": 3.65,
-      "summary": "The ambition for Navigator: from one embedded browser to every app on the broker's Mac. Amor listens to the call, recognises the broker's intent (\"let me get you a quote\", \"I'll update your address\") and acts in the rater, carrier portals and agency management system the broker already uses, while the broker watches and can stop it. Built on two open-source, MIT-licensed voice-and-screen agents for the Mac instead of a new agent loop: Opensky (Electron and Node, like Amor) for accessibility-first pointing and clicking, numbered controls and saved workflows; Freefall (Python brain with a Swift app) for its streaming planner, fast decision model, safety gate and per-action latency log, run as a local sidecar that Amor's agent drives through its MCP server.",
+      "summary": "The ambition for Navigator: from one embedded browser to every app on the broker's Mac. Amor listens to the call, recognises the broker's intent (\"let me get you a quote\", \"I'll update your address\") and acts in the rater, carrier portals and agency management system the broker already uses, while the broker watches and can stop it. Built on two open-source, MIT-licensed voice-and-screen agents for the Mac instead of a new agent loop: Opensky (Electron and Node, like Amor) for accessibility-first pointing and clicking, numbered controls and saved workflows; Freefall (Python brain with a Swift app) for its streaming planner, fast decision model, safety gate and per-action latency log, run as a local sidecar that Amor's agent drives through its MCP server. Web CRM work is not part of L-04 for now: it runs in Amor's embedded browser (D-07, I-15), and moves here only if E8 says so.",
       "depends_on": [
         "I-05",
         "I-11",
@@ -1590,6 +1708,19 @@
       "status": "not started"
     },
     {
+      "id": "E8",
+      "question": "Is Amor's embedded browser at least as fast and reliable on a web CRM as Freefall and Opensky streaming the screen?",
+      "horizon": "next",
+      "runs_in": "I-15",
+      "tests": [
+        "C13",
+        "C14"
+      ],
+      "decides": "Whether D-07 stands (CRM work in Amor's embedded browser), or CRM work moves onto L-04",
+      "threshold": "Over 20 runs each on a demo web CRM and the first pilot CRM: the embedded browser's median is no slower than screen streaming, the record is open before the broker's lookup phrase on at least 80 % of calls when started on ring, and zero values land in the wrong field. Screen streaming more than 30 % faster at the median, or a pilot CRM the embedded browser can't drive, reopens D-07.",
+      "status": "not started"
+    },
+    {
       "id": "E7",
       "question": "Can Navigator, built on Freefall and Opensky, act on call intent fast and safely enough in the broker's own apps on their Mac?",
       "horizon": "later",
@@ -1656,6 +1787,28 @@
       ],
       "horizon": "next",
       "status": "open"
+    },
+    {
+      "id": "D-06",
+      "decision": "Every broker's CRM is web-based and connected in Settings, not in onboarding",
+      "unblocks": [
+        "I-15",
+        "I-14"
+      ],
+      "horizon": "next",
+      "status": "decided",
+      "decided": "2026-12"
+    },
+    {
+      "id": "D-07",
+      "decision": "CRM automation runs in Amor's embedded browser (page structure plus recorded lookups), not screen streaming",
+      "unblocks": [
+        "I-15"
+      ],
+      "horizon": "next",
+      "settled_by": "E8",
+      "status": "decided",
+      "decided": "2026-12"
     }
   ],
   "not_doing": [
