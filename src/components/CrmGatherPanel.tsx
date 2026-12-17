@@ -30,7 +30,7 @@ function iconFor(id: CrmGatherStageId): LucideIcon {
       return FileSearch;
     case "fill_name":
       return UserRound;
-    case "fill_dob":
+    case "fill_fields":
       return ClipboardPen;
     case "fill_phone":
       return Phone;

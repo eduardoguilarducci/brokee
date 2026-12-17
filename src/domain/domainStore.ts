@@ -21,6 +21,8 @@ import type { ChatTurn } from "../state/chatTurns";
 import type { CrmGatherSnapshot } from "../state/crmScrapeSimulation";
 import type { CrmLookupSnapshot } from "../crm/crmLookupState";
 import type { NewClientDraft } from "../crm/newContact";
+import type { CallSaveDraft } from "../crm/callSave";
+import type { CustomerContext } from "../memory/types";
 import {
   createLessonsAgent,
   createNavigatorAgent,
@@ -67,6 +69,10 @@ export type DomainState = {
   navigatorTab: "crm" | "agent";
   /** Caller not in the CRM: draft of the new client, held in Amor until the broker saves (I-21). */
   newClient: NewClientDraft | null;
+  /** Existing customer: what to save back into the CRM at hang-up (changes, note, task). */
+  callSave: CallSaveDraft | null;
+  /** What Amor remembers about this caller from earlier calls (local data folder). */
+  customerMemory: CustomerContext | null;
   brokerQuoteNumber: string | null;
   bots: OpenBotBotSummary[];
   mainBotId: string | null;
@@ -149,6 +155,8 @@ export const domainStore = createSelectableStore<DomainState>({
   crmLookup: null,
   navigatorTab: "agent",
   newClient: null,
+  callSave: null,
+  customerMemory: null,
   brokerQuoteNumber: null,
   bots: [],
   mainBotId: null,

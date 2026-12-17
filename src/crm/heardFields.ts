@@ -196,8 +196,14 @@ export function extractHeard(turns: TranscriptTurn[], fields: DraftField[]): Rec
     const street = text.match(
       /\b(\d{1,6}\s+(?:[A-Z][a-z]+\s+){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Lane|Ln|Boulevard|Blvd|Court|Ct|Way|Place|Pl|Terrace|Circle|Parkway|Pkwy|Trail|Loop))\b\.?/,
     );
-    if (street && (askedAbout(q, /address|street|where do you live/) || /\b(live at|address is|it's at)\b/i.test(text))) {
+    if (street && (askedAbout(q, /address|street|where do you live/) || /\b(live at|living at|address is|it's at|moved to|moving to|new address|new place is)\b/i.test(text))) {
       set((f) => f.slot === "street", street[1]);
+      // "4410 Palm Avenue, Miami" / "… in Miami": the city right after the street.
+      const after = text.slice((street.index ?? 0) + street[0].length).match(/^\.?,?\s+(?:in\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/);
+      const town = after?.[1];
+      if (town && !US_STATES.some(([n]) => n === town) && !/^(Apt|Apartment|Unit|Suite|Ste|And|But|So|Then)\b/.test(town)) {
+        set((f) => f.slot === "city", town);
+      }
     }
 
     const moved = text.match(/\b(?:live|living|moved|moving|based|located)\s+(?:in|to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/);
