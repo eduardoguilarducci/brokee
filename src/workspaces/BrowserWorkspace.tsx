@@ -1,6 +1,8 @@
 import type { MutableRefObject, ReactNode } from "react";
 import { BrowserHostSlot } from "../components/BrowserHostSlot";
+import { NavigatorTabs } from "../components/NavigatorTabs";
 import { RichMessage } from "../components/RichMessage";
+import { useDomain } from "../domain/domainStore";
 import { StreamingReplyBubble } from "../hotui/StreamingReplyBubble";
 import { AgentAvatar } from "../components/agents/AgentAvatar";
 import { visibleChatTurns } from "../state/chatVisibility";
@@ -42,6 +44,7 @@ export function BrowserWorkspace({
   // Keep overlay bounds pinned for the whole Navigator visit. Flipping
   // active with hostActive caused hide→show blinks when the first tab landed.
   const slotActive = hostActive || status === "running" || status === "waiting";
+  const navigatorTab = useDomain((s) => s.navigatorTab);
   const waitingForTab = !hostActive && status === "running";
 
   return (
@@ -63,8 +66,9 @@ export function BrowserWorkspace({
         </div>
       </div>
 
+      <NavigatorTabs />
       <div className="browser-host-frame">
-        <BrowserHostSlot active={slotActive} />
+        <BrowserHostSlot active={slotActive || navigatorTab === "crm"} />
         {waitingForTab && liveReply ? (
           <div className="browser-live-reply sub" aria-live="polite">
             {liveReply}

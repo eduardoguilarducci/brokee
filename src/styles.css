@@ -4027,15 +4027,48 @@ button.activity-chip.is-action:hover {
 }
 
 
-/* Live CRM view inside the call screen (Goal 1): the broker watches Amor search. */
-.crm-live {
-  flex: 0 0 auto;
-  margin: var(--wi-space-3) 14px 0;
-  display: flex;
+/* Navigator beside the call (Goal 1 prototype layout): call on the left, Navigator on the right. */
+.amor-layout.has-side {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 740px) var(--shell-toolbar-width);
 }
 
-.crm-live .browser-host-slot {
-  flex: 1 1 auto;
-  height: calc(var(--wi-space-12) * 6);
-  min-height: calc(var(--wi-space-12) * 6);
+.navigator-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: var(--wi-border-width) solid var(--border-subtle);
+  padding-bottom: var(--wi-space-2);
+}
+
+.navigator-side-header {
+  flex-shrink: 0;
+}
+
+.navigator-side-header .titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.navigator-side .browser-host-frame {
+  margin-top: var(--wi-space-2);
+}
+
+.navigator-side .browser-host-slot {
+  flex: 1 1 0;
+}
+
+/* Navigator tabs (Your CRM / agent browser). */
+.navigator-tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.navigator-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

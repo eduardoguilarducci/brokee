@@ -29,9 +29,11 @@ export type PageCommand =
       timeoutMs?: number;
       /** Recorded: this CRM searches on Enter, so don't wait for search-as-you-type. */
       submitWithEnter?: boolean;
+      /** The broker is watching: type like a person and highlight the box. */
+      visible?: boolean;
     }
   | { op: "collect"; phoneDigits?: string | null; nameTokens?: string[] }
-  | { op: "open"; ref: string }
+  | { op: "open"; ref: string; visible?: boolean }
   | { op: "record" }
   | { op: "nav" }
   | { op: "clickNav"; ref: string }
@@ -317,6 +319,38 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
     el.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
+  /** Watch mode: a visible ring on what Amor is about to use (removed after a moment). */
+  const highlight = (el: Element, ms = 900) => {
+    const he = el as HTMLElement;
+    if (!he.style) return;
+    const prev = { outline: he.style.outline, offset: he.style.outlineOffset };
+    he.style.outline = "3px solid Highlight";
+    he.style.outlineOffset = "2px";
+    setTimeout(() => {
+      he.style.outline = prev.outline;
+      he.style.outlineOffset = prev.offset;
+    }, ms);
+  };
+
+  /** Watch mode: type the query a few characters at a time, so the broker sees it. */
+  const typeVisibly = async (el: HTMLInputElement, value: string) => {
+    el.focus();
+    const proto = Object.getPrototypeOf(el);
+    const desc = Object.getOwnPropertyDescriptor(proto, "value") || Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    const set = (v: string) => (desc && desc.set ? desc.set.call(el, v) : (el.value = v));
+    set("");
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+    for (let i = 1; i <= value.length; i++) {
+      set(value.slice(0, i));
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, data: value[i - 1], inputType: "insertText" }));
+      await new Promise((r) => setTimeout(r, 22));
+    }
+    const last = value.slice(-1);
+    el.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: last }));
+    el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: last }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
   const pressEnter = (el: HTMLInputElement) => {
     const init = { bubbles: true, cancelable: true, key: "Enter", code: "Enter", keyCode: 13, which: 13 } as KeyboardEventInit;
     const down = el.dispatchEvent(new KeyboardEvent("keydown", init));
@@ -471,7 +505,11 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
             want ? c.phones.some((p) => digits(p).endsWith(want)) : toks.every((t) => c.text.toLowerCase().includes(t)),
           );
         };
-        typeInto(input, cmd.query);
+        if (cmd.visible) {
+          highlight(input, 1500);
+          (input as HTMLElement).scrollIntoView?.({ block: "center" });
+          await typeVisibly(input, cmd.query);
+        } else typeInto(input, cmd.query);
         const s = cmd.submitWithEnter
           ? { changed: false }
           : await settle({ maxMs: cmd.timeoutMs ?? 2500, quietMs: 250, until: early, requireChange: true });
@@ -521,6 +559,12 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
           el.querySelector("[role='link'],button:not([aria-label*='select' i]):not([role='checkbox'])") ||
           el;
         const before = location.href;
+        if (cmd.visible) {
+          // Let the broker see which result Amor picks before it opens.
+          (target as HTMLElement).scrollIntoView?.({ block: "center" });
+          highlight(el, 1200);
+          await new Promise((r) => setTimeout(r, 350));
+        }
         // Click after returning, so a full page navigation can't swallow the reply.
         setTimeout(() => clickLikeAPerson(target), 0);
         return { ok: true, before };

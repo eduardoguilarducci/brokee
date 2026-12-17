@@ -196,7 +196,10 @@ function cleanName(raw: string): { firstName?: string; lastName?: string } | nul
     .map((w) => w.replace(/[^A-Za-z'\-]/g, ""))
     .filter(Boolean)
     .slice(0, 3);
+  // "Mr. Baptiste", "Mrs Lopez": the title means the next word is a surname.
+  if (words.length >= 2 && /^(mr|mrs|ms|miss|dr)$/i.test(words[0])) return { lastName: words[1] };
   if (words.length === 0) return null;
+  if (words.length === 1 && /^(mr|mrs|ms|miss|dr)$/i.test(words[0])) return null;
   if (NOT_NAMES.has(words[0].toLowerCase())) return null;
   if (words.length === 1) return { firstName: words[0] };
   return { firstName: words[0], lastName: words[words.length - 1] };

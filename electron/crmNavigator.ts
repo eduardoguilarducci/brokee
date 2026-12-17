@@ -61,6 +61,8 @@ export function crmPartitionFor(scope: { orgId: string; userId: string } | null)
 }
 /** Size the hidden view lays pages out at (a common laptop viewport). */
 const HIDDEN_BOUNDS = { x: 0, y: 0, width: 1280, height: 860 };
+/** Narrowest width CRMs still lay out as desktop; smaller slots zoom out instead. */
+const DESKTOP_LAYOUT_WIDTH = 1100;
 
 export type CrmLookupInput = CallerIdentity & { lookupId: string; openRecord?: boolean };
 
@@ -236,7 +238,7 @@ export class CrmNavigator {
       // A small slot (the live view in the call screen) shows the CRM scaled down,
       // still laid out at desktop width: a narrow viewport could switch the CRM to
       // its mobile layout and hide the search box mid-lookup.
-      this.setZoom(Math.min(1, Math.max(0.3, this.bounds.width / HIDDEN_BOUNDS.width)));
+      this.setZoom(Math.min(1, Math.max(0.3, this.bounds.width / DESKTOP_LAYOUT_WIDTH)));
       this.view.setVisible(true);
     } else {
       this.view.setVisible(false);
@@ -295,6 +297,7 @@ export class CrmNavigator {
           who: { phone: ctx.input.phone, firstName: ctx.input.firstName, lastName: ctx.input.lastName },
           openRecord: ctx.input.openRecord !== false,
           isCancelled: () => ctx.token !== this.activeLookup,
+          watch: () => this.revealed && this.bounds !== null,
           onStep: (steps: LookupStep[]) => {
             if (ctx.token !== this.activeLookup) return;
             this.emit("crm:progress", { lookupId: ctx.input.lookupId, steps, elapsedMs: Date.now() - ctx.started });
@@ -371,6 +374,7 @@ export class CrmNavigator {
       openRecord: input.openRecord !== false,
       deadlineMs: 15_000,
       isCancelled: () => token !== this.activeLookup,
+      watch: () => this.revealed && this.bounds !== null,
       onStep: (steps: LookupStep[]) => {
         if (token !== this.activeLookup) return;
         this.emit("crm:progress", { lookupId: input.lookupId, steps, elapsedMs: Date.now() - started });

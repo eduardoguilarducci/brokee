@@ -100,4 +100,10 @@ assert(normalizeCrmUrl("https://baydesk-quote-compass.lovable.app/") === "https:
 assert(normalizeCrmUrl("javascript:alert(1)") === null, "rejects non-web");
 assert(normalizeCrmUrl("not a url") === null, "rejects junk");
 
+{
+  const t = (direction: string, text: string) => [{ direction, text }];
+  const mr = heardCustomerName(t("TX", "Is this Mr. Baptiste?"));
+  assert(mr?.lastName === "Baptiste" && !mr.firstName, `title means surname: ${JSON.stringify(mr)}`);
+  assert(heardCustomerName(t("RX", "Hi, this is Linda Kowalczyk calling"))?.lastName === "Kowalczyk", "customer says full name");
+}
 console.log("callerMatch.test.ts OK");

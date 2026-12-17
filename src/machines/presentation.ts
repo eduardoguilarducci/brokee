@@ -57,7 +57,20 @@ export const FLOAT_WINDOW = { width: 220, height: 220 } as const;
 /** Interactive companion sizes — large enough for text + voice controls. */
 export function windowSizeFor(
   state: PresentationState,
-  opts: { panelOpen?: boolean; callActive?: boolean } = {},
+  opts: { panelOpen?: boolean; callActive?: boolean; navigatorSide?: boolean } = {},
+): { width: number; height: number } {
+  const base = shellSizeFor(state, opts);
+  // Navigator beside the call (prototype layout): same height, wider window.
+  if (opts.navigatorSide && (opts.panelOpen ?? true)) return { width: base.width + NAVIGATOR_SIDE_WIDTH, height: base.height };
+  return base;
+}
+
+/** Extra width for the Navigator column beside the call. */
+export const NAVIGATOR_SIDE_WIDTH = 760;
+
+function shellSizeFor(
+  state: PresentationState,
+  opts: { panelOpen?: boolean; callActive?: boolean },
 ): { width: number; height: number } {
   const panelOpen = opts.panelOpen ?? true;
   const callActive = opts.callActive ?? false;

@@ -1289,6 +1289,8 @@ export function useCompanionSession() {
           const tabs = (evt.tabs as OpenBotBrowserTab[]) || [];
           const hadTabs = browserTabsRef.current.length > 0;
           browserTabsRef.current = tabs;
+          // The agent just opened a page: bring its tab to the front.
+          if (!hadTabs && tabs.length > 0 && getDomain().navigatorTab === "crm") showNavigatorTab("agent");
           setDomain("browserTabs", (prev) => {
             if (
               prev.length === tabs.length &&
@@ -1797,8 +1799,12 @@ export function useCompanionSession() {
       if (reason === "connect") {
         setDomain("profile", { phoneNumber: phone, fullName: null, loadState: "loading" });
       }
-      // Show the CRM live in the call screen, as in the prototype (the broker can hide it).
-      if (reason === "connect" && getChrome().workspace.type === "calls") setCrmLive(true);
+      // Searches happen in the Navigator's CRM tab. On a call, the Navigator opens beside
+      // the call (as in the prototype); the broker can hide it.
+      if (reason === "connect") {
+        if (getChrome().workspace.type === "calls") setNavigatorSide(true);
+        else showNavigatorTab("crm");
+      }
       ensureNavigator(undefined, false);
       setNavigatorStatus("running");
       pushNavigatorLog(
@@ -1874,8 +1880,6 @@ export function useCompanionSession() {
         const call = getDomain().call;
         if (!getDomain().callActive || !call?.id) {
           if (crmLookupCallIdRef.current) void agent.crmCancel().catch(() => undefined);
-          // The call is over: take the live CRM off the screen ("Open record" still shows it).
-          if (getDomain().crmLive) setCrmLive(false);
           crmLookupCallIdRef.current = null;
           return;
         }
@@ -1924,9 +1928,11 @@ export function useCompanionSession() {
     };
   }, [runCrmLookup]);
 
-  /** Show the CRM (record or sign-in page) in Amor's browser. */
+  /** Show the CRM (record or sign-in page) in the Navigator's CRM tab. */
   function openCrmRecord() {
-    void window.voiceeAgent?.crmReveal?.(true).catch(() => undefined);
+    showNavigatorTab("crm");
+    // Beside the call when it's open there; otherwise the full Navigator screen.
+    if (getChrome().navigatorSide && getChrome().workspace.type === "calls") return;
     setDomain("browserReveal", true);
     setChrome("workspace", browserWorkspace());
     setChrome("panelOpen", true);
@@ -2073,21 +2079,18 @@ export function useCompanionSession() {
       .catch((err) => failed(err instanceof Error ? err.message : String(err)));
   }
 
-  /** Show (or hide) the CRM live in the call screen, so the broker sees Amor search it. */
-  function setCrmLive(on: boolean) {
+  /** Bring a Navigator tab to the front (the CRM view or the agent browser share one slot). */
+  function showNavigatorTab(tab: "crm" | "agent") {
     const agent = window.voiceeAgent;
-    if (typeof agent?.crmReveal !== "function") return;
-    if (!on) {
-      setDomain("crmLive", false);
-      void agent.crmReveal(false).catch(() => undefined);
-      return;
-    }
-    // Reveal first, then mount the slot: its bounds must reach a revealed CRM view,
-    // or the agent browser would flash into the slot.
-    void agent
-      .crmReveal(true)
-      .then(() => setDomain("crmLive", true))
-      .catch(() => undefined);
+    if (tab === "crm" && typeof agent?.crmReveal !== "function") return;
+    setDomain("navigatorTab", tab);
+    void agent?.crmReveal?.(tab === "crm").catch(() => undefined);
+  }
+
+  /** Navigator beside the call: the window widens and the call stays on the left. */
+  function setNavigatorSide(on: boolean) {
+    if (on && typeof window.voiceeAgent?.crmReveal === "function" && getDomain().crmLookup) showNavigatorTab("crm");
+    setChrome("navigatorSide", on);
   }
 
   /** Broker picked one of the people who share the number. */
@@ -2444,7 +2447,7 @@ export function useCompanionSession() {
     setDomain("crmGather", null);
     setDomain("crmLookup", null);
     setDomain("newClient", null);
-    if (getDomain().crmLive) setCrmLive(false);
+    setChrome("navigatorSide", false);
     callStartRef.current = null;
     answeredAtRef.current = null;
     setDomain("durationStartMs", null);
@@ -2510,8 +2513,8 @@ export function useCompanionSession() {
   }
 
   function navigateBrowser() {
-    // The agent browser, not the CRM view (openCrmRecord shows the CRM).
-    void window.voiceeAgent?.crmReveal?.(false).catch(() => undefined);
+    // Keep whichever Navigator tab (CRM or agent browser) is in front.
+    setChrome("navigatorSide", false);
     // Explicit user gesture only — this is the sole path that reveals the live browser.
     ensureNavigator(undefined, false);
     setDomain("browserReveal", true);
@@ -2951,9 +2954,10 @@ export function useCompanionSession() {
     navigateBrowser,
     openCrmRecord,
     pickCrmCandidate,
+    showNavigatorTab,
+    setNavigatorSide,
     editNewClientField,
     saveNewClient,
-    setCrmLive,
     navigateLessons,
     navigateExecutor,
     startLesson,
@@ -3078,9 +3082,10 @@ export function useCompanionSession() {
     navigateBrowser,
     openCrmRecord,
     pickCrmCandidate,
+    showNavigatorTab,
+    setNavigatorSide,
     editNewClientField,
     saveNewClient,
-    setCrmLive,
     navigateLessons,
     navigateExecutor,
     startLesson,
