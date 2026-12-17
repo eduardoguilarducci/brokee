@@ -124,7 +124,7 @@ import {
   timingLine,
 } from "../crm/crmLookupState";
 import { DEFAULT_CRM_URL } from "../crm/crmSettings";
-import { extractHeard, spokenEmail } from "../crm/heardFields";
+import { extractHeard, mergeHeardName, spokenEmail } from "../crm/heardFields";
 import {
   applyHeard,
   canSave,
@@ -294,6 +294,9 @@ export function useCompanionSession() {
   const crmDialLookupRef = useRef<((phone: string) => void) | null>(null);
   const crmLookupGenRef = useRef(0);
   const crmNamesTriedRef = useRef<Set<string>>(new Set());
+  /** Transcripts already sent to the name model, and a generation so a new call drops an old answer. */
+  const crmHearTriedRef = useRef<Set<string>>(new Set());
+  const crmHearGenRef = useRef(0);
   const crmUrlRef = useRef<string>(DEFAULT_CRM_URL);
   /** Poll confirmation page until quote appears (LLM often finishes before submit lands). */
   const quotePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1902,6 +1905,8 @@ export function useCompanionSession() {
     if (crmLookupCallIdRef.current) void window.voiceeAgent?.crmCancel?.().catch(() => undefined);
     crmLookupCallIdRef.current = callKey;
     crmNamesTriedRef.current = new Set();
+    crmHearTriedRef.current = new Set();
+    crmHearGenRef.current += 1;
     setDomain("newClient", null);
     runCrmLookup("connect", null, { callKey, phone });
   };
@@ -1959,12 +1964,15 @@ export function useCompanionSession() {
         // Incoming (or not started from Amor): search as soon as the call appears, ringing included.
         crmLookupCallIdRef.current = call.id;
         crmNamesTriedRef.current = new Set();
+        crmHearTriedRef.current = new Set();
+        crmHearGenRef.current += 1;
         runCrmLookup("connect", null);
       },
     );
 
     // When the number alone isn't enough (shared or not in the CRM), use the name
-    // heard on the call: "my name is…", "am I speaking with…", "Mr. …".
+    // heard on the call. Rules first; the model may quote a name only when the
+    // rules still have no surname, and only words that are actually in the transcript.
     const offNames = watchSession(
       () => {
         const lines = getDomain().lines;
@@ -1976,21 +1984,53 @@ export function useCompanionSession() {
         const call = getDomain().call;
         if (!snap || !call?.id || snap.callId !== call.id) return;
         if (snap.status !== "ambiguous" && snap.status !== "not_found") return;
-        const turns = getDomain()
-          .lines.filter((l) => l.final)
-          .map((l) => ({ direction: l.direction, text: l.text }));
+        const finalLines = () =>
+          getDomain()
+            .lines.filter((l) => l.final)
+            .map((l) => ({ direction: l.direction, text: l.text }));
+        const turns = finalLines();
         const name = heardCustomerName(turns);
         // The latest email said on the call, by either side (a read-back counts).
         let email: string | undefined;
         for (const t of turns) email = spokenEmail(t.text) ?? email;
+        const searchHeard = (heard: { firstName?: string; lastName?: string; email?: string }) => {
+          const key = `${normalizeName(`${heard.firstName ?? ""} ${heard.lastName ?? ""}`)}|${heard.email ?? ""}`;
+          if (crmNamesTriedRef.current.has(key) || crmNamesTriedRef.current.size >= 4) return;
+          crmNamesTriedRef.current.add(key);
+          runCrmLookup("name", heard);
+        };
         // A first name alone can't find someone who isn't matched by phone.
         const usableName = name && (snap.status !== "not_found" || name.lastName) ? name : null;
-        if (!usableName && !email) return;
-        const heard = { ...(usableName ?? {}), ...(email ? { email } : {}) };
-        const key = `${normalizeName(`${heard.firstName ?? ""} ${heard.lastName ?? ""}`)}|${email ?? ""}`;
-        if (crmNamesTriedRef.current.has(key) || crmNamesTriedRef.current.size >= 4) return;
-        crmNamesTriedRef.current.add(key);
-        runCrmLookup("name", heard);
+        if (!usableName && !email) {
+          const agent = window.voiceeAgent;
+          if (!agent?.crmHearName) return;
+          const fp = turns.map((t) => `${t.direction}:${t.text}`).join("\n");
+          if (!fp.trim() || crmHearTriedRef.current.has(fp) || crmHearTriedRef.current.size >= 4) return;
+          crmHearTriedRef.current.add(fp);
+          const gen = crmHearGenRef.current;
+          const callId = call.id;
+          void agent
+            .crmHearName({ turns })
+            .then((heard) => {
+              if (crmHearGenRef.current !== gen || !heard?.lastName) return;
+              const live = getDomain();
+              if (live.call?.id !== callId) return;
+              const snapNow = live.crmLookup;
+              if (!snapNow || snapNow.callId !== callId) return;
+              if (snapNow.status !== "not_found" && snapNow.status !== "ambiguous" && snapNow.status !== "running") return;
+              const nowTurns = finalLines();
+              const nowName = heardCustomerName(nowTurns);
+              const nowUsable = nowName && (snapNow.status !== "not_found" || nowName.lastName) ? nowName : null;
+              let nowEmail: string | undefined;
+              for (const t of nowTurns) nowEmail = spokenEmail(t.text) ?? nowEmail;
+              // A later line already gave the rules a name. That search is enough.
+              if (nowUsable || nowEmail) return;
+              searchHeard(heard);
+            })
+            .catch(() => undefined);
+          return;
+        }
+        searchHeard({ ...(usableName ?? {}), ...(email ? { email } : {}) });
       },
     );
 
@@ -2048,7 +2088,8 @@ export function useCompanionSession() {
           if (!cur || cur.callId !== callId) return;
           if (r.status === "ok") {
             const draft = draftFromForm(cur, r, formatUsPhone(phone));
-            setDomain("newClient", applyHeard(draft, extractHeard(finalTurns(), draft.fields), callClock()));
+            const heard = mergeHeardName(draft.fields, extractHeard(finalTurns(), draft.fields), getDomain().crmLookup?.heardName);
+            setDomain("newClient", applyHeard(draft, heard, callClock()));
             pushNavigatorLog(
               "agent",
               `New contact form read in ${r.ms} ms: ${r.fields.filter((f) => f.required).length} required fields. Nothing typed into your CRM.`,
@@ -2098,7 +2139,8 @@ export function useCompanionSession() {
       () => {
         const nc = getDomain().newClient;
         if (!nc || nc.status !== "collecting") return;
-        const next = applyHeard(nc, extractHeard(finalTurns(), nc.fields), callClock());
+        const heard = mergeHeardName(nc.fields, extractHeard(finalTurns(), nc.fields), getDomain().crmLookup?.heardName);
+        const next = applyHeard(nc, heard, callClock());
         if (next !== nc) setDomain("newClient", next);
       },
     );

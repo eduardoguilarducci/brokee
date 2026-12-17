@@ -167,6 +167,7 @@ const ALLOWED_IPC = new Set([
   "crm:reveal",
   "crm:new-contact-form",
   "crm:create-contact",
+  "crm:hear-name",
   "nav:start",
   "nav:cancel",
   "nav:approve",
@@ -1159,6 +1160,19 @@ function registerIPC() {
   );
   ipcMain.handle("crm:cancel", () => requireCrm().cancel());
   ipcMain.handle("crm:new-contact-form", () => requireCrm().readNewContactForm());
+  ipcMain.handle("crm:hear-name", (_evt, input: { turns?: unknown }) => {
+    const turns = Array.isArray(input?.turns)
+      ? input.turns
+          .slice(-40)
+          .filter((t): t is { direction?: unknown; text?: unknown } => Boolean(t) && typeof t === "object")
+          .map((t) => ({
+            direction: String(t.direction || "RX").slice(0, 8),
+            text: String(t.text || "").slice(0, 500),
+          }))
+          .filter((t) => t.text.trim().length > 0)
+      : [];
+    return requireCrm().hearName(turns);
+  });
   ipcMain.handle("crm:create-contact", (_evt, input: { values?: unknown; name?: unknown }) => {
     const values = Array.isArray(input?.values)
       ? input.values

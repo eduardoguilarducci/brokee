@@ -5,7 +5,7 @@
  * personal-lines CRM asks for, plus "the broker asked for <label>" for the rest.
  * A field nobody talked about stays empty; nothing is guessed.
  */
-import { heardCustomerName, type TranscriptTurn } from "./callerMatch";
+import { heardCustomerName, splitFullName, type TranscriptTurn } from "./callerMatch";
 import { matchOption, US_STATES, type DraftField } from "./newContact";
 
 const DIGIT: Record<string, string> = {
@@ -159,7 +159,8 @@ export function extractHeard(turns: TranscriptTurn[], fields: DraftField[]): Rec
     }
   };
 
-  // Name: the same rules the caller lookup uses ("This is Jordan Reed").
+  // Name: the same rules the caller lookup uses ("This is Jordan Reed", or a name
+  // the turn addresses or confirms even in a sentence we have not listed).
   const name = heardCustomerName(turns);
   if (name) {
     set((f) => f.slot === "first_name", name.firstName);
@@ -232,5 +233,31 @@ export function extractHeard(turns: TranscriptTurn[], fields: DraftField[]): Rec
       if (answer && answer.split(/\s+/).length <= 6) out[f.key] = answer;
     }
   }
+  return out;
+}
+
+/**
+ * Fill name slots the phrase rules missed with the name a lookup already accepted
+ * (rules or a model quote). A value already heard stays. An email is not a name.
+ */
+export function mergeHeardName(
+  fields: DraftField[],
+  heard: Record<string, string>,
+  fullName: string | null | undefined,
+): Record<string, string> {
+  if (!fullName || fullName.includes("@")) return heard;
+  const name = splitFullName(fullName);
+  if (!name.firstName && !name.lastName) return heard;
+  const out = { ...heard };
+  const set = (slot: DraftField["slot"], value: string | undefined) => {
+    if (!value) return;
+    for (const f of fields) {
+      if (f.slot !== slot || out[f.key]) continue;
+      out[f.key] = value;
+    }
+  };
+  set("first_name", name.firstName);
+  set("last_name", name.lastName);
+  if (name.firstName && name.lastName) set("full_name", `${name.firstName} ${name.lastName}`);
   return out;
 }

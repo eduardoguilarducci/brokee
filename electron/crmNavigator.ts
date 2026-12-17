@@ -16,6 +16,7 @@
  * when the broker presses Save in Amor. It never deletes anything.
  */
 import { interpretForm, type FormModelConfig } from "../src/crm/formInterpreter";
+import { interpretHeardName } from "../src/crm/nameInterpreter";
 import type { CrmFormField } from "../src/crm/newContact";
 import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,7 +28,7 @@ import {
   type LookupStep,
   type PageDriver,
 } from "../src/crm/lookupRunner";
-import type { CallerIdentity } from "../src/crm/callerMatch";
+import type { CallerIdentity, TranscriptTurn } from "../src/crm/callerMatch";
 import {
   createContactInCrm,
   openNewContactForm,
@@ -284,6 +285,17 @@ export class CrmNavigator {
   /** The model the broker configured (Lessons), read on each use. */
   useModel(get: () => FormModelConfig | null): void {
     this.model = get;
+  }
+
+  /**
+   * Who the rules could not name. The model may only quote words that are in the
+   * transcript; a made-up name comes back empty. Does not touch the CRM.
+   */
+  async hearName(turns: TranscriptTurn[]): Promise<{ firstName?: string; lastName?: string } | null> {
+    const read = await interpretHeardName(turns, { model: this.model?.() ?? null, timeoutMs: 4000 });
+    const who = [read.name?.firstName, read.name?.lastName].filter(Boolean).join(" ");
+    console.log(`[crm] hear name by ${read.by} in ${read.ms} ms${read.note ? ` (${read.note})` : ""}${who ? ` → ${who}` : ""}`);
+    return read.name;
   }
 
   useEngine(nav: NavigationService): void {

@@ -186,3 +186,44 @@ console.log("callerMatch.test.ts OK");
   assert(t("Ok. Sounds good.") === null, "short reply is not a name");
   assert(t("Is it okay?") === null, "is it + ordinary word");
 }
+{
+  // 2026-12-17: the broker never used a sentence the phrase list knew.
+  // "at" sits between "is it" and the name, and a period sits before "Right".
+  const call = [
+    "I'm talking with Thiago?",
+    "Hey, Tiago. It's Eduardo from Amor Insurance.",
+    "I'm checking about your renewal. So",
+    "is it at Thiago Barros. Right? Ok.",
+    "So I want you to double-check if we can",
+  ];
+  const n = heardCustomerName(call.map((text) => ({ direction: "TX", text })));
+  assert(n?.firstName === "Thiago" && n.lastName === "Barros", `Thiago Barros from an unknown sentence: ${JSON.stringify(n)}`);
+  const t = (text: string) => heardCustomerName([{ direction: "TX", text }]);
+  const one = t("is it at Thiago Barros. Right? Ok.");
+  assert(one?.firstName === "Thiago" && one.lastName === "Barros", `filler and a period still count: ${JSON.stringify(one)}`);
+  assert(t("Hey, Tiago.")?.firstName === "Tiago" && !t("Hey, Tiago.")?.lastName, "hey is a greeting, still only a first name");
+  assert(t("It's Eduardo from Amor Insurance.") === null, "broker intro stays out");
+  assert(t("Amor Insurance") === null, "company is not a person");
+  assert(t("Oak Street") === null, "a street is not a person");
+  assert(t("Hi, this is Sam from Oak Street Insurance.") === null, "broker from a company is not the caller");
+  assert(t("Thanks, right?") === null, "thanks, right is not a name");
+  assert(t("Sounds Good.") === null, "short sentence is still not a name");
+  assert(t("Is it okay?") === null, "is it + ordinary word stays empty");
+  // The sentence shape is fixed. The person is whoever is on this call.
+  for (const [first, last] of [
+    ["Maria", "Lopez"],
+    ["Priya", "Nandakumar"],
+    ["Carlos", "Mendes"],
+    ["D'Angelo", "Rossi"],
+  ]) {
+    const heard = heardCustomerName(
+      [
+        `I'm talking with ${first}?`,
+        `Hey, ${first}. It's Eduardo from Amor Insurance.`,
+        `is it at ${first} ${last}. Right? Ok.`,
+      ].map((text) => ({ direction: "TX", text })),
+    );
+    assert(heard?.firstName === first && heard.lastName === last, `${first} ${last} is the caller: ${JSON.stringify(heard)}`);
+    assert(nameSearchVariants(heard ?? {})[0] === `${first} ${last}`, `CRM search text is ${first} ${last}`);
+  }
+}

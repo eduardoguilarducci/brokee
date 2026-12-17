@@ -200,6 +200,8 @@ export type VoiceeAgentAPI = {
   crmCancel: () => Promise<void>;
   /** New client (I-21): read the CRM's New contact form (types nothing). */
   crmNewContactForm: () => Promise<NewContactFormResult>;
+  /** Quote the caller's name from the transcript. Empty when the model can't point at words that were said. */
+  crmHearName: (input: { turns: Array<{ direction: string; text: string }> }) => Promise<{ firstName?: string; lastName?: string } | null>;
   /** New client (I-21): only after the broker pressed Save in Amor. */
   crmCreateContact: (input: { values: FillValue[]; name: string }) => Promise<CreateContactResult>;
   /** Show the CRM view in the browser slot (true) or hand the slot back (false). */
@@ -293,6 +295,7 @@ const agent: VoiceeAgentAPI = {
   crmLookup: (input) => ipcRenderer.invoke("crm:lookup", input),
   crmCancel: () => ipcRenderer.invoke("crm:cancel"),
   crmNewContactForm: () => ipcRenderer.invoke("crm:new-contact-form"),
+  crmHearName: (input) => ipcRenderer.invoke("crm:hear-name", input),
   crmCreateContact: (input) => ipcRenderer.invoke("crm:create-contact", input),
   navStart: (input) => ipcRenderer.invoke("nav:start", input),
   navCancel: (id) => ipcRenderer.invoke("nav:cancel", { id }),

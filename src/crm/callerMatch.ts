@@ -278,11 +278,30 @@ function cleanName(raw: string): { firstName?: string; lastName?: string } | nul
   return { firstName: words[0], lastName: words[words.length - 1] };
 }
 
-/**
- * Pull the customer's name from the conversation: "my name is Andre Baptiste",
- * "this is Maria" (customer), "am I speaking with Maria Lopez?", "is this
- * Mr. Brennan?" (broker). Returns the most complete name heard, latest wins on ties.
- */
+/** Same rules as the call reader, for a quote the model pointed at. */
+export function parseHeardName(raw: string): { firstName?: string; lastName?: string } | null {
+  return cleanName(raw);
+}
+
+const CAP_NAME = /^[A-Z][a-zA-Z'\-]+$/;
+/** Words that can sit between "is it" and whoever is on the call ("is it at Maria Lopez"). */
+const NAME_FILLERS = new Set(["at", "a", "the", "uh", "um", "like", "just"]);
+/** A company or a place, never the person on the call. */
+const ORG_WORDS = new Set(["insurance", "agency", "street", "company", "group"]);
+
+function nameKey(word: string): string {
+  return word.toLowerCase().replace(/[^a-z']/g, "");
+}
+
+/** A word that can be part of the caller's name. "Insurance", "Thanks", "Right" cannot. */
+export function isCallerNameWord(word: string): boolean {
+  const w = nameKey(word);
+  if (w.length < 2) return false;
+  if (NOT_NAMES.has(w) || NOT_BARE.has(w) || ORG_WORDS.has(w)) return false;
+  if (w === "right" || w === "correct" || w === "hey" || w === "morning" || w === "afternoon" || w === "evening") return false;
+  return true;
+}
+
 /**
  * Join a spelled-out word back together: "G u e r r a", "G-U-E-R-R-A", "G. U. E. R. R. A."
  * become "Guerra". Needs at least three letters so "I a…" style noise is left alone.
@@ -302,6 +321,116 @@ function spelledWord(text: string): string | null {
   return letters[0].toUpperCase() + letters.slice(1).toLowerCase();
 }
 
+type NameSpan = {
+  raw: string;
+  start: number;
+  end: number;
+  name: { firstName?: string; lastName?: string };
+};
+
+function wordTokens(text: string): Array<{ word: string; start: number; end: number }> {
+  const out: Array<{ word: string; start: number; end: number }> = [];
+  for (const m of text.matchAll(/[A-Za-z][A-Za-z'\-]*/g)) {
+    const start = m.index ?? 0;
+    out.push({ word: m[0], start, end: start + m[0].length });
+  }
+  return out;
+}
+
+/** Longest run of 1–3 capitalized name-words. "Oak Street" stops at Street. */
+function personSpans(text: string): NameSpan[] {
+  const toks = wordTokens(text);
+  const spans: NameSpan[] = [];
+  let i = 0;
+  while (i < toks.length) {
+    const first = toks[i];
+    if (!CAP_NAME.test(first.word) || !isCallerNameWord(first.word)) {
+      i++;
+      continue;
+    }
+    let raw = first.word;
+    let end = first.end;
+    let last = i;
+    for (let n = 1; n < 3 && i + n < toks.length; n++) {
+      const next = toks[i + n];
+      if (!/^\s+$/.test(text.slice(end, next.start))) break;
+      if (!CAP_NAME.test(next.word) || !isCallerNameWord(next.word)) break;
+      raw += ` ${next.word}`;
+      end = next.end;
+      last = i + n;
+    }
+    const name = cleanName(raw);
+    if (name) spans.push({ raw, start: first.start, end, name });
+    i = last + 1;
+  }
+  return spans;
+}
+
+/** "It's Eduardo from Amor Insurance": the broker, not the caller. */
+function isSelfIntro(text: string, span: NameSpan, broker: boolean): boolean {
+  if (!broker || !span.name.firstName || !span.name.lastName) return false;
+  const before = text.slice(0, span.start);
+  const after = text.slice(span.end);
+  return (
+    /\b(?:it's|it is|this is|i am|i'm|my name is)\s*$/i.test(before) &&
+    /^\s*,?\s*(?:from|with|at|calling|here)\b/i.test(after)
+  );
+}
+
+const ADDRESS_CUE =
+  /\b(?:speaking (?:with|to)|talking (?:with|to)|is this|is it|is that|are you|hi|hello|hey|good (?:morning|afternoon|evening))\b/gi;
+
+/** The name after an identity cue, with a few filler words allowed in between. */
+function addressedSpan(text: string, spans: NameSpan[], broker: boolean): NameSpan | null {
+  let found: NameSpan | null = null;
+  for (const cue of text.matchAll(ADDRESS_CUE)) {
+    const cueEnd = (cue.index ?? 0) + cue[0].length;
+    let fillers = 0;
+    for (const t of wordTokens(text)) {
+      if (t.start < cueEnd) continue;
+      if (NAME_FILLERS.has(nameKey(t.word))) {
+        fillers++;
+        if (fillers > 3) break;
+        continue;
+      }
+      const span = spans.find((s) => s.start === t.start);
+      if (span && !isSelfIntro(text, span, broker)) found = span;
+      break;
+    }
+  }
+  return found;
+}
+
+/** "<Name>. Right?" — the confirmation can sit later, punctuation in between. Any caller, not one fixed name. */
+function confirmedSpan(text: string, spans: NameSpan[], broker: boolean): NameSpan | null {
+  let found: NameSpan | null = null;
+  for (const span of spans) {
+    if (isSelfIntro(text, span, broker)) continue;
+    if (!/\b(?:is that you|is it you|right|correct)\b/i.test(text.slice(span.end))) continue;
+    if (!found || span.end - span.start > found.end - found.start) found = span;
+  }
+  return found;
+}
+
+/** A First+Last later in the call that continues a first name already heard. */
+function completedSpan(spans: NameSpan[], heardFirst: string | undefined, text: string, broker: boolean): NameSpan | null {
+  if (!heardFirst) return null;
+  const want = normalizeName(heardFirst);
+  for (const span of spans) {
+    if (!span.name.firstName || !span.name.lastName) continue;
+    if (isSelfIntro(text, span, broker)) continue;
+    if (tokenEq(normalizeName(span.name.firstName), want)) return span;
+  }
+  return null;
+}
+
+/**
+ * Pull the customer's name from the conversation. Known phrases still count
+ * ("my name is Andre Baptiste", "is this Mr. Brennan?"). A capitalized name
+ * also counts when the turn addresses it, confirms it, or completes a first
+ * name already heard — the sentence around it does not have to be one we listed.
+ * Returns the most complete name heard; a later name of the same length wins.
+ */
 export function heardCustomerName(turns: TranscriptTurn[]): { firstName?: string; lastName?: string } | null {
   let best: { firstName?: string; lastName?: string } | null = null;
   const consider = (n: { firstName?: string; lastName?: string } | null) => {
@@ -364,6 +493,15 @@ export function heardCustomerName(turns: TranscriptTurn[]): { firstName?: string
       const words = m[1].split(/\s+/);
       consider(words.length === 2 ? { firstName: words[0], lastName: words[1] } : { lastName: words[0] });
     }
+    // Whatever the sentence: a name span the turn addresses, confirms, or uses
+    // to finish a first name already heard. Company words and the broker's own
+    // "this is … from …" introduction never count.
+    const spans = personSpans(text);
+    consider(addressedSpan(text, spans, broker)?.name ?? null);
+    consider(confirmedSpan(text, spans, broker)?.name ?? null);
+    // After this turn's own cues, so "Hey, Maria … Maria Lopez" still completes.
+    const known = best as { firstName?: string; lastName?: string } | null;
+    consider(completedSpan(spans, known?.firstName, text, broker)?.name ?? null);
   }
   return best;
 }

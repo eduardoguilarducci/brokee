@@ -60,13 +60,21 @@ function describe(fields: CrmFormField[]): string {
     .join("\n");
 }
 
-async function callModel(cfg: FormModelConfig, user: string, signal: AbortSignal, fetchImpl: typeof fetch): Promise<string> {
+/** One JSON answer from the broker's configured model. The caller supplies the instructions. */
+export async function completeModel(
+  cfg: FormModelConfig,
+  system: string,
+  user: string,
+  signal: AbortSignal,
+  fetchImpl: typeof fetch,
+  maxTokens = 900,
+): Promise<string> {
   if (cfg.preset === "anthropic") {
     const res = await fetchImpl(`${cfg.baseURL.replace(/\/$/, "")}/v1/messages`, {
       method: "POST",
       signal,
       headers: { "Content-Type": "application/json", "x-api-key": cfg.apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: cfg.model, max_tokens: 900, system: SYSTEM, messages: [{ role: "user", content: user }] }),
+      body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
     });
     if (!res.ok) throw new Error(`model error ${res.status}`);
     const body = (await res.json()) as { content?: Array<{ text?: string }> };
@@ -81,7 +89,7 @@ async function callModel(cfg: FormModelConfig, user: string, signal: AbortSignal
       temperature: 0,
       response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: SYSTEM },
+        { role: "system", content: system },
         { role: "user", content: user },
       ],
     }),
@@ -144,7 +152,7 @@ export async function interpretForm(
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 6000);
   try {
-    const text = await callModel(opts.model, `New contact form fields:\n${describe(fields)}`, ctl.signal, opts.fetchImpl ?? fetch);
+    const text = await completeModel(opts.model, SYSTEM, `New contact form fields:\n${describe(fields)}`, ctl.signal, opts.fetchImpl ?? fetch);
     const read = applyModelAnswer(fields, text);
     if (!read) return { fields: interpretByRules(fields), by: "rules", ms: Date.now() - t0, note: "model answer unusable" };
     opts.cache?.set(key, read);
