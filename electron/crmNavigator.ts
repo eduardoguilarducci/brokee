@@ -15,6 +15,8 @@
  * contact form when the caller isn't in the CRM, and fills and submits it only
  * when the broker presses Save in Amor. It never deletes anything.
  */
+import { interpretForm, type FormModelConfig } from "../src/crm/formInterpreter";
+import type { CrmFormField } from "../src/crm/newContact";
 import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { crmPageScript, type PageCommand } from "../src/crm/pageAgent";
@@ -74,6 +76,8 @@ export class CrmNavigator {
   private activeLookup = 0;
   private connection: CrmConnection = "not_set_up";
   private nav: NavigationService | null = null;
+  private model: (() => FormModelConfig | null) | null = null;
+  private readonly formReadings = new Map<string, CrmFormField[]>();
   /** Lookups in flight through the engine, by navigation request id. */
   private readonly viaEngine = new Map<string, { input: CrmLookupInput; token: number; started: number; result?: LookupResult }>();
 
@@ -277,6 +281,11 @@ export class CrmNavigator {
   }
 
   /** Route lookups through the navigation engine (AMOR_NAV_ENGINE). Call before the view is created. */
+  /** The model the broker configured (Lessons), read on each use. */
+  useModel(get: () => FormModelConfig | null): void {
+    this.model = get;
+  }
+
   useEngine(nav: NavigationService): void {
     this.nav = nav;
   }
@@ -407,7 +416,13 @@ export class CrmNavigator {
   /** Open the CRM's New contact form and read its fields. Types nothing. */
   async readNewContactForm(): Promise<NewContactFormResult> {
     this.ensureView();
-    const result = await openNewContactForm(this.driver(), this.stored.url);
+    let result = await openNewContactForm(this.driver(), this.stored.url);
+    if (result.status === "ok") {
+      // Understand this CRM's form: the broker's model reads the labels (never values).
+      const read = await interpretForm(result.fields, { model: this.model?.() ?? null, cache: this.formReadings });
+      console.log(`[crm] form read by ${read.by} in ${read.ms} ms${read.note ? ` (${read.note})` : ""}`);
+      result = { ...result, fields: read.fields, readBy: read.by };
+    }
     console.log(`[crm] new contact form → ${result.status} in ${result.ms} ms${result.status === "ok" ? ` (${result.fields.length} fields, ${result.fields.filter((f) => f.required).length} required)` : ""}`);
     if (result.status === "signed_out") {
       this.connection = "signed_out";

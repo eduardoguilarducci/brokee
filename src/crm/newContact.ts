@@ -19,6 +19,14 @@ export type CrmFormField = {
   kind: FormFieldKind;
   /** Choices of a <select>, placeholder entries left out. */
   options: string[];
+  /** What the form already holds (a select's preselected choice): the CRM saves it if Amor leaves the field alone. */
+  defaultValue?: string | null;
+  /** Meaning, when the model (or rules) already read the form. */
+  slot?: FieldSlot;
+  /** Who says the broker needs it: the CRM's own mark, the model reading the form, or Amor's basics. */
+  requiredBy?: "crm" | "model" | "amor";
+  /** A short question the broker can ask for it (from the model). */
+  question?: string | null;
 };
 
 /** What a field means, guessed from its label so values heard on the call can land in it. */
@@ -85,8 +93,10 @@ export function startingDraft(callId: string, phone: string): NewClientDraft {
 
 /** The draft once the CRM's form has been read: the dialed number goes in right away. */
 export function draftFromForm(prev: NewClientDraft, form: { fields: CrmFormField[]; url: string }, displayPhone: string): NewClientDraft {
+  // Which fields to ask for was decided when the form was read (model or rules,
+  // see formInterpreter.ts); here only the meaning falls back to the label.
   const fields: DraftField[] = form.fields.map((f) => {
-    const slot = slotOf(f.label);
+    const slot = f.slot ?? slotOf(f.label);
     const phone = slot === "phone" ? displayPhone : null;
     return { ...f, key: f.selector, slot, value: phone, source: phone ? "dialed" : null, heardAt: null };
   });
