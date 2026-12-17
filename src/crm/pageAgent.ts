@@ -29,7 +29,7 @@ export type PageCommand =
       timeoutMs?: number;
       /** Recorded: this CRM searches on Enter, so don't wait for search-as-you-type. */
       submitWithEnter?: boolean;
-      /** The broker is watching: type like a person and highlight the box. */
+      /** The broker is watching: ring the search box (no added delay). */
       visible?: boolean;
     }
   | { op: "collect"; phoneDigits?: string | null; nameTokens?: string[] }
@@ -332,24 +332,7 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
     }, ms);
   };
 
-  /** Watch mode: type the query a few characters at a time, so the broker sees it. */
-  const typeVisibly = async (el: HTMLInputElement, value: string) => {
-    el.focus();
-    const proto = Object.getPrototypeOf(el);
-    const desc = Object.getOwnPropertyDescriptor(proto, "value") || Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-    const set = (v: string) => (desc && desc.set ? desc.set.call(el, v) : (el.value = v));
-    set("");
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
-    for (let i = 1; i <= value.length; i++) {
-      set(value.slice(0, i));
-      el.dispatchEvent(new InputEvent("input", { bubbles: true, data: value[i - 1], inputType: "insertText" }));
-      await new Promise((r) => setTimeout(r, 22));
-    }
-    const last = value.slice(-1);
-    el.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: last }));
-    el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: last }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  };
+
 
   const pressEnter = (el: HTMLInputElement) => {
     const init = { bubbles: true, cancelable: true, key: "Enter", code: "Enter", keyCode: 13, which: 13 } as KeyboardEventInit;
@@ -506,10 +489,11 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
           );
         };
         if (cmd.visible) {
+          // Watch mode costs no time: the box is ringed and the query lands in it at once.
           highlight(input, 1500);
           (input as HTMLElement).scrollIntoView?.({ block: "center" });
-          await typeVisibly(input, cmd.query);
-        } else typeInto(input, cmd.query);
+        }
+        typeInto(input, cmd.query);
         const s = cmd.submitWithEnter
           ? { changed: false }
           : await settle({ maxMs: cmd.timeoutMs ?? 2500, quietMs: 250, until: early, requireChange: true });
@@ -560,10 +544,9 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
           el;
         const before = location.href;
         if (cmd.visible) {
-          // Let the broker see which result Amor picks before it opens.
+          // Ring the result Amor picks; the click doesn't wait for it.
           (target as HTMLElement).scrollIntoView?.({ block: "center" });
           highlight(el, 1200);
-          await new Promise((r) => setTimeout(r, 350));
         }
         // Click after returning, so a full page navigation can't swallow the reply.
         setTimeout(() => clickLikeAPerson(target), 0);
