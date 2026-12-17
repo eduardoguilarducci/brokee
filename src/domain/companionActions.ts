@@ -31,6 +31,8 @@ export type CompanionActions = {
   openCrmRecord: () => void;
   /** Broker picked who is on the call when several CRM contacts share the number. */
   pickCrmCandidate: (name: string) => void;
+  /** Show or hide the live CRM view inside the call screen. */
+  setCrmLive: (on: boolean) => void;
   navigateLessons: () => void;
   navigateExecutor: (id: string) => void;
   startLesson: () => Promise<void>;

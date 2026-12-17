@@ -62,6 +62,8 @@ export type DomainState = {
   crmGather: CrmGatherSnapshot | null;
   /** Live caller lookup in the broker's web CRM (Goal 1). */
   crmLookup: CrmLookupSnapshot | null;
+  /** The CRM is shown live inside the call screen while Amor searches it. */
+  crmLive: boolean;
   brokerQuoteNumber: string | null;
   bots: OpenBotBotSummary[];
   mainBotId: string | null;
@@ -142,6 +144,7 @@ export const domainStore = createSelectableStore<DomainState>({
   profile: null,
   crmGather: null,
   crmLookup: null,
+  crmLive: false,
   brokerQuoteNumber: null,
   bots: [],
   mainBotId: null,

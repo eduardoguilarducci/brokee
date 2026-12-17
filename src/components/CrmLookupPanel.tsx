@@ -4,6 +4,8 @@ import {
   FileSearch,
   LoaderCircle,
   LogIn,
+  Eye,
+  EyeOff,
   Search,
   UserRound,
   UserSearch,
@@ -17,6 +19,9 @@ type Props = {
   lookup: CrmLookupSnapshot;
   onOpenCrm: () => void;
   onPickCandidate: (name: string) => void;
+  /** The CRM is visible live in the call screen. */
+  live: boolean;
+  onToggleLive: (on: boolean) => void;
 };
 
 const STEP_ICON: Record<LookupStepId, LucideIcon> = {
@@ -55,7 +60,7 @@ function seconds(ms: number): string {
  * Goal 1: Navigator finding the caller in the broker's web CRM while the call
  * connects. Read only; the broker can open the CRM view at any time.
  */
-export function CrmLookupPanel({ lookup, onOpenCrm, onPickCandidate }: Props) {
+export function CrmLookupPanel({ lookup, onOpenCrm, onPickCandidate, live, onToggleLive }: Props) {
   const running = lookup.status === "running";
   const ok = lookup.status === "found";
   const steps = lookup.steps.filter((s) => s.state !== "skipped" || running);
@@ -112,12 +117,18 @@ export function CrmLookupPanel({ lookup, onOpenCrm, onPickCandidate }: Props) {
         </div>
       ) : null}
 
-      {!running ? (
+      {!running || live ? (
         <div className="crm-lookup-actions">
+          <button type="button" className="btn" onClick={() => onToggleLive(!live)} aria-pressed={live}>
+            {live ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />}
+            {live ? "Hide CRM" : "Show CRM here"}
+          </button>
+          {!running ? (
           <button type="button" className="btn" onClick={onOpenCrm}>
             {lookup.status === "signed_out" ? <LogIn size={12} aria-hidden /> : <ExternalLink size={12} aria-hidden />}
             {lookup.status === "signed_out" ? "Sign in to your CRM" : ok ? "Open record" : "Open CRM"}
           </button>
+          ) : null}
         </div>
       ) : null}
     </section>

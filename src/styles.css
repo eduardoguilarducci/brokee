@@ -3832,3 +3832,16 @@ button.activity-chip.is-action:hover {
   width: 100%;
 }
 
+
+/* Live CRM view inside the call screen (Goal 1): the broker watches Amor search. */
+.crm-live {
+  flex: 0 0 auto;
+  margin: var(--wi-space-3) 14px 0;
+  display: flex;
+}
+
+.crm-live .browser-host-slot {
+  flex: 1 1 auto;
+  height: calc(var(--wi-space-12) * 6);
+  min-height: calc(var(--wi-space-12) * 6);
+}
