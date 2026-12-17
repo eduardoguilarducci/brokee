@@ -21,7 +21,7 @@
   --wi-shadow-sm:0 2px 8px rgba(73,48,39,.08); --wi-shadow-md:0 8px 24px rgba(73,48,39,.12); --wi-shadow-lg:0 16px 40px rgba(73,48,39,.18);
   --wi-ease:cubic-bezier(.22,1,.36,1);
   /* Stand-in third-party CRM: deliberately neutral, not Amor-styled and not any real product. */
-  --crm-bg:#f4f5f7; --crm-surface:#ffffff; --crm-line:#dde1e6; --crm-text:#22272e; --crm-muted:#66707c; --crm-accent:#3b5bdb; --crm-accent-soft:#e7ecfd; --crm-side:#2b3240;
+  --crm-bg:#f4f5f7; --crm-surface:#ffffff; --crm-line:#dde1e6; --crm-text:#22272e; --crm-muted:#66707c; --crm-accent:#3b5bdb; --crm-accent-soft:#e7ecfd; --crm-side:#2b3240; --crm-req:#c92a2a;
 }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
@@ -43,6 +43,8 @@ button { font:inherit; cursor:pointer; }
 .btn:hover { background:var(--wi-blush-sand); }
 .btn.primary { background:var(--wi-electric-blue); border-color:var(--wi-electric-blue); color:var(--wi-white); }
 .btn.primary:hover { background:var(--wi-deep-blue); }
+.btn:disabled { opacity:.45; cursor:default; }
+.btn.primary:disabled:hover { background:var(--wi-electric-blue); }
 .btn:focus-visible, .seg button:focus-visible, .tb-btn:focus-visible { outline:2px solid var(--wi-electric-blue); outline-offset:2px; }
 
 .stage { display:grid; grid-template-columns:300px 500px minmax(560px,1fr); gap:24px; padding:24px; align-items:start; }
@@ -237,6 +239,28 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
 @keyframes clk { 50% { transform:scale(.7); } }
 .handoff { padding:8px 12px; font-size:12px; color:var(--wi-muted-cocoa); border-top:1px solid var(--wi-sand-border); background:var(--wi-soft-sand); }
 
+/* ——— New caller: required-fields checklist (held in Amor) ——— */
+.chk { list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; }
+.ck { display:grid; grid-template-columns:16px 108px minmax(0,1fr) auto auto; gap:6px; align-items:center; font-size:12.5px; padding:3px 2px; border-top:1px dashed var(--wi-sand-border); border-radius:4px; }
+.ck .mk::before { content:"○"; color:var(--wi-muted-cocoa); }
+.ck.ok .mk::before { content:"✓"; color:var(--wi-success); font-weight:700; }
+.ck .fl { color:var(--wi-muted-cocoa); }
+.ck .fl i { font-style:normal; font-size:10px; text-transform:uppercase; letter-spacing:.04em; margin-left:4px; }
+.ck .fv { font-weight:600; color:var(--wi-ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ck:not(.ok) .fv { color:var(--wi-muted-cocoa); font-weight:400; }
+.ck .fv[contenteditable="true"] { outline:2px solid var(--wi-electric-blue); border-radius:4px; padding:0 4px; white-space:normal; background:var(--wi-white); }
+.ck .at { font-size:10.5px; color:var(--wi-muted-cocoa); font-family:var(--wi-font-mono); }
+.ck.fresh { animation:hl 1.6s var(--wi-ease); }
+@keyframes hl { from { background:var(--wi-success-soft); } }
+.chk-miss { margin-top:8px; font-size:12px; padding:6px 10px; border-radius:var(--wi-radius-control); background:var(--wi-warning-soft); color:var(--wi-ink); }
+.chk-miss.done { background:var(--wi-success-soft); }
+.chk-act { display:flex; align-items:center; gap:10px; margin-top:10px; }
+.crm-in { min-height:30px; border:1px solid var(--crm-line); border-radius:6px; padding:5px 8px; font-size:13px; margin-top:3px; background:var(--crm-surface); }
+.crm-in.focus { border-color:var(--crm-accent); box-shadow:0 0 0 3px var(--crm-accent-soft); }
+.req { color:var(--crm-req); }
+.crm-form-foot { display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:12px; color:var(--crm-muted); }
+.crm-btn { background:var(--crm-accent); color:var(--crm-surface); padding:7px 14px; border-radius:6px; font-weight:600; font-size:13px; }
+
 @media (prefers-reduced-motion:reduce){ *,*::before,*::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
@@ -253,6 +277,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
     <button data-s="found" aria-pressed="true">One match</button>
     <button data-s="two" aria-pressed="false">Two matches</button>
     <button data-s="none" aria-pressed="false">Not in CRM</button>
+    <button data-s="new" aria-pressed="false">New caller</button>
     <button data-s="signedout" aria-pressed="false">Signed out</button>
   </div>
   <span class="ctl-label">Speed</span>
@@ -267,17 +292,12 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
 <main class="stage">
   <!-- Goal rail -->
   <aside class="rail" aria-label="Goal 1 steps">
-    <h2>G1 · the seven steps</h2>
+    <h2 id="railTitle">G1 · the seven steps</h2>
     <p class="goal">Badges show what exists in the app today (from the roadmap).</p>
     <ol class="steps" id="steps"></ol>
     <div class="done-when">
       <h3>Done when</h3>
-      <ul id="done">
-        <li data-d="record">The customer's CRM record is open in Amor's browser</li>
-        <li data-d="name">Their name is on the call screen</li>
-        <li data-d="typed">Nothing typed by the broker after dialing</li>
-        <li data-d="demo">No demo data (record comes from the CRM)</li>
-      </ul>
+      <ul id="done"></ul>
       <div class="timer-note" id="timerNote"></div>
     </div>
     <p class="hint">Click the phone in Amor's toolbar to start, or press Autoplay.</p>
@@ -384,7 +404,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
         <div class="crm-main" id="crmMain"></div>
       </div>
     </div>
-    <div class="handoff">Stand-in for the web CRM in I-18 (5 to 10 US test customers with phone numbers the team can call). Read only: nothing is written to the CRM in G1.</div>
+    <div class="handoff" id="handoff">Stand-in for the web CRM in I-18 (5 to 10 US test customers with phone numbers the team can call). Read only: nothing is written to the CRM in G1.</div>
   </section>
 </main>
 
@@ -399,8 +419,14 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
     { n:5, label:"Point Amor at the CRM, signed in", state:"missing", item:"I-19", today:"No CRM setting exists. A config value is enough for the first run; Settings → CRM comes with I-19." },
     { n:6, label:"Find the caller and open the record", state:"missing", item:"I-20", today:"Navigator and the embedded browser already drive pages, but nothing searches a CRM by phone. This is where G1 starts." },
     { n:7, label:"Show the customer on the call screen", state:"partly", item:"I-20", today:"The customer card exists but is filled from demo fixtures, not from the CRM." },
+    // Only in the "New caller" outcome: the step after G1 (brainstorm, Dec 17, 2026).
+    { n:8, label:"Register a new caller", state:"missing", item:"I-15", only:"new", today:"Nothing creates a contact today. Amor reads the CRM's own required fields, ticks them off from what it hears on the call, and writes the contact only when the broker presses Save." },
   ];
   const STATE_TXT = { works:"Works", partly:"Partly", missing:"Missing" };
+  const DONE = {
+    g1: [["record","The customer's CRM record is open in Amor's browser"],["name","Their name is on the call screen"],["typed","Nothing typed by the broker after dialing"],["demo","No demo data (record comes from the CRM)"]],
+    new: [["both","Searched by phone, then by the name heard, before treating them as new"],["form","Required fields read from the CRM's own form (nothing hard-coded)"],["heard","Every value heard on the call or typed by the broker, none invented"],["saved","Contact created only after the broker pressed Save"]],
+  };
 
   // ——— Stand-in CRM data (fictional US customers, 555 numbers) ———
   const CUSTOMERS = [
@@ -425,6 +451,34 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
     ["me","Perfect. I'll quote him on the CR-V and send it over tonight."],
   ];
 
+  // ——— "New caller" outcome: a lead who is not in the CRM ———
+  const NEW_TRANSCRIPT = [
+    ["me","Hi, this is Sam from Oak Street Insurance. You asked for an auto quote on our website?"],
+    ["them","Yes, hi! This is Jordan Reed."],
+    ["me","Thanks for reaching out, Jordan. What would you like to insure?"],
+    ["them","My car. I just moved to Austin, so I need new auto coverage."],
+    ["me","Welcome to Austin! What's the ZIP code at the new place?"],
+    ["them","It's seven eight seven zero four."],
+    ["me","And your date of birth, for the quote?"],
+    ["them","May fourteenth, nineteen ninety."],
+    ["me","One last thing: what's the best email to send the quote to?"],
+    ["them","Jordan dot Reed at example dot com."],
+    ["me","Got it. I'll have your quote over tonight."],
+  ];
+  // Fields as the stand-in CRM's "New contact" form defines them. Navigator reads these from the form; they are not hard-coded per CRM in the product.
+  const NEW_FIELDS = [
+    { k:"first", label:"First name", req:true }, { k:"last", label:"Last name", req:true },
+    { k:"phone", label:"Phone", req:true }, { k:"line", label:"Line of business", req:true },
+    { k:"zip", label:"ZIP code", req:true }, { k:"dob", label:"Date of birth", req:true },
+    { k:"email", label:"Email", req:true }, { k:"street", label:"Street address", req:false },
+  ];
+  // What the agent extracts when a transcript line finishes (index into NEW_TRANSCRIPT).
+  const HEARD = { 1:{ first:"Jordan", last:"Reed" }, 3:{ line:"Auto" }, 5:{ zip:"78704" }, 7:{ dob:"May 14, 1990" }, 9:{ email:"jordan.reed@example.com" } };
+  const DIALS = { g1:{ digits:"5125550142", pretty:"(512) 555-0142" }, new:{ digits:"5125550199", pretty:"(512) 555-0199" } };
+  const dial = () => DIALS[scenario === "new" ? "new" : "g1"];
+  const esc = (t) => String(t).replace(/[&<>"]/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[ch]));
+  let nc = null; // new-caller state, reset per run
+
   const $ = (id) => document.getElementById(id);
   let callerLabel = "Customer", scenario = "found", speed = 1, timers = [], clockTimer = null, t0 = 0, autoplay = false, lookupStart = 0;
   const reached = new Set();
@@ -435,7 +489,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
 
   // ——— rail ———
   function renderRail(active, failed) {
-    $("steps").innerHTML = STEPS.map(s => {
+    $("steps").innerHTML = STEPS.filter(s => !s.only || s.only === scenario).map(s => {
       const cls = ["step", s.n === active ? "active" : "", reached.has(s.n) ? "reached" : "", failed === s.n ? "failed" : ""].join(" ");
       return `<li class="${cls}"><span class="num">${s.n}</span><span class="lbl">${s.label}</span>
         <span class="meta"><span class="pill ${s.state}">${STATE_TXT[s.state]}</span>${s.item ? `<span class="pill item">${s.item}</span>` : ""}</span>
@@ -477,7 +531,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
           <div><div class="k">City</div>${c.city}</div><div><div class="k">Client since</div>${c.since}</div>
           <div><div class="k">Date of birth</div>${c.dob}</div><div><div class="k">Lines</div>${c.lines}</div>
         </div>
-        <h5>Policies</h5>${c.policies.map(p => `<div>${p[0]} <span style="color:var(--crm-muted)">· ${p[1]}</span></div>`).join("")}
+        <h5>Policies</h5>${c.policies.length ? c.policies.map(p => `<div>${p[0]} <span style="color:var(--crm-muted)">· ${p[1]}</span></div>`).join("") : `<div style="color:var(--crm-muted)">None yet</div>`}
         <h5>Notes</h5>${c.notes.map(n => `<div>• ${n}</div>`).join("")}
       </div>`;
     $("url").textContent = `https://crm.example.test/contacts/${c.id}`;
@@ -499,7 +553,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
     $("cust").innerHTML = `<div class="row"><b style="font-size:13px">Customer</b><span class="muted" style="margin-left:auto">looking up…</span></div><div class="skel" style="width:60%"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:40%"></div>`;
   }
   function custFound(c, secs) {
-    $("cust").innerHTML = `<div class="fadein"><div class="row"><b style="font-size:15px">${c.name}</b><span class="src">From your CRM</span><span class="muted" style="margin-left:auto">${secs}s</span></div>
+    $("cust").innerHTML = `<div class="fadein"><div class="row"><b style="font-size:15px">${esc(c.name)}</b><span class="src">From your CRM</span><span class="muted" style="margin-left:auto">${secs === "new" ? "just created" : `${secs}s`}</span></div>
       <div class="muted">${c.city} · client since ${c.since} · ${c.lines}</div>
       <div class="pols">${c.policies.map(p => `<div class="pol"><span>${p[0]}</span><span>${p[1]}</span></div>`).join("")}</div>
       <div class="note">📌 ${c.notes[c.notes.length - 1]}</div>
@@ -524,7 +578,12 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
     $("part").textContent = scenario === "signedout" ? "CRM profile · signed out" : "CRM profile · signed in";
     $("crmBadge").className = scenario === "signedout" ? "badge off" : "badge ok";
     $("crmBadge").textContent = scenario === "signedout" ? "Signed out" : "Connected";
-    ["record","name","typed","demo"].forEach(k => doneWhen(k, ""));
+    $("done").innerHTML = DONE[scenario === "new" ? "new" : "g1"].map(([k, t]) => `<li data-d="${k}">${t}</li>`).join("");
+    $("railTitle").textContent = scenario === "new" ? "G1 + new caller · eight steps" : "G1 · the seven steps";
+    $("handoff").textContent = scenario === "new"
+      ? "Stand-in for the web CRM in I-18. In this outcome Amor writes one new contact, and only after the broker presses Save (the write path of I-15)."
+      : "Stand-in for the web CRM in I-18 (5 to 10 US test customers with phone numbers the team can call). Read only: nothing is written to the CRM in G1.";
+    nc = { draft:{}, at:{}, edited:{}, fresh:new Set(), phoneMissed:false, nameHeard:false, nameSearched:false, formRead:false, saving:false, saved:false };
     $("timerNote").className = "timer-note"; $("timerNote").textContent = "";
     if (autoplay) later(900, openDialer);
   }
@@ -534,13 +593,13 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
     $("phoneBtn").classList.remove("glow");
     reached.add(1); show("v-dial"); step(2);
     $("status").textContent = "New call";
-    const digits = "5125550142"; let i = 0;
+    const digits = dial().digits; let i = 0;
     const fmt = (d) => d.length <= 3 ? d : d.length <= 6 ? `(${d.slice(0,3)}) ${d.slice(3)}` : `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`;
     const typeOne = () => {
       i++; $("numText").textContent = fmt(digits.slice(0, i));
       if (i < digits.length) later(90, typeOne);
       else {
-        $("norm").innerHTML = `Will dial <b>+1 (512) 555-0142</b> (US). Today the app would dial +55 here: that is the I-13 fix.`;
+        $("norm").innerHTML = `Will dial <b>+1 ${dial().pretty}</b> (US). Today the app would dial +55 here: that is the I-13 fix.`;
         $("callBtn").disabled = false; $("callBtn").classList.add("glow");
         if (autoplay) later(1200, startCall);
       }
@@ -550,7 +609,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
 
   function startCall() {
     reached.add(2); show("v-call");
-    $("status").textContent = "On a call"; $("callNum").textContent = "+1 (512) 555-0142";
+    $("status").textContent = "On a call"; $("callNum").textContent = `+1 ${dial().pretty}`;
     later(1600, connect);
   }
 
@@ -568,7 +627,8 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
 
   function runTranscript() {
     let at = 400;
-    TRANSCRIPT.forEach(([who, text], idx) => {
+    const script = scenario === "new" ? NEW_TRANSCRIPT : TRANSCRIPT;
+    script.forEach(([who, text], idx) => {
       const words = text.split(" ");
       later(at, () => {
         const el = document.createElement("div");
@@ -579,13 +639,13 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
         const tick = () => {
           w++; el.querySelector(".t").textContent = words.slice(0, w).join(" ");
           $("transcript").scrollTop = 1e6;
-          if (w < words.length) later(120, tick); else { el.classList.remove("partial"); if (idx === 1) reached.add(3); }
+          if (w < words.length) later(120, tick); else { el.classList.remove("partial"); if (idx === 1) reached.add(3); if (scenario === "new") heardLine(idx); }
         };
         tick();
       });
       at += words.length * 120 + 900;
     });
-    later(at + 400, () => { $("listenTxt").textContent = "Listening · both sides"; if (autoplay) later(2500, endCall); });
+    later(at + 400, () => { $("listenTxt").textContent = "Listening · both sides"; if (autoplay && scenario !== "new") later(2500, endCall); });
   }
 
   function lookup() {
@@ -593,7 +653,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
     $("tbNav").classList.add("busy");
     $("navstrip").className = "navstrip fadein";
     $("navTitle").textContent = "Navigator is finding this customer in your CRM";
-    const plan = [["Open Test CRM (signed in)"],["Search +1 (512) 555-0142"],["Open the matching record"]];
+    const plan = [["Open Test CRM (signed in)"],[`Search +1 ${dial().pretty}`],["Open the matching record"]];
     navSteps(plan.map((p, i) => [p[0], i === 0 ? "doing" : ""]));
     custLoading();
     step(5, [3]);
@@ -619,7 +679,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
       later(150, () => moveCursor("#crmSearch", true));
     });
     // type phone
-    const q = "5125550142"; let i = 0;
+    const q = dial().digits; let i = 0;
     const typeQ = () => {
       i++; crmList(q.slice(0, i), CUSTOMERS.filter(c => c.id !== "C-1043"));
       if (i < q.length) later(70, typeQ); else later(500, results);
@@ -628,8 +688,20 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
   }
 
   function results() {
-    const q = "5125550142";
-    const plan = (s2, s3) => navSteps([["Open Test CRM (signed in)","did"],["Search +1 (512) 555-0142", s2],["Open the matching record", s3]]);
+    const q = dial().digits;
+    const plan = (s2, s3) => navSteps([["Open Test CRM (signed in)","did"],[`Search +1 ${dial().pretty}`, s2],["Open the matching record", s3]]);
+    if (scenario === "new") {
+      crmList(q, []);
+      plan("did", "bad");
+      later(600, () => {
+        const secs = ((Date.now() - lookupStart) * speed / 1000).toFixed(1);
+        $("navstrip").className = "navstrip warn"; $("navBlob").classList.remove("busy"); $("tbNav").classList.remove("busy");
+        $("navTitle").textContent = `No contact with this number (searched in ${secs}s)`;
+        $("cust").innerHTML = `<div class="fadein"><b>Not found by phone</b><div class="muted">+1 ${dial().pretty}</div><div class="note">That doesn't prove they're new: they may be on another phone. I'm listening for a name and will search again before starting a new client.</div></div>`;
+        nc.phoneMissed = true; maybeNameSearch();
+      });
+      return;
+    }
     if (scenario === "none") {
       crmList(q, []);
       plan("did", "bad");
@@ -673,7 +745,7 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
   function openRecord(c, brokerPicked) {
     crmRecord(c); cursor.classList.remove("on");
     const secs = ((Date.now() - lookupStart) * speed / 1000).toFixed(1);
-    navSteps([["Open Test CRM (signed in)","did"],["Search +1 (512) 555-0142","did"],[`Open ${c.name} (${c.id})`,"did"]]);
+    navSteps([["Open Test CRM (signed in)","did"],[`Search +1 ${dial().pretty}`,"did"],[`Open ${c.name} (${c.id})`,"did"]]);
     $("navTitle").textContent = `Found in ${secs}s`;
     $("navBlob").classList.remove("busy"); $("tbNav").classList.remove("busy");
     later(300, () => {
@@ -685,6 +757,137 @@ table.crm-t { width:100%; border-collapse:collapse; margin-top:12px; background:
       doneWhen("record", "ok"); doneWhen("name", "ok"); doneWhen("typed", brokerPicked ? "no" : "ok"); doneWhen("demo", "ok");
       const n = $("timerNote"); n.className = "timer-note show";
       n.innerHTML = `Lookup took <b>${secs}s</b> after the call connected (simulated). The real risk in I-20 is whether a model-driven Navigator gets this under a few seconds; the recorded replay (I-15) is the fallback.` + (brokerPicked ? " The broker had to pick between two matches, so “nothing typed” is not met on this path." : "");
+    });
+  }
+
+  // ——— New caller: re-check by name, read the CRM's form, tick fields from the call, broker saves ———
+  function heardLine(idx) {
+    const got = HEARD[idx]; if (!got) return;
+    const at = $("clock").textContent;
+    Object.entries(got).forEach(([k, v]) => { if (nc.edited[k]) return; nc.draft[k] = v; nc.at[k] = at; nc.fresh.add(k); });
+    if (got.first) { nc.nameHeard = true; maybeNameSearch(); }
+    if (nc.formRead && !nc.saving) renderChecklist();
+  }
+
+  function maybeNameSearch() {
+    if (!nc.phoneMissed || !nc.nameHeard || nc.nameSearched) return;
+    nc.nameSearched = true;
+    const name = `${nc.draft.first} ${nc.draft.last}`;
+    const plan = (a, b) => navSteps([[`Search +1 ${dial().pretty}`,"bad"],[`Search “${name}”`, a],["Read the CRM's New contact form", b]]);
+    $("navstrip").className = "navstrip fadein"; $("navBlob").classList.add("busy"); $("tbNav").classList.add("busy");
+    $("navTitle").textContent = `Heard “${name}”: searching by name`;
+    plan("doing", "");
+    moveCursor("#crmSearch", true);
+    let i = 0;
+    const typeName = () => {
+      i++; crmList(name.slice(0, i), CUSTOMERS.filter(c => c.id !== "C-1043"));
+      if (i < name.length) later(55, typeName);
+      else later(450, () => {
+        crmList(name, []); plan("bad", "doing"); doneWhen("both", "ok");
+        $("navTitle").textContent = "Not found by phone or by name: probably a new client";
+        later(700, () => {
+          $("url").textContent = "https://crm.example.test/contacts/new";
+          crmNewForm({}, null); moveCursor("#in-first", false);
+          later(800, () => {
+            nc.formRead = true; cursor.classList.remove("on");
+            const req = NEW_FIELDS.filter(f => f.req).length;
+            $("navstrip").className = "navstrip"; $("navBlob").classList.remove("busy"); $("tbNav").classList.remove("busy");
+            $("navTitle").textContent = `New client: your CRM's form needs ${req} fields`;
+            plan("bad", "did"); doneWhen("form", "ok");
+            nc.draft.phone = dial().pretty; nc.at.phone = "dialed"; nc.fresh.add("phone");
+            Object.keys(nc.draft).forEach(k => nc.fresh.add(k));
+            step(8, [3, 4, 5]); fail(6);
+            renderChecklist();
+          });
+        });
+      });
+    };
+    later(500, typeName);
+  }
+
+  function crmNewForm(vals, focusKey) {
+    $("crmMain").innerHTML = `
+      <div class="crumb">Contacts › New contact</div>
+      <div class="rec"><h4>New contact</h4>
+        <div class="grid">${NEW_FIELDS.map(f => `<div><div class="k">${f.label}${f.req ? ' <span class="req">*</span>' : ""}</div><div class="crm-in ${focusKey === f.k ? "focus" : ""}" id="in-${f.k}">${esc(vals[f.k] || "")}</div></div>`).join("")}</div>
+        <div class="crm-form-foot"><span>* required · Amor types nothing here until you press Save in Amor</span><span class="crm-btn" id="crmCreate">Create contact</span></div>
+      </div>`;
+  }
+
+  function renderChecklist() {
+    const editing = document.querySelector('#cust .fv[contenteditable="true"]');
+    if (editing) { later(300, renderChecklist); return; }
+    const req = NEW_FIELDS.filter(f => f.req), have = req.filter(f => nc.draft[f.k]);
+    const missing = req.filter(f => !nc.draft[f.k]).map(f => f.label);
+    const rows = NEW_FIELDS.map(f => {
+      const v = nc.draft[f.k], src = nc.edited[f.k] ? "edited" : nc.at[f.k] === "dialed" ? "dialed" : nc.at[f.k] ? `heard ${nc.at[f.k]}` : "";
+      return `<li class="ck ${v ? "ok" : ""} ${nc.fresh.has(f.k) ? "fresh" : ""}"><span class="mk" aria-hidden="true"></span>
+        <span class="fl">${f.label}${f.req ? "" : "<i>optional</i>"}</span>
+        <span class="fv" data-k="${f.k}">${v ? esc(v) : f.req ? "listening…" : "not said, left blank"}</span>
+        ${v ? `<button class="linkbtn" data-edit="${f.k}" aria-label="Edit ${f.label}">Edit</button>` : "<span></span>"}
+        <span class="at">${src}</span></li>`;
+    }).join("");
+    nc.fresh.clear();
+    const complete = missing.length === 0;
+    $("cust").innerHTML = `<div>
+      <div class="row"><b style="font-size:14px">New client · ${esc([nc.draft.first, nc.draft.last].filter(Boolean).join(" ") || "caller")}</b><span class="src">Held in Amor</span><span class="muted" style="margin-left:auto">${have.length} of ${req.length} required</span></div>
+      <div class="note">Not in your CRM by phone or by name. I fill these from the call; nothing is written to your CRM until you press Save.</div>
+      <ul class="chk">${rows}</ul>
+      <div class="chk-miss ${complete ? "done" : ""}">${complete ? "All required fields heard. Check them, then save." : `Still missing: <b>${missing.join(", ")}</b>`}</div>
+      <div class="chk-act"><button class="btn primary" id="saveBtn" ${complete ? "" : "disabled"}>Save to CRM</button><span class="muted">Only you can save.</span></div>
+    </div>`;
+    document.querySelectorAll("#cust [data-edit]").forEach(b => b.onclick = () => editField(b.dataset.edit));
+    $("saveBtn").onclick = saveContact;
+    if (complete && autoplay) later(2200, () => { if (!nc.saving) saveContact(); });
+  }
+
+  function editField(k) {
+    const el = document.querySelector(`#cust .fv[data-k="${k}"]`); if (!el) return;
+    el.contentEditable = "true"; el.focus();
+    const sel = window.getSelection(), r = document.createRange(); r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r);
+    const done = () => {
+      el.removeEventListener("blur", done);
+      const v = el.textContent.trim(); el.contentEditable = "false";
+      if (v && v !== nc.draft[k]) { nc.draft[k] = v; nc.edited[k] = true; nc.fresh.add(k); }
+      renderChecklist();
+    };
+    el.addEventListener("blur", done);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); el.blur(); } if (e.key === "Escape") { el.textContent = nc.draft[k]; el.blur(); } });
+  }
+
+  function saveContact() {
+    if (nc.saving || nc.saved) return;
+    if (NEW_FIELDS.some(f => f.req && !nc.draft[f.k])) return;
+    nc.saving = true;
+    doneWhen("saved", "ok");
+    const keys = NEW_FIELDS.filter(f => nc.draft[f.k]).map(f => f.k);
+    $("cust").innerHTML = `<div class="fadein"><b>Saving ${esc(nc.draft.first)} ${esc(nc.draft.last)} to your CRM…</b><div class="note">You pressed Save. Navigator is filling your CRM's New contact form with exactly what's in the checklist.</div><div class="skel" style="width:70%"></div></div>`;
+    $("navstrip").className = "navstrip fadein"; $("navBlob").classList.add("busy"); $("tbNav").classList.add("busy");
+    $("navTitle").textContent = "Creating the contact in your CRM";
+    const plan = (a, b, c) => navSteps([["Fill the New contact form", a],["Press Create contact", b],["Open the new record", c]]);
+    plan("doing", "", "");
+    const filled = {};
+    keys.forEach((k, i) => later(300 + i * 380, () => { filled[k] = nc.draft[k]; crmNewForm(filled, k); moveCursor(`#in-${k}`, false); }));
+    const t = 300 + keys.length * 380;
+    later(t, () => { crmNewForm(filled, null); plan("did", "doing", ""); moveCursor("#crmCreate", true); });
+    later(t + 900, () => {
+      const c = { id:"C-1051", name:`${nc.draft.first} ${nc.draft.last}`, phone:nc.draft.phone, city:`Austin, TX ${nc.draft.zip}`, email:nc.draft.email, dob:nc.draft.dob, since:"today", lines:`${nc.draft.line} (quote pending)`,
+        policies:[], notes:["Created from a call in Amor on Dec 17; saved by Sam. Street address not given on the call."] };
+      crmRecord(c); cursor.classList.remove("on");
+      plan("did", "did", "did");
+      $("navTitle").textContent = `Created ${c.name} (${c.id}) in your CRM`;
+      $("navBlob").classList.remove("busy"); $("tbNav").classList.remove("busy");
+      nc.saved = true;
+      later(300, () => {
+        custFound(c, "new");
+        callerLabel = nc.draft.first;
+        document.querySelectorAll('.spk[data-who="them"]').forEach(s => s.textContent = callerLabel);
+        railFailed = null; reached.add(6); reached.add(7); reached.add(8); step(8);
+        doneWhen("heard", "ok");
+        const n = $("timerNote"); n.className = "timer-note show";
+        n.innerHTML = `Contact written only after the broker pressed Save.` + (Object.keys(nc.edited).length ? ` The broker corrected ${Object.keys(nc.edited).length} field(s) first.` : "") + ` Street address was never said on the call, so it stays blank instead of being guessed.`;
+        if (autoplay) later(3000, endCall);
+      });
     });
   }
 
