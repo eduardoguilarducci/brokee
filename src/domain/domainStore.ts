@@ -19,6 +19,7 @@ import type {
 import { createSelectableStore, useSelectableStore } from "../state/selectableStore";
 import type { ChatTurn } from "../state/chatTurns";
 import type { CrmGatherSnapshot } from "../state/crmScrapeSimulation";
+import type { CrmLookupSnapshot } from "../crm/crmLookupState";
 import {
   createLessonsAgent,
   createNavigatorAgent,
@@ -59,6 +60,8 @@ export type DomainState = {
   speakReplies: boolean;
   profile: CustomerProfile | null;
   crmGather: CrmGatherSnapshot | null;
+  /** Live caller lookup in the broker's web CRM (Goal 1). */
+  crmLookup: CrmLookupSnapshot | null;
   brokerQuoteNumber: string | null;
   bots: OpenBotBotSummary[];
   mainBotId: string | null;
@@ -138,6 +141,7 @@ export const domainStore = createSelectableStore<DomainState>({
   speakReplies: false,
   profile: null,
   crmGather: null,
+  crmLookup: null,
   brokerQuoteNumber: null,
   bots: [],
   mainBotId: null,

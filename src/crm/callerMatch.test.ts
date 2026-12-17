@@ -1,0 +1,103 @@
+import {
+  decideMatch,
+  heardCustomerName,
+  nameSearchVariants,
+  splitFullName,
+  type CrmCandidate,
+} from "./callerMatch";
+import { normalizeCrmUrl } from "./crmSettings";
+import { comparePhones, extractPhones, formatUsPhone, phoneSearchVariants } from "./phone";
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
+// ——— phone ———
+assert(comparePhones("+13055550117", "305-555-0117") === "exact", "e164 vs dashed");
+assert(comparePhones("(305) 555-0117", "3055550117") === "exact", "paren vs digits");
+assert(comparePhones("555-0117", "+13055550117") === "local", "7-digit stored number");
+assert(comparePhones("+13055550118", "305-555-0117") === "none", "different number");
+assert(comparePhones("0117", "305-555-0117") === "none", "too short");
+assert(phoneSearchVariants("+13055550117")[0] === "305-555-0117", "dashed first");
+assert(phoneSearchVariants("+13055550117").includes("555-0117"), "last-7 variant");
+assert(phoneSearchVariants("+13055550117").includes("3055550117"), "digits variant");
+assert(formatUsPhone("+13055550117") === "(305) 555-0117", "format");
+assert(
+  extractPhones("Andre Baptiste Customer · 305-555-0117 · Homestead").length === 1,
+  "extract one phone",
+);
+assert(extractPhones("Premium $3,795 12/12/2026").length === 0, "money and dates are not phones");
+
+// ——— matching ———
+const rows: CrmCandidate[] = [
+  { ref: "1", title: "Andre Baptiste", text: "Andre Baptiste Customer · 305-555-0117", phones: ["305-555-0117"] },
+  { ref: "2", title: "Carmen Delgado", text: "Carmen Delgado Customer · 305-555-0104", phones: ["305-555-0104"] },
+];
+let d = decideMatch(rows, { phone: "+13055550117" });
+assert(d.kind === "found" && d.best.ref === "1" && d.basis === "phone", "phone finds one");
+
+d = decideMatch(rows, { phone: "+13055550199" });
+assert(d.kind === "none", "unknown phone → none");
+
+d = decideMatch(rows, { firstName: "Andre", lastName: "Baptiste" });
+assert(d.kind === "found" && d.best.ref === "1" && d.basis === "name", "full name finds one");
+
+d = decideMatch(rows, { firstName: "andré", lastName: "BAPTIST" });
+assert(d.kind === "found" && d.best.ref === "1", "accents, case and one-letter slip");
+
+d = decideMatch(rows, { lastName: "Baptiste" });
+assert(d.kind === "found" && d.best.ref === "1", "surname alone, only one person");
+
+// Household phone: two people share a number → tie until the name is heard.
+const household: CrmCandidate[] = [
+  { ref: "a", title: "Maria Lopez", text: "Maria Lopez (512) 555-0142", phones: ["(512) 555-0142"] },
+  { ref: "b", title: "Carlos Lopez", text: "Carlos Lopez (512) 555-0142", phones: ["(512) 555-0142"] },
+];
+d = decideMatch(household, { phone: "+15125550142" });
+assert(d.kind === "ambiguous" && d.tied.length === 2, "shared phone → ambiguous");
+d = decideMatch(household, { phone: "+15125550142", firstName: "Maria" });
+assert(d.kind === "found" && d.best.ref === "a", "heard first name breaks the tie");
+
+d = decideMatch(household, { lastName: "Lopez" });
+assert(d.kind === "ambiguous", "surname shared by two → ambiguous");
+
+// A task row that mentions a first name is not a match.
+d = decideMatch(
+  [{ ref: "t", title: "Call Andre about renewal", text: "Call Andre about renewal", phones: [] }],
+  { phone: "+13055550117", firstName: "Andre" },
+);
+assert(d.kind === "none", "weak first-name-only hit is ignored");
+
+// ——— names heard on the call ———
+let n = heardCustomerName([
+  { direction: "TX", text: "Hi, this is Sam from Oak Street Insurance. Am I speaking with Maria?" },
+  { direction: "RX", text: "Yes, this is Maria." },
+]);
+assert(n?.firstName === "Maria" && !n.lastName, "first name from both sides");
+
+n = heardCustomerName([
+  { direction: "RX", text: "Hi, my name is Andre Baptiste and I'm calling about my renewal." },
+]);
+assert(n?.firstName === "Andre" && n.lastName === "Baptiste", "full name from customer");
+
+n = heardCustomerName([{ direction: "TX", text: "Thanks for holding, Mr. Brennan." }]);
+assert(n?.lastName === "Brennan", "title + surname from broker");
+
+n = heardCustomerName([{ direction: "RX", text: "I'm calling about my bill." }]);
+assert(n === null, "no name");
+
+// ——— helpers ———
+assert(splitFullName("Baptiste, Andre").firstName === "Andre", "last, first");
+assert(splitFullName("Andre Baptiste").lastName === "Baptiste", "first last");
+assert(
+  nameSearchVariants({ firstName: "Andre", lastName: "Baptiste" })[0] === "Andre Baptiste",
+  "full name searched first",
+);
+
+// ——— CRM address ———
+assert(normalizeCrmUrl("crm.example.com") === "https://crm.example.com/", "adds https");
+assert(normalizeCrmUrl("https://baydesk-quote-compass.lovable.app/") === "https://baydesk-quote-compass.lovable.app/", "keeps url");
+assert(normalizeCrmUrl("javascript:alert(1)") === null, "rejects non-web");
+assert(normalizeCrmUrl("not a url") === null, "rejects junk");
+
+console.log("callerMatch.test.ts OK");

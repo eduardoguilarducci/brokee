@@ -43,6 +43,9 @@ import {
   type MacPermissionId,
 } from "./macPermissions";
 import { DesktopHost } from "./desktopControl";
+import { CrmNavigator, type CrmLookupInput } from "./crmNavigator";
+import { NavigationService, navEngineEnabled } from "./navigationService";
+import type { NavigationRequest } from "../src/navigation/types";
 import { LessonRunner } from "./lessonRunner";
 import {
   applyLlmSettingsPatch,
@@ -155,6 +158,17 @@ const ALLOWED_IPC = new Set([
   "agent:set-queue-paused",
   "agent:interrupt",
   "browser:open",
+  "crm:get-settings",
+  "crm:set-url",
+  "crm:forget-recipe",
+  "crm:lookup",
+  "crm:cancel",
+  "crm:reveal",
+  "nav:start",
+  "nav:cancel",
+  "nav:approve",
+  "nav:resume",
+  "nav:summary",
   "browser:read-active-text",
   "lesson:status",
   "lesson:start",
@@ -176,6 +190,10 @@ const ALLOWED_IPC = new Set([
 type ThemePreference = "light" | "dark" | "system";
 
 let mainWindow: BrowserWindow | null = null;
+/** Dedicated, always-warm view for the broker's web CRM (Goal 1 caller lookup). */
+let crmNavigator: CrmNavigator | null = null;
+/** Adaptive navigation engine (experimental, AMOR_NAV_ENGINE=1). */
+let navigationService: NavigationService | null = null;
 let goProc: ChildProcess | null = null;
 let chromeMode: "float" | "panel" | null = null;
 let agentService: AgentService | null = null;
@@ -501,6 +519,35 @@ function createWindow() {
   });
 
   void createAgentRuntime(mainWindow);
+
+  const win = mainWindow;
+  crmNavigator = new CrmNavigator(
+    win,
+    path.join(app.getPath("userData"), "amor-crm-settings.json"),
+    (channel, payload) => {
+      if (!win.isDestroyed()) win.webContents.send(channel, payload);
+    },
+  );
+  if (navEngineEnabled()) {
+    const crm = crmNavigator;
+    navigationService = new NavigationService({
+      file: path.join(app.getPath("userData"), "amor-nav-workflows.json"),
+      llm: () => resolveEffectiveLlmConfig(llmSettings),
+      handlers: { find_customer: crm.findCustomerHandler() },
+      emit: (channel, payload) => {
+        if (!win.isDestroyed()) win.webContents.send(channel, payload);
+      },
+    });
+    crm.useEngine(navigationService);
+    console.log("[nav] adaptive navigation engine on (AMOR_NAV_ENGINE)");
+  }
+  // Load the CRM in the background shortly after launch, so the first call's
+  // lookup doesn't wait for the CRM to boot.
+  setTimeout(() => void crmNavigator?.warm(), 1500);
+  win.on("closed", () => {
+    crmNavigator?.destroy();
+    crmNavigator = null;
+  });
 }
 
 function waitForHttpOk(url: string, timeoutMs: number): Promise<boolean> {
@@ -837,7 +884,25 @@ function registerIPC() {
       _evt,
       bounds: { x: number; y: number; width: number; height: number } | null,
     ) => {
+      crmNavigator?.setSlotBounds(
+        bounds
+          ? {
+              x: Math.max(0, Math.floor(bounds.x)),
+              y: Math.max(0, Math.floor(bounds.y)),
+              width: Math.max(1, Math.floor(bounds.width)),
+              height: Math.max(1, Math.floor(bounds.height)),
+            }
+          : null,
+      );
       if (!browserHost) return;
+      if (crmNavigator?.isRevealed() && bounds) {
+        // The CRM view covers the slot; keep the agent browser out of the way.
+        if (lastBrowserOverlay !== null) {
+          lastBrowserOverlay = null;
+          await browserHost.setVisible({ visible: false });
+        }
+        return;
+      }
       if (!bounds) {
         if (lastBrowserOverlay === null) return;
         lastBrowserOverlay = null;
@@ -1035,6 +1100,11 @@ function registerIPC() {
     "browser:open",
     async (_evt, input: { url: string; fresh?: boolean }) => {
       if (!browserHost) throw new Error("Browser host is not ready.");
+      // Agent browsing takes the slot back from the CRM view.
+      if (crmNavigator?.isRevealed()) {
+        crmNavigator.reveal(false);
+        await showAgentBrowserInSlot();
+      }
       const url = String(input?.url || "");
       const fresh = !!input?.fresh;
       // New call / explicit fresh: wipe prior tabs so the form starts from scratch.
@@ -1051,6 +1121,78 @@ function registerIPC() {
       return browserHost.open(url);
     },
   );
+
+  /** Give the browser slot back to the agent browser (after the CRM view hides). */
+  async function showAgentBrowserInSlot(): Promise<void> {
+    const slot = crmNavigator?.slotBounds() ?? null;
+    if (!browserHost || !slot) {
+      lastBrowserOverlay = null;
+      return;
+    }
+    lastBrowserOverlay = slot;
+    await browserHost.setVisible({ visible: true, bounds: slot });
+  }
+
+  // ——— CRM (Goal 1: find the caller in the broker's web CRM) ———
+  const requireCrm = () => {
+    if (!crmNavigator) throw new Error("CRM view is not ready.");
+    return crmNavigator;
+  };
+  ipcMain.handle("crm:get-settings", () => requireCrm().getSettings());
+  ipcMain.handle("crm:set-url", (_evt, input: { url: string }) => requireCrm().setUrl(String(input?.url || "")));
+  ipcMain.handle("crm:forget-recipe", () => requireCrm().forgetRecipe());
+  ipcMain.handle("crm:lookup", (_evt, input: CrmLookupInput) =>
+    requireCrm().lookup({
+      lookupId: String(input?.lookupId || Date.now()),
+      phone: input?.phone ? String(input.phone) : null,
+      firstName: input?.firstName ? String(input.firstName) : null,
+      lastName: input?.lastName ? String(input.lastName) : null,
+      openRecord: input?.openRecord !== false,
+    }),
+  );
+  ipcMain.handle("crm:cancel", () => requireCrm().cancel());
+
+  // ——— Adaptive navigation engine (experimental, behind AMOR_NAV_ENGINE) ———
+  const navHandles = new Map<string, ReturnType<NavigationService["start"]>>();
+  const requireNav = () => {
+    if (!navigationService) throw new Error("The navigation engine is off. Start Amor with AMOR_NAV_ENGINE=1.");
+    return navigationService;
+  };
+  const NAV_OBJECTIVES = new Set<NavigationRequest["objective"]>(["fill_form", "create_customer", "update_contact", "read_record"]);
+  ipcMain.handle("nav:start", (_evt, input: { objective: string; inputs: Record<string, string>; url?: string }) => {
+    const nav = requireNav();
+    const objective = String(input?.objective) as NavigationRequest["objective"];
+    if (!NAV_OBJECTIVES.has(objective)) throw new Error(`Unsupported objective: ${objective}`);
+    const inputs = Object.fromEntries(
+      Object.entries(input?.inputs ?? {})
+        .filter(([k, v]) => /^[a-z_]{2,40}$/.test(k) && typeof v === "string")
+        .map(([k, v]) => [k, String(v).slice(0, 500)]),
+    );
+    const crm = requireCrm();
+    const url = input?.url ? String(input.url) : crm.getSettings().currentUrl || crm.getSettings().url;
+    // Requests from the window never arrive pre-approved: saving asks the broker (nav:approve).
+    const h = nav.start({ source: "navigator", objective, inputs, target: { url }, preApproved: false }, crm.navDriver());
+    navHandles.set(h.id, h);
+    void h.outcome.finally(() => navHandles.delete(h.id));
+    return { id: h.id };
+  });
+  ipcMain.handle("nav:cancel", (_evt, input: { id: string }) => {
+    navHandles.get(String(input?.id))?.cancel("stopped by the broker");
+    return true;
+  });
+  ipcMain.handle("nav:approve", (_evt, input: { approvalId: string; ok: boolean }) => requireNav().engine.approve(String(input?.approvalId), Boolean(input?.ok)));
+  ipcMain.handle("nav:resume", (_evt, input: { id: string; done: boolean }) => requireNav().engine.resumeFromHuman(String(input?.id), Boolean(input?.done)));
+  ipcMain.handle("nav:summary", () => (navigationService ? navigationService.summary() : { enabled: false }));
+  ipcMain.handle("crm:reveal", async (_evt, input: { on: boolean }) => {
+    const on = Boolean(input?.on);
+    requireCrm().reveal(on);
+    if (!on) await showAgentBrowserInSlot();
+    else if (browserHost && lastBrowserOverlay !== null) {
+      lastBrowserOverlay = null;
+      await browserHost.setVisible({ visible: false });
+    }
+    return requireCrm().getSettings();
+  });
 
   ipcMain.handle("browser:read-active-text", async () => {
     if (!browserHost) throw new Error("Browser host is not ready.");
@@ -1354,6 +1496,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  crmNavigator?.destroy();
   void browserHost?.destroy();
   void agentService?.stop();
   if (goProc) {

@@ -116,6 +116,14 @@ import {
   type WorkspaceView,
 } from "../state/workspaceNavigation";
 import { useSpeechRecognition } from "./useSpeechRecognition";
+import { heardCustomerName, normalizeName, splitFullName } from "../crm/callerMatch";
+import {
+  profileFromResult,
+  snapshotFromResult,
+  startingSnapshot,
+  timingLine,
+} from "../crm/crmLookupState";
+import { DEFAULT_CRM_URL } from "../crm/crmSettings";
 
 function localBotOps(): LocalBotOps {
   return {
@@ -193,6 +201,11 @@ function speak(text: string) {
 export { formatDuration };
 
 /** Re-run when the watched key changes. Store writes inside `run` do not loop if the key is stable. */
+/** Running in Electron with Amor's CRM view (Goal 1 caller lookup). */
+function hasCrmView(): boolean {
+  return typeof window.voiceeAgent?.crmLookup === "function";
+}
+
 function watchSession(keyOf: () => string, run: () => void | (() => void)): () => void {
   let key = keyOf();
   let cleanup = run();
@@ -258,6 +271,11 @@ export function useCompanionSession() {
   const intakeCallIdRef = useRef<string | null>(null);
   /** Warm intake URL once the call answers (before LLM) so fill starts faster. */
   const browserWarmedCallIdRef = useRef<string | null>(null);
+  /** Goal 1 CRM lookup: one automatic lookup per call, then name-driven retries. */
+  const crmLookupCallIdRef = useRef<string | null>(null);
+  const crmLookupGenRef = useRef(0);
+  const crmNamesTriedRef = useRef<Set<string>>(new Set());
+  const crmUrlRef = useRef<string>(DEFAULT_CRM_URL);
   /** Poll confirmation page until quote appears (LLM often finishes before submit lands). */
   const quotePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** True after first non-empty transcription chunk for the active call. */
@@ -1491,6 +1509,8 @@ export function useCompanionSession() {
         if (browserWarmedCallIdRef.current === call.id) return;
         browserWarmedCallIdRef.current = call.id;
         const agent = window.voiceeAgent;
+        // The broker's CRM view handles the call (Goal 1); no demo intake form.
+        if (hasCrmView()) return;
         if (!agent?.openBrowser) return;
         void agent
           .openBrowser(DEMO_INTAKE_URL, { fresh: true })
@@ -1538,6 +1558,8 @@ export function useCompanionSession() {
         ? call.callerId || call.destination
         : call.destination || call.callerId;
     if (!phone) return;
+    // Real CRM lookup replaces the simulated broker-form gather (I-20).
+    if (hasCrmView()) return;
 
     intakeCallIdRef.current = call.id;
     const callId = call.id;
@@ -1732,6 +1754,175 @@ export function useCompanionSession() {
       run,
     );
   }, [clearQuotePoll, ensureNavigator, pushNavigatorLog]);
+
+  // ——— Goal 1: find the caller in the broker's web CRM (I-20) ———
+  // Amor's CRM view is loaded at launch and driven through the page structure,
+  // so a lookup costs only the CRM's own search and record load. Read only.
+
+  const setNavigatorStatus = useCallback((status: AgentExecStatus) => {
+    setDomain("executors", (prev) =>
+      prev.map((e) => (e.id === NAVIGATOR_ID ? withExecutionStatus(e, status) : e)),
+    );
+  }, []);
+
+  const runCrmLookup = useCallback(
+    (reason: "connect" | "name" | "pick", name?: { firstName?: string; lastName?: string } | null) => {
+      const agent = window.voiceeAgent;
+      const call = getDomain().call;
+      if (!agent?.crmLookup || !call?.id) return;
+      const phone =
+        (call.direction || "OUTBOUND") === "INBOUND"
+          ? call.callerId || call.destination
+          : call.destination || call.callerId;
+      if (!phone) return;
+      const callId = call.id;
+      const gen = ++crmLookupGenRef.current;
+      const lookupId = `${callId}:${gen}`;
+      const heard = name ? [name.firstName, name.lastName].filter(Boolean).join(" ") || null : null;
+      setDomain(
+        "crmLookup",
+        startingSnapshot({ callId, lookupId, phone, crmUrl: crmUrlRef.current, heardName: heard }),
+      );
+      if (reason === "connect") {
+        setDomain("profile", { phoneNumber: phone, fullName: null, loadState: "loading" });
+      }
+      ensureNavigator(undefined, false);
+      setNavigatorStatus("running");
+      pushNavigatorLog(
+        "system",
+        heard
+          ? `Finding ${heard} (${phone}) in your CRM…`
+          : `Call connected. Finding ${phone} in your CRM…`,
+      );
+      void agent
+        .crmLookup({
+          lookupId,
+          phone,
+          firstName: name?.firstName ?? null,
+          lastName: name?.lastName ?? null,
+        })
+        .then((reply) => {
+          if (crmLookupGenRef.current !== gen) return;
+          const domain = getDomain();
+          if (domain.call?.id !== callId && domain.terminalCall?.id !== callId) return;
+          setDomain("crmLookup", (prev) =>
+            prev && prev.lookupId === lookupId ? snapshotFromResult(prev, reply) : prev,
+          );
+          // A retry that finds nobody must not wipe a card the first lookup filled.
+          if (reply.status === "found" || reason === "connect") {
+            setDomain("profile", profileFromResult(phone, reply));
+          }
+          pushNavigatorLog("agent", timingLine(reply));
+          setNavigatorStatus(reply.status === "found" ? "completed" : reply.status === "error" ? "failed" : "idle");
+        })
+        .catch((err) => {
+          if (crmLookupGenRef.current !== gen) return;
+          const message = err instanceof Error ? err.message : String(err);
+          setDomain("crmLookup", (prev) =>
+            prev && prev.lookupId === lookupId ? { ...prev, status: "error", message } : prev,
+          );
+          if (reason === "connect") {
+            setDomain("profile", { phoneNumber: phone, fullName: null, loadState: "unavailable" });
+          }
+          pushNavigatorLog("system", `CRM lookup failed: ${message}`);
+          setNavigatorStatus("failed");
+        });
+    },
+    [ensureNavigator, pushNavigatorLog, setNavigatorStatus],
+  );
+
+  useEffect(() => {
+    const agent = window.voiceeAgent;
+    if (!agent?.crmLookup) return;
+    void agent
+      .crmGetSettings()
+      .then((s) => {
+        crmUrlRef.current = s.url;
+      })
+      .catch(() => undefined);
+    const offStatus = agent.onCrmStatus((s) => {
+      crmUrlRef.current = s.url;
+    });
+    const offProgress = agent.onCrmProgress((p) => {
+      setDomain("crmLookup", (prev) =>
+        prev && prev.lookupId === p.lookupId && prev.status === "running"
+          ? { ...prev, steps: p.steps, elapsedMs: p.elapsedMs }
+          : prev,
+      );
+    });
+
+    // Start the lookup as the call connects.
+    const offCall = watchSession(
+      () => {
+        const call = getDomain().call;
+        return `${getDomain().callActive}|${call?.id ?? ""}|${call?.state ?? ""}`;
+      },
+      () => {
+        const call = getDomain().call;
+        if (!getDomain().callActive || !call?.id) {
+          if (crmLookupCallIdRef.current) void agent.crmCancel().catch(() => undefined);
+          crmLookupCallIdRef.current = null;
+          return;
+        }
+        if (call.state !== "ESTABLISHED" || crmLookupCallIdRef.current === call.id) return;
+        crmLookupCallIdRef.current = call.id;
+        crmNamesTriedRef.current = new Set();
+        // A beat after connect so media attach goes first; the CRM view is already warm.
+        const timer = setTimeout(() => runCrmLookup("connect", null), 250);
+        return () => clearTimeout(timer);
+      },
+    );
+
+    // When the number alone isn't enough (shared or not in the CRM), use the name
+    // heard on the call: "my name is…", "am I speaking with…", "Mr. …".
+    const offNames = watchSession(
+      () => {
+        const lines = getDomain().lines;
+        const last = lines[lines.length - 1];
+        return `${lines.length}|${last?.final ? 1 : 0}|${getDomain().crmLookup?.status ?? ""}`;
+      },
+      () => {
+        const snap = getDomain().crmLookup;
+        const call = getDomain().call;
+        if (!snap || !call?.id || snap.callId !== call.id) return;
+        if (snap.status !== "ambiguous" && snap.status !== "not_found") return;
+        const heard = heardCustomerName(
+          getDomain()
+            .lines.filter((l) => l.final)
+            .map((l) => ({ direction: l.direction, text: l.text })),
+        );
+        if (!heard) return;
+        const key = normalizeName(`${heard.firstName ?? ""} ${heard.lastName ?? ""}`);
+        if (!key || crmNamesTriedRef.current.has(key) || crmNamesTriedRef.current.size >= 3) return;
+        // A first name alone can't find someone who isn't matched by phone.
+        if (snap.status === "not_found" && !heard.lastName) return;
+        crmNamesTriedRef.current.add(key);
+        runCrmLookup("name", heard);
+      },
+    );
+
+    return () => {
+      offStatus();
+      offProgress();
+      offCall();
+      offNames();
+    };
+  }, [runCrmLookup]);
+
+  /** Show the CRM (record or sign-in page) in Amor's browser. */
+  function openCrmRecord() {
+    void window.voiceeAgent?.crmReveal?.(true).catch(() => undefined);
+    setDomain("browserReveal", true);
+    setChrome("workspace", browserWorkspace());
+    setChrome("panelOpen", true);
+  }
+
+  /** Broker picked one of the people who share the number. */
+  function pickCrmCandidate(title: string) {
+    const name = splitFullName(title);
+    crmNamesTriedRef.current.add(normalizeName(title));
+    runCrmLookup("pick", name);
+  }
 
   useEffect(() => {
     const open = () => {
@@ -2078,6 +2269,7 @@ export function useCompanionSession() {
     setDomain("browserReveal", false);
     setDomain("txState", "off");
     setDomain("crmGather", null);
+    setDomain("crmLookup", null);
     callStartRef.current = null;
     answeredAtRef.current = null;
     setDomain("durationStartMs", null);
@@ -2143,6 +2335,8 @@ export function useCompanionSession() {
   }
 
   function navigateBrowser() {
+    // The agent browser, not the CRM view (openCrmRecord shows the CRM).
+    void window.voiceeAgent?.crmReveal?.(false).catch(() => undefined);
     // Explicit user gesture only — this is the sole path that reveals the live browser.
     ensureNavigator(undefined, false);
     setDomain("browserReveal", true);
@@ -2580,6 +2774,8 @@ export function useCompanionSession() {
     navigateCall,
     navigateCalls,
     navigateBrowser,
+    openCrmRecord,
+    pickCrmCandidate,
     navigateLessons,
     navigateExecutor,
     startLesson,
@@ -2702,6 +2898,8 @@ export function useCompanionSession() {
     navigateCall,
     navigateCalls,
     navigateBrowser,
+    openCrmRecord,
+    pickCrmCandidate,
     navigateLessons,
     navigateExecutor,
     startLesson,
