@@ -2,6 +2,7 @@ import {
   decideMatch,
   heardCustomerName,
   nameSearchVariants,
+  looseNameQueries,
   splitFullName,
   type CrmCandidate,
 } from "./callerMatch";
@@ -105,5 +106,28 @@ assert(normalizeCrmUrl("not a url") === null, "rejects junk");
   const mr = heardCustomerName(t("TX", "Is this Mr. Baptiste?"));
   assert(mr?.lastName === "Baptiste" && !mr.firstName, `title means surname: ${JSON.stringify(mr)}`);
   assert(heardCustomerName(t("RX", "Hi, this is Linda Kowalczyk calling"))?.lastName === "Kowalczyk", "customer says full name");
+}
+{
+  // Eduardo's call, 2026-12-17: speech-to-text spellings and a "Mister" title.
+  const lines = ["Mister Batchips.", "Andre Batchiste, is that you?", "And mister Andrea Batiste,"];
+  for (const dir of ["TX", "RX"]) {
+    const n = heardCustomerName(lines.map((text) => ({ direction: dir, text })));
+    assert(n?.firstName === "Andrea" && n.lastName === "Batiste", `${dir} latest full name wins: ${JSON.stringify(n)}`);
+  }
+  const t = (direction: string, text: string) => [{ direction, text }];
+  assert(heardCustomerName(t("TX", "Mister Batchips."))?.lastName === "Batchips", "Mister + surname");
+  const you = heardCustomerName(t("TX", "Andre Batchiste, is that you?"));
+  assert(you?.firstName === "Andre" && you.lastName === "Batchiste", `"is that you": ${JSON.stringify(you)}`);
+  assert(heardCustomerName(t("TX", "Thanks, right?")) === null, "not a name");
+  // Spelling slack: whole name only.
+  const row = (title: string) => ({ ref: "r", title, text: title, phones: ["305-555-0199"], href: null });
+  const crm = [row("Andre Baptiste"), row("Andrew Jones")];
+  assert(decideMatch(crm, { firstName: "Andrea", lastName: "Batiste" }).kind === "found", "Andrea Batiste ~ Andre Baptiste");
+  assert(decideMatch(crm, { firstName: "Andrea", lastName: "Smith" }).kind !== "found", "different surname is not a match");
+  assert(looseNameQueries({ firstName: "Andrea", lastName: "Batiste" }).join() === "Bat,And", "prefix queries");
+  // Email in a row identifies the person.
+  const withEmail = [{ ref: "r", title: "Carmen Delgado", text: "Carmen Delgado carmen@example.com", phones: [], href: null }];
+  const e = decideMatch(withEmail, { email: "Carmen@Example.com" });
+  assert(e.kind === "found" && e.basis === "email", `email match: ${e.kind}`);
 }
 console.log("callerMatch.test.ts OK");

@@ -41,10 +41,10 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 
 const PEOPLE = [
-  { id: "101", first: "Andre", last: "Baptiste", phone: "3055550117", dob: "06/03/1957" },
-  { id: "102", first: "Carmen", last: "Delgado", phone: "3055550104", dob: "02/11/1975" },
-  { id: "103", first: "Maria", last: "Lopez", phone: "5125550142", dob: "03/09/1981" },
-  { id: "104", first: "Carlos", last: "Lopez", phone: "5125550142", dob: "07/02/1979" },
+  { id: "101", first: "Andre", last: "Baptiste", phone: "3055550117", dob: "06/03/1957", email: "andre.b@example.com" },
+  { id: "102", first: "Carmen", last: "Delgado", phone: "3055550104", dob: "02/11/1975", email: "carmen@example.com" },
+  { id: "103", first: "Maria", last: "Lopez", phone: "5125550142", dob: "03/09/1981", email: "maria.lopez@example.com" },
+  { id: "104", first: "Carlos", last: "Lopez", phone: "5125550142", dob: "07/02/1979", email: "carlos@example.com" },
 ];
 const paren = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 const page = (title: string, body: string) =>
@@ -68,6 +68,7 @@ function classic(url: URL): string {
           (p) =>
             (qd.length >= 7 && p.phone.includes(qd)) ||
             `${p.first} ${p.last}`.toLowerCase().includes(q) ||
+            p.email.includes(q) ||
             `${p.last}, ${p.first}`.toLowerCase().includes(q),
         )
       : [];
@@ -75,8 +76,8 @@ function classic(url: URL): string {
       "Clients",
       `<header>Acme Agency</header><main><form action="/clients" method="get">
        <label for="q">Find a client</label><input id="q" name="q" type="text" value="${q}"></form>
-       ${q ? (hits.length ? `<table><tr><th>Client</th><th>Phone</th></tr>${hits
-         .map((p) => `<tr><td><a href="/clients/${p.id}">${p.last}, ${p.first}</a></td><td>${paren(p.phone)}</td></tr>`)
+       ${q ? (hits.length ? `<table><tr><th>Client</th><th>Phone</th><th>Email</th></tr>${hits
+         .map((p) => `<tr><td><a href="/clients/${p.id}">${p.last}, ${p.first}</a></td><td>${paren(p.phone)}</td><td>${p.email}</td></tr>`)
          .join("")}</table>` : "<p>No results found.</p>") : ""}</main>`,
     );
   }
@@ -172,6 +173,21 @@ async function main() {
       assert(g.status === "found", `watch mode grid: ${g.status}`);
       results.push(`watch mode → ${w.record.name} in ${w.totalMs} ms; grid by name in ${g.totalMs} ms`);
     }
+
+    // Not found by phone; the transcript misspelled the name ("Andrea Batiste").
+    r = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055559999", firstName: "Andrea", lastName: "Batiste" }, skipPhone: true });
+    assert(r.status === "found" && r.record.name === "Andre Baptiste", `misspelled name: ${r.status}`);
+    results.push(`classic misspelled name "Andrea Batiste" → ${r.record.name} in ${r.totalMs} ms (query "${r.query}")`);
+
+    // Not found by phone or name; the email finds them.
+    r = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055559999", firstName: "Andy", lastName: "Smith", email: "carmen@example.com" }, skipPhone: true });
+    assert(r.status === "found" && r.record.name === "Carmen Delgado", `email: ${r.status}`);
+    results.push(`classic by email → ${r.record.name} in ${r.totalMs} ms`);
+
+    // A new person: a similar first name must not match someone else.
+    r = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055559999", firstName: "Andrea", lastName: "Smith" } });
+    assert(r.status === "not_found", `new person stays not_found: ${r.status}`);
+    results.push(`classic new person "Andrea Smith" → not_found in ${r.totalMs} ms`);
 
     // Unknown number, no name.
     r = await findCallerInCrm(driver, { baseUrl: `${origin}/`, who: { phone: "+13055559999" } });

@@ -51,6 +51,7 @@ export function sameRecipe(a: CrmRecipe | null, b: CrmRecipe | null): boolean {
 export type FindCustomerContext = {
   who: CallerIdentity;
   openRecord: boolean;
+  skipPhone?: boolean;
   isCancelled: () => boolean;
   /** The broker can see the CRM (live view in the call screen). */
   watch?: () => boolean;
@@ -85,6 +86,7 @@ export function findCustomerHandler(deps: {
       who: ctx.who,
       recipe,
       openRecord: ctx.openRecord,
+      skipPhone: ctx.skipPhone,
       deadlineMs: request.deadlineMs ?? 15_000,
       isCancelled: () => token.cancelled || ctx.isCancelled(),
       watch: ctx.watch,

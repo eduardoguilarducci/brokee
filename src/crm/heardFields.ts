@@ -172,6 +172,10 @@ export function extractHeard(turns: TranscriptTurn[], fields: DraftField[]): Rec
     const text = (turn.text || "").trim();
     if (!text) continue;
     if (turn.direction === "TX") {
+      // A broker's read-back counts ("And the email is jordan@gmail.com."), not a question.
+      if (!/\?\s*$/.test(text) && (/\be-?mail (?:is|address is)\b/i.test(text) || /@/.test(text))) {
+        set((f) => f.slot === "email", spokenEmail(text));
+      }
       question = text;
       continue;
     }

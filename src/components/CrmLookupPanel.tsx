@@ -47,7 +47,7 @@ function headline(l: CrmLookupSnapshot): string {
     case "ambiguous":
       return "Several customers share this number";
     case "not_found":
-      return l.heardName ? `No ${l.heardName} with this number in your CRM` : "Not in your CRM yet";
+      return l.heardName ? `No ${l.heardName} in your CRM` : "Not found by phone. Ask for their name or email";
     case "signed_out":
       return "Your CRM signed you out";
     case "no_search":

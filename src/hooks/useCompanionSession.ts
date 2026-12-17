@@ -124,7 +124,7 @@ import {
   timingLine,
 } from "../crm/crmLookupState";
 import { DEFAULT_CRM_URL } from "../crm/crmSettings";
-import { extractHeard } from "../crm/heardFields";
+import { extractHeard, spokenEmail } from "../crm/heardFields";
 import {
   applyHeard,
   canSave,
@@ -1795,7 +1795,7 @@ export function useCompanionSession() {
   const runCrmLookup = useCallback(
     (
       reason: "connect" | "name" | "pick",
-      name?: { firstName?: string; lastName?: string } | null,
+      name?: { firstName?: string; lastName?: string; email?: string } | null,
       dialed?: { callKey: string; phone: string },
     ) => {
       const agent = window.voiceeAgent;
@@ -1819,7 +1819,7 @@ export function useCompanionSession() {
       };
       const gen = ++crmLookupGenRef.current;
       const lookupId = `${callId}:${gen}`;
-      const heard = name ? [name.firstName, name.lastName].filter(Boolean).join(" ") || null : null;
+      const heard = name ? [name.firstName, name.lastName].filter(Boolean).join(" ") || name.email || null : null;
       setDomain(
         "crmLookup",
         startingSnapshot({ callId, lookupId, phone, crmUrl: crmUrlRef.current, heardName: heard }),
@@ -1847,6 +1847,9 @@ export function useCompanionSession() {
           phone,
           firstName: name?.firstName ?? null,
           lastName: name?.lastName ?? null,
+          email: name?.email ?? null,
+          // Retries with a heard name or email don't search the phone again.
+          skipPhone: reason === "name",
         })
         .then((reply) => {
           if (crmLookupGenRef.current !== gen) return;
@@ -1967,16 +1970,19 @@ export function useCompanionSession() {
         const call = getDomain().call;
         if (!snap || !call?.id || snap.callId !== call.id) return;
         if (snap.status !== "ambiguous" && snap.status !== "not_found") return;
-        const heard = heardCustomerName(
-          getDomain()
-            .lines.filter((l) => l.final)
-            .map((l) => ({ direction: l.direction, text: l.text })),
-        );
-        if (!heard) return;
-        const key = normalizeName(`${heard.firstName ?? ""} ${heard.lastName ?? ""}`);
-        if (!key || crmNamesTriedRef.current.has(key) || crmNamesTriedRef.current.size >= 3) return;
+        const turns = getDomain()
+          .lines.filter((l) => l.final)
+          .map((l) => ({ direction: l.direction, text: l.text }));
+        const name = heardCustomerName(turns);
+        // The latest email said on the call, by either side (a read-back counts).
+        let email: string | undefined;
+        for (const t of turns) email = spokenEmail(t.text) ?? email;
         // A first name alone can't find someone who isn't matched by phone.
-        if (snap.status === "not_found" && !heard.lastName) return;
+        const usableName = name && (snap.status !== "not_found" || name.lastName) ? name : null;
+        if (!usableName && !email) return;
+        const heard = { ...(usableName ?? {}), ...(email ? { email } : {}) };
+        const key = `${normalizeName(`${heard.firstName ?? ""} ${heard.lastName ?? ""}`)}|${email ?? ""}`;
+        if (crmNamesTriedRef.current.has(key) || crmNamesTriedRef.current.size >= 4) return;
         crmNamesTriedRef.current.add(key);
         runCrmLookup("name", heard);
       },
@@ -2066,9 +2072,10 @@ export function useCompanionSession() {
         const snap = getDomain().crmLookup;
         const call = getDomain().call;
         if (!snap || !call?.id || snap.callId !== call.id) return;
-        // Not found by phone: show the checklist right away. Names heard later still
-        // re-check the CRM, and a match drops the draft.
-        if (snap.status !== "not_found") return;
+        // Phone first; then the broker asks for a name or email and Amor searches by
+        // those. Only when that also finds nobody does the new-client checklist start.
+        // A name or email heard later still re-checks the CRM, and a match drops the draft.
+        if (snap.status !== "not_found" || !snap.heardName) return;
         const existing = getDomain().newClient;
         if (existing && existing.callId === call.id) return;
         startNewClient(call.id, snap.phone);
