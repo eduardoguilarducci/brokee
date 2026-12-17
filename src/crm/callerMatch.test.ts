@@ -144,4 +144,16 @@ assert(normalizeCrmUrl("not a url") === null, "rejects junk");
   const twin = { ...row, phones: ["305-555-0199"], text: "Michael Okafor 305-555-0199" };
   assert(decideMatch([dropdown, twin], { firstName: "Michael", lastName: "Okafor" }).kind === "ambiguous", "same name, different phones: two people");
 }
+{
+  // Eduardo's call, 2026-12-17 09:06: the customer's words landed on the broker's side.
+  const call = ["Hello. Hello.", "It's Michael Okafor.", "How are you, Michael?", "Ok. Sounds good. So..."];
+  const n = heardCustomerName(call.map((text) => ({ direction: "TX", text })));
+  assert(n?.firstName === "Michael" && n.lastName === "Okafor", `name on the broker side: ${JSON.stringify(n)}`);
+  const t = (direction: string, text: string) => heardCustomerName([{ direction, text }]);
+  assert(t("TX", "Hi, this is Sam Jones from Oak Street Insurance.") === null, "broker introducing themself is not the caller");
+  assert(t("TX", "This is Sam.") === null, "broker's first name alone is not the caller");
+  assert(t("TX", "Michael Okafor.")?.lastName === "Okafor", "a turn that is only a name");
+  assert(t("TX", "Sounds Good.") === null, "short sentence is not a name");
+  assert(t("RX", "It's Michael Okafor.")?.firstName === "Michael", "customer intro");
+}
 console.log("callerMatch.test.ts OK");
