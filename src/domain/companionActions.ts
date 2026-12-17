@@ -31,6 +31,10 @@ export type CompanionActions = {
   openCrmRecord: () => void;
   /** Broker picked who is on the call when several CRM contacts share the number. */
   pickCrmCandidate: (name: string) => void;
+  /** New client draft (I-21): the broker corrected or typed a field. */
+  editNewClientField: (key: string, value: string) => void;
+  /** New client draft (I-21): the broker pressed Save; only now is the CRM written. */
+  saveNewClient: () => void;
   /** Show or hide the live CRM view inside the call screen. */
   setCrmLive: (on: boolean) => void;
   navigateLessons: () => void;

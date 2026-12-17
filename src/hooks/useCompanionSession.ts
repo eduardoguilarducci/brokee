@@ -124,6 +124,17 @@ import {
   timingLine,
 } from "../crm/crmLookupState";
 import { DEFAULT_CRM_URL } from "../crm/crmSettings";
+import { extractHeard } from "../crm/heardFields";
+import {
+  applyHeard,
+  canSave,
+  draftFromForm,
+  draftName,
+  editDraftField,
+  startingDraft,
+  valuesForCrm,
+} from "../crm/newContact";
+import { formatUsPhone } from "../crm/phone";
 
 function localBotOps(): LocalBotOps {
   return {
@@ -1921,6 +1932,147 @@ export function useCompanionSession() {
     setChrome("panelOpen", true);
   }
 
+  // ——— I-21: caller not in the CRM by phone or by name → new client draft ———
+  // The draft is held in Amor and fills in from the call; the CRM is written only
+  // when the broker presses Save.
+
+  const finalTurns = () =>
+    getDomain()
+      .lines.filter((l) => l.final)
+      .map((l) => ({ direction: l.direction, text: l.text }));
+
+  /** Call clock ("01:07") for "heard at". */
+  const callClock = () => {
+    const start = getDomain().durationStartMs;
+    const secs = start ? Math.max(0, Math.floor((Date.now() - start) / 1000)) : 0;
+    return `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
+  };
+
+  const startNewClient = useCallback(
+    (callId: string, phone: string) => {
+      const agent = window.voiceeAgent;
+      if (!agent?.crmNewContactForm) return;
+      setDomain("newClient", startingDraft(callId, phone));
+      ensureNavigator(undefined, false);
+      setNavigatorStatus("running");
+      pushNavigatorLog("system", "Not in your CRM by phone or by name. Reading your CRM's New contact form…");
+      const fail = (status: "no_form" | "signed_out" | "failed", message: string) => {
+        setDomain("newClient", (prev) => (prev && prev.callId === callId ? { ...prev, status, message } : prev));
+        pushNavigatorLog("system", message);
+        setNavigatorStatus(status === "failed" ? "failed" : "idle");
+      };
+      void agent
+        .crmNewContactForm()
+        .then((r) => {
+          const cur = getDomain().newClient;
+          if (!cur || cur.callId !== callId) return;
+          if (r.status === "ok") {
+            const draft = draftFromForm(cur, r, formatUsPhone(phone));
+            setDomain("newClient", applyHeard(draft, extractHeard(finalTurns(), draft.fields), callClock()));
+            pushNavigatorLog(
+              "agent",
+              `New contact form read in ${r.ms} ms: ${r.fields.filter((f) => f.required).length} required fields. Nothing typed into your CRM.`,
+            );
+            setNavigatorStatus("completed");
+          } else if (r.status === "signed_out") {
+            fail("signed_out", "Your CRM signed you out. Sign in once inside Amor to start a new client.");
+          } else if (r.status === "no_form") {
+            fail("no_form", "Amor couldn't find a New contact form in your CRM. Open your CRM and add the client there.");
+          } else {
+            fail("failed", `Couldn't read your CRM's New contact form: ${"message" in r ? r.message : r.status}`);
+          }
+        })
+        .catch((err) => fail("failed", `Couldn't read your CRM's New contact form: ${err instanceof Error ? err.message : String(err)}`));
+    },
+    [ensureNavigator, pushNavigatorLog, setNavigatorStatus],
+  );
+
+  useEffect(() => {
+    // Start once the name search also came back empty ("probably a new client").
+    const offStart = watchSession(
+      () => {
+        const snap = getDomain().crmLookup;
+        return `${snap?.lookupId ?? ""}|${snap?.status ?? ""}`;
+      },
+      () => {
+        const snap = getDomain().crmLookup;
+        const call = getDomain().call;
+        if (!snap || !call?.id || snap.callId !== call.id) return;
+        if (snap.status !== "not_found" || !snap.heardName) return;
+        const existing = getDomain().newClient;
+        if (existing && existing.callId === call.id) return;
+        startNewClient(call.id, snap.phone);
+      },
+    );
+    // Tick fields off as the customer says them.
+    const offHeard = watchSession(
+      () => {
+        const lines = getDomain().lines;
+        const last = lines[lines.length - 1];
+        const nc = getDomain().newClient;
+        return `${lines.length}|${last?.final ? 1 : 0}|${nc?.status ?? ""}|${nc?.fields.length ?? 0}`;
+      },
+      () => {
+        const nc = getDomain().newClient;
+        if (!nc || nc.status !== "collecting") return;
+        const next = applyHeard(nc, extractHeard(finalTurns(), nc.fields), callClock());
+        if (next !== nc) setDomain("newClient", next);
+      },
+    );
+    return () => {
+      offStart();
+      offHeard();
+    };
+  }, [startNewClient]);
+
+  function editNewClientField(key: string, value: string) {
+    const nc = getDomain().newClient;
+    if (!nc || nc.status !== "collecting") return;
+    setDomain("newClient", editDraftField(nc, key, value));
+  }
+
+  /** The broker pressed Save: the only moment Amor writes to the CRM. */
+  function saveNewClient() {
+    const agent = window.voiceeAgent;
+    const nc = getDomain().newClient;
+    if (!agent?.crmCreateContact || !nc || !canSave(nc)) return;
+    const name = draftName(nc) ?? "New client";
+    setDomain("newClient", { ...nc, status: "saving", message: null, fresh: [] });
+    setNavigatorStatus("running");
+    pushNavigatorLog("system", `You pressed Save. Creating ${name} in your CRM…`);
+    const failed = (message: string) => {
+      setDomain("newClient", (prev) => (prev && prev.callId === nc.callId ? { ...prev, status: "collecting", message } : prev));
+      pushNavigatorLog("system", message);
+      setNavigatorStatus("failed");
+    };
+    void agent
+      .crmCreateContact({ values: valuesForCrm(nc), name })
+      .then((r) => {
+        const cur = getDomain().newClient;
+        if (!cur || cur.callId !== nc.callId) return;
+        if (r.status === "created") {
+          const recordName = r.record.name || name;
+          setDomain("newClient", { ...cur, status: "saved", recordUrl: r.record.url, recordName, message: null });
+          setDomain("profile", {
+            contactId: r.record.url,
+            phoneNumber: formatUsPhone(nc.phone),
+            fullName: recordName,
+            relationshipStatus: "New client",
+            loadState: "known",
+            recordUrl: r.record.url,
+            notes: null,
+          });
+          pushNavigatorLog("agent", `Created ${recordName} in your CRM in ${r.ms} ms.`);
+          setNavigatorStatus("completed");
+        } else if (r.status === "rejected") {
+          failed(`Your CRM didn't accept it: ${r.errors.join(" · ")}`);
+        } else {
+          failed(r.message);
+        }
+      })
+      .catch((err) => failed(err instanceof Error ? err.message : String(err)));
+  }
+
   /** Show (or hide) the CRM live in the call screen, so the broker sees Amor search it. */
   function setCrmLive(on: boolean) {
     const agent = window.voiceeAgent;
@@ -2291,6 +2443,7 @@ export function useCompanionSession() {
     setDomain("txState", "off");
     setDomain("crmGather", null);
     setDomain("crmLookup", null);
+    setDomain("newClient", null);
     if (getDomain().crmLive) setCrmLive(false);
     callStartRef.current = null;
     answeredAtRef.current = null;
@@ -2798,6 +2951,8 @@ export function useCompanionSession() {
     navigateBrowser,
     openCrmRecord,
     pickCrmCandidate,
+    editNewClientField,
+    saveNewClient,
     setCrmLive,
     navigateLessons,
     navigateExecutor,
@@ -2923,6 +3078,8 @@ export function useCompanionSession() {
     navigateBrowser,
     openCrmRecord,
     pickCrmCandidate,
+    editNewClientField,
+    saveNewClient,
     setCrmLive,
     navigateLessons,
     navigateExecutor,

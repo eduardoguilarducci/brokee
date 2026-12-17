@@ -30,6 +30,8 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, �
 | `LiveInsightsStrip` | Topic chips from live insights |
 | `ListeningBar` | Listening / speaking indicator with waveform |
 | `CrmGatherPanel` | Thin horizontal CRM gather progress: status + track + icon steps |
+| `CrmLookupPanel` | Goal 1 caller lookup in the broker's CRM (status, host, icon steps); also shows the new-client steps (I-21) |
+| `NewClientPanel` | I-21 new-client checklist: the CRM's own required fields tick off (✓ / ○) as heard on the call, `heard 00:12` / `dialed` / `edited` source in mono, inline Edit, warning-tinted “Still missing” banner that turns success-tinted when complete, primary “Save to CRM” disabled until complete. Stands in for `CallContactCard` until the broker saves |
 | `LiveTranscript` | Live bubble lines + jump-to-live |
 | `CustomerProfileCard` | CRM-style profile (detailed / expandable) |
 | `RichMessage` | Markdown agent bubbles |

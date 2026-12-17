@@ -1,5 +1,7 @@
 import {
   Check,
+  ClipboardList,
+  PenLine,
   ExternalLink,
   FileSearch,
   LoaderCircle,
@@ -14,9 +16,13 @@ import {
 } from "lucide-react";
 import type { CrmLookupSnapshot } from "../crm/crmLookupState";
 import type { LookupStepId } from "../crm/lookupRunner";
+import { draftName, requiredFields, type NewClientDraft } from "../crm/newContact";
+import { formatUsPhone } from "../crm/phone";
 
 type Props = {
   lookup: CrmLookupSnapshot;
+  /** Caller not in the CRM: the new-client draft for this call (I-21). */
+  newClient?: NewClientDraft | null;
   onOpenCrm: () => void;
   onPickCandidate: (name: string) => void;
   /** The CRM is visible live in the call screen. */
@@ -60,7 +66,96 @@ function seconds(ms: number): string {
  * Goal 1: Navigator finding the caller in the broker's web CRM while the call
  * connects. Read only; the broker can open the CRM view at any time.
  */
-export function CrmLookupPanel({ lookup, onOpenCrm, onPickCandidate, live, onToggleLive }: Props) {
+type PlanStep = { label: string; state: "done" | "active" | "failed" | "pending"; icon: LucideIcon };
+
+/** Headline and steps while the caller becomes a new client in the CRM. */
+function newClientView(l: CrmLookupSnapshot, d: NewClientDraft): { headline: string; tone: "run" | "ok" | "warn"; steps: PlanStep[] } {
+  const name = draftName(d) ?? l.heardName ?? "the caller";
+  const found: PlanStep[] = [
+    { label: `Search ${formatUsPhone(l.phone)}`, state: "failed", icon: Search },
+    { label: `Search “${l.heardName ?? name}”`, state: "failed", icon: UserSearch },
+  ];
+  switch (d.status) {
+    case "reading_form":
+      return { headline: "Not found by phone or by name: probably a new client", tone: "run", steps: [...found, { label: "Read the CRM's New contact form", state: "active", icon: ClipboardList }] };
+    case "collecting":
+      return {
+        headline: `New client: your CRM's form needs ${requiredFields(d).length} fields`,
+        tone: "ok",
+        steps: [...found, { label: "Read the CRM's New contact form", state: "done", icon: ClipboardList }],
+      };
+    case "saving":
+      return {
+        headline: "Creating the contact in your CRM",
+        tone: "run",
+        steps: [
+          { label: "Fill the New contact form", state: "active", icon: PenLine },
+          { label: "Press Create contact", state: "pending", icon: Check },
+          { label: "Open the new record", state: "pending", icon: ExternalLink },
+        ],
+      };
+    case "saved":
+      return {
+        headline: `Created ${d.recordName ?? name} in your CRM`,
+        tone: "ok",
+        steps: [
+          { label: "Fill the New contact form", state: "done", icon: PenLine },
+          { label: "Press Create contact", state: "done", icon: Check },
+          { label: "Open the new record", state: "done", icon: ExternalLink },
+        ],
+      };
+    case "signed_out":
+      return { headline: "Your CRM signed you out", tone: "warn", steps: [...found, { label: "Read the CRM's New contact form", state: "failed", icon: ClipboardList }] };
+    case "no_form":
+    case "failed":
+    default:
+      return { headline: "Couldn't open your CRM's New contact form", tone: "warn", steps: [...found, { label: "Read the CRM's New contact form", state: "failed", icon: ClipboardList }] };
+  }
+}
+
+export function CrmLookupPanel({ lookup, newClient = null, onOpenCrm, onPickCandidate, live, onToggleLive }: Props) {
+  if (newClient) {
+    const v = newClientView(lookup, newClient);
+    return (
+      <section className="crm-progress crm-lookup no-drag" aria-label="CRM lookup" aria-live="polite">
+        <div className="crm-progress-head">
+          <span className={`crm-progress-status${v.tone === "ok" ? " is-ok" : v.tone === "warn" ? " is-warn" : ""}`} aria-hidden>
+            {v.tone === "run" ? <LoaderCircle size={12} className="crm-tool-spin" /> : v.tone === "ok" ? <Check size={12} /> : <X size={12} />}
+          </span>
+          <span className="crm-progress-headline">{v.headline}</span>
+        </div>
+        <div className="crm-progress-url meta" title={lookup.crmHost}>
+          {lookup.crmHost}
+        </div>
+        <ol className="crm-progress-steps">
+          {v.steps.map((step) => (
+            <li key={step.label} className={`crm-progress-step is-${step.state}`}>
+              <span className="crm-progress-step-icon" aria-hidden>
+                <step.icon size={11} />
+              </span>
+              <span className="crm-progress-step-label">{step.label}</span>
+            </li>
+          ))}
+        </ol>
+        {newClient.message && (newClient.status === "no_form" || newClient.status === "signed_out" || newClient.status === "failed") ? (
+          <p className="crm-lookup-message">{newClient.message}</p>
+        ) : null}
+        {newClient.status !== "reading_form" && newClient.status !== "saving" ? (
+          <div className="crm-lookup-actions">
+            <button type="button" className="btn" onClick={() => onToggleLive(!live)} aria-pressed={live}>
+              {live ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />}
+              {live ? "Hide CRM" : "Show CRM here"}
+            </button>
+            <button type="button" className="btn" onClick={onOpenCrm}>
+              {newClient.status === "signed_out" ? <LogIn size={12} aria-hidden /> : <ExternalLink size={12} aria-hidden />}
+              {newClient.status === "signed_out" ? "Sign in to your CRM" : newClient.status === "saved" ? "Open record" : "Open CRM"}
+            </button>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
   const running = lookup.status === "running";
   const ok = lookup.status === "found";
   const steps = lookup.steps.filter((s) => s.state !== "skipped" || running);

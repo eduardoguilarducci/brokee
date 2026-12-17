@@ -20,6 +20,7 @@ import { createSelectableStore, useSelectableStore } from "../state/selectableSt
 import type { ChatTurn } from "../state/chatTurns";
 import type { CrmGatherSnapshot } from "../state/crmScrapeSimulation";
 import type { CrmLookupSnapshot } from "../crm/crmLookupState";
+import type { NewClientDraft } from "../crm/newContact";
 import {
   createLessonsAgent,
   createNavigatorAgent,
@@ -62,6 +63,8 @@ export type DomainState = {
   crmGather: CrmGatherSnapshot | null;
   /** Live caller lookup in the broker's web CRM (Goal 1). */
   crmLookup: CrmLookupSnapshot | null;
+  /** Caller not in the CRM: draft of the new client, held in Amor until the broker saves (I-21). */
+  newClient: NewClientDraft | null;
   /** The CRM is shown live inside the call screen while Amor searches it. */
   crmLive: boolean;
   brokerQuoteNumber: string | null;
@@ -144,6 +147,7 @@ export const domainStore = createSelectableStore<DomainState>({
   profile: null,
   crmGather: null,
   crmLookup: null,
+  newClient: null,
   crmLive: false,
   brokerQuoteNumber: null,
   bots: [],

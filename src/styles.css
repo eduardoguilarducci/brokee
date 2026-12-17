@@ -2102,6 +2102,200 @@ input, textarea, .chat, .agent-log, .bubble {
   gap: var(--wi-space-1);
 }
 
+/* I-21 New client draft: silent checklist of the CRM's own required fields */
+.new-client {
+  margin: var(--wi-space-2) 14px 0;
+  padding: 10px var(--wi-space-3);
+  border-radius: var(--card-radius);
+  border: var(--wi-border-width) solid var(--border-default);
+  background: var(--bg-elevated);
+  box-shadow: var(--card-shadow);
+  flex-shrink: 0;
+  animation: wi-fadein 220ms var(--wi-ease-out);
+}
+
+.new-client-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wi-space-2);
+  min-width: 0;
+}
+
+.new-client-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wi-text-card-title);
+  font-weight: var(--wi-weight-bold);
+  color: var(--text-primary);
+}
+
+.new-client-src {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: var(--wi-weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--action-primary);
+  background: var(--action-primary-muted);
+  padding: 1px 6px;
+  border-radius: var(--wi-radius-pill);
+}
+
+.new-client-count {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--wi-text-caption);
+  color: var(--text-secondary);
+}
+
+.new-client-note {
+  margin: 6px 0 0;
+  font-size: var(--wi-text-caption);
+  line-height: var(--wi-leading-body);
+  color: var(--text-secondary);
+}
+
+.new-client-list {
+  list-style: none;
+  margin: var(--wi-space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.new-client-row {
+  display: grid;
+  grid-template-columns: 16px 108px minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 2px;
+  border-top: var(--wi-border-width) dashed var(--border-default);
+  border-radius: 4px;
+  font-size: var(--wi-text-caption);
+}
+
+.new-client-mark::before {
+  content: "○";
+  color: var(--text-secondary);
+}
+
+.new-client-row.is-ok .new-client-mark::before {
+  content: "✓";
+  color: var(--color-success);
+  font-weight: var(--wi-weight-bold);
+}
+
+.new-client-label {
+  color: var(--text-secondary);
+}
+
+.new-client-label i {
+  font-style: normal;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-left: var(--wi-space-1);
+}
+
+.new-client-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.new-client-row.is-ok .new-client-value {
+  font-weight: var(--wi-weight-semibold);
+  color: var(--text-primary);
+}
+
+.new-client-input {
+  min-width: 0;
+  height: 22px;
+  padding: 0 var(--wi-space-1);
+  border: var(--wi-border-width) solid var(--input-border-focus);
+  border-radius: 4px;
+  background: var(--input-bg);
+  color: var(--input-fg);
+  font: inherit;
+  font-weight: var(--wi-weight-semibold);
+  box-shadow: var(--input-focus-shadow);
+}
+
+.new-client-edit {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: var(--wi-text-caption);
+  font-weight: var(--wi-weight-semibold);
+  color: var(--action-primary);
+  cursor: pointer;
+}
+
+.new-client-edit:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.new-client-at {
+  font-family: var(--wi-font-mono);
+  font-size: var(--wi-text-metadata);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.new-client-row.is-fresh {
+  animation: new-client-heard 1.6s var(--wi-ease-standard);
+}
+
+@keyframes new-client-heard {
+  from {
+    background: var(--color-success-bg);
+  }
+}
+
+.new-client-missing {
+  margin-top: var(--wi-space-2);
+  padding: 6px 10px;
+  border-radius: var(--wi-radius-control);
+  background: var(--color-warning-bg);
+  color: var(--text-primary);
+  font-size: var(--wi-text-caption);
+}
+
+.new-client-missing.is-done {
+  background: var(--color-success-bg);
+}
+
+.new-client-error {
+  margin: var(--wi-space-2) 0 0;
+  font-size: var(--wi-text-caption);
+  color: var(--color-danger);
+}
+
+.new-client-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.new-client-hint {
+  font-size: var(--wi-text-caption);
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-client,
+  .new-client-row.is-fresh {
+    animation: none;
+  }
+}
+
 .workspace-main {
   display: flex;
   flex: 1;

@@ -9,8 +9,10 @@
  *
  * Nothing here is specific to one CRM. Search boxes, results and record fields
  * are found by role, label, placeholder and layout patterns common to web apps.
- * Read only: the agent types into search boxes and clicks results, never
- * Save / Submit / Delete.
+ * Lookups are read only: the agent types into search boxes and clicks results.
+ * The only write is a new contact (I-21): `newContact` / `readForm` open and
+ * read the CRM's own New contact form, and `fillForm` + `submitForm` run only
+ * after the broker pressed Save in Amor. The agent never deletes anything.
  */
 
 export type PageCommand =
@@ -32,7 +34,32 @@ export type PageCommand =
   | { op: "open"; ref: string }
   | { op: "record" }
   | { op: "nav" }
-  | { op: "clickNav"; ref: string };
+  | { op: "clickNav"; ref: string }
+  /** Click the CRM's "New contact" / "Add client" button. */
+  | { op: "newContact" }
+  /** Read the biggest form on the page (or open dialog): its fields and what is required. */
+  | { op: "readForm" }
+  | { op: "fillForm"; values: Array<{ selector: string; value: string; kind: string }> }
+  /** Press the form's Create / Save button (only after the broker pressed Save in Amor). */
+  | { op: "submitForm" };
+
+export type PageFormField = {
+  selector: string;
+  label: string;
+  required: boolean;
+  kind: "text" | "email" | "tel" | "date" | "number" | "select" | "textarea";
+  options: string[];
+  value: string;
+};
+
+export type PageForm = {
+  url: string;
+  found: boolean;
+  fields: PageFormField[];
+  submitText: string | null;
+  /** Validation messages showing on the form (after a rejected submit). */
+  errors: string[];
+};
 
 export type PageSearchInput = { selector: string; label: string; score: number };
 
@@ -305,6 +332,97 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
     }
   };
 
+
+  // ——— forms (new contact) ———
+  const FILLABLE =
+    'input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input[type="date"],input[type="number"],select,textarea';
+  const labelFor = (el: Element): string => {
+    const he = el as HTMLInputElement;
+    const own = (s: string | null | undefined) => (s || "").replace(/\s+/g, " ").trim();
+    if (he.id) {
+      const l = document.querySelector(`label[for="${CSS.escape(he.id)}"]`);
+      if (l && own(text(l))) return own(text(l));
+    }
+    const wrap = el.closest("label");
+    if (wrap) {
+      const clone = wrap.cloneNode(true) as Element;
+      clone.querySelectorAll("input,select,textarea,option").forEach((x) => x.remove());
+      if (own(clone.textContent)) return own(clone.textContent);
+    }
+    const by = el.getAttribute("aria-labelledby");
+    if (by) {
+      const t = by.split(/\s+/).map((id) => text(document.getElementById(id))).join(" ");
+      if (own(t)) return own(t);
+    }
+    if (own(el.getAttribute("aria-label"))) return own(el.getAttribute("aria-label"));
+    // A short text right before the control in the same field wrapper.
+    let prev: Element | null = el.previousElementSibling;
+    while (prev && !text(prev)) prev = prev.previousElementSibling;
+    if (prev && text(prev).length <= 40) return text(prev);
+    const parentPrev = el.parentElement?.previousElementSibling;
+    if (parentPrev && text(parentPrev).length <= 40 && !parentPrev.querySelector(FILLABLE)) return text(parentPrev);
+    return own(el.getAttribute("placeholder")) || own(el.getAttribute("name")) || "";
+  };
+  const fieldsIn = (root: Element): Array<{ el: HTMLElement; info: PageFormField }> => {
+    const out: Array<{ el: HTMLElement; info: PageFormField }> = [];
+    for (const el of Array.from(root.querySelectorAll<HTMLElement>(FILLABLE))) {
+      const ctl = el as HTMLInputElement;
+      if (!visible(el) || ctl.disabled || ctl.readOnly) continue;
+      if (el.closest('[role="search"]') || ctl.type === "search") continue;
+      const raw = labelFor(el);
+      const label = raw.replace(/\s*[*:]+\s*$/, "").replace(/\s*\(required\)\s*$/i, "").trim();
+      if (!label || label.length > 60) continue;
+      const required =
+        ctl.required || el.getAttribute("aria-required") === "true" || /\*\s*:?\s*$|\(required\)/i.test(raw);
+      const tag = el.tagName.toLowerCase();
+      const kind = (tag === "select" ? "select" : tag === "textarea" ? "textarea" : ["email", "tel", "date", "number"].includes(ctl.type) ? ctl.type : "text") as PageFormField["kind"];
+      const options =
+        tag === "select"
+          ? Array.from((el as HTMLSelectElement).options)
+              .filter((o) => o.value !== "" && !/^(select|choose|--|—)/i.test(o.text.trim()))
+              .map((o) => o.text.trim())
+          : [];
+      out.push({ el, info: { selector: cssPath(el), label, required, kind, options, value: kind === "select" ? ((el as HTMLSelectElement).selectedOptions[0]?.value ? (el as HTMLSelectElement).selectedOptions[0].text : "") : ctl.value } });
+    }
+    return out;
+  };
+  const formRoot = (): Element | null => {
+    const roots = Array.from(document.querySelectorAll('[role="dialog"],dialog[open],form')).filter(visible);
+    let best: Element | null = null;
+    let bestN = 1;
+    for (const r of roots) {
+      const n = fieldsIn(r).length;
+      if (n > bestN) {
+        best = r;
+        bestN = n;
+      }
+    }
+    return best;
+  };
+  const submitIn = (root: Element): Element | null => {
+    const btns = Array.from(root.querySelectorAll('button,[role="button"],input[type="submit"]')).filter(visible);
+    const label = (b: Element) => text(b) || (b as HTMLInputElement).value || b.getAttribute("aria-label") || "";
+    return (
+      btns.find((b) => /^(create|save|add|submit)\b/i.test(label(b)) && !/cancel|close|delete/i.test(label(b))) ||
+      btns.find((b) => (b as HTMLButtonElement).type === "submit") ||
+      null
+    );
+  };
+  const formErrors = (root: Element): string[] => {
+    const out = new Set<string>();
+    // Messages often sit just outside the <form> (a banner above it, a toast).
+    const scope = root.closest("main,[role='main'],[role='dialog'],dialog") || document.body;
+    scope.querySelectorAll('[role="alert"],[aria-live="assertive"],.error,.errors,[class*="error" i],[class*="invalid" i]').forEach((e) => {
+      const t = text(e);
+      if (visible(e) && t && t.length < 160) out.add(t);
+    });
+    for (const { el, info } of fieldsIn(root)) {
+      const c = el as HTMLInputElement;
+      if (el.getAttribute("aria-invalid") === "true" || (c.validity && !c.validity.valid)) out.add(`${info.label}: ${c.validationMessage || "invalid"}`);
+    }
+    return Array.from(out).slice(0, 8);
+  };
+
   const clickLikeAPerson = (el: Element) => {
     (el as HTMLElement).scrollIntoView?.({ block: "center" });
     const r = (el as HTMLElement).getBoundingClientRect();
@@ -475,6 +593,75 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
           .slice(0, 8)
           .map((el) => ({ ref: remember(el), text: text(el), href: (el as HTMLAnchorElement).href || null }));
         return links satisfies PageNavLink[];
+      }
+
+      case "newContact": {
+        const re = /^\+?\s*(new|add|create)\b.{0,20}\b(contact|client|customer|insured|person|people|lead|account|household)s?\b|^\+\s*(new|add)$/i;
+        const els = Array.from(document.querySelectorAll("a[href],button,[role='button'],[role='link'],[role='menuitem']"))
+          .filter((el) => visible(el))
+          .map((el) => ({ el, t: text(el) || el.getAttribute("aria-label") || el.getAttribute("title") || "" }))
+          .filter((x) => x.t.length <= 40 && re.test(x.t.trim()))
+          .sort((a, b) => a.t.length - b.t.length);
+        const hit = els[0];
+        if (!hit) return { ok: false };
+        setTimeout(() => clickLikeAPerson(hit.el), 0);
+        return { ok: true, text: hit.t };
+      }
+
+      case "readForm": {
+        await settle({ maxMs: 1500, quietMs: 200 });
+        const root = formRoot();
+        if (!root) return { url: location.href, found: false, fields: [], submitText: null, errors: [] } satisfies PageForm;
+        const submit = submitIn(root);
+        return {
+          url: location.href,
+          found: true,
+          fields: fieldsIn(root).map((x) => x.info),
+          submitText: submit ? text(submit) || (submit as HTMLInputElement).value || null : null,
+          errors: formErrors(root),
+        } satisfies PageForm;
+      }
+
+      case "fillForm": {
+        const results: Array<{ selector: string; ok: boolean; value: string }> = [];
+        for (const v of cmd.values) {
+          let el: HTMLElement | null = null;
+          try {
+            el = document.querySelector<HTMLElement>(v.selector);
+          } catch {}
+          if (!el) {
+            results.push({ selector: v.selector, ok: false, value: "" });
+            continue;
+          }
+          if (el.tagName === "SELECT") {
+            const sel = el as HTMLSelectElement;
+            const want = v.value.trim().toLowerCase();
+            const opt = Array.from(sel.options).find((o) => o.text.trim().toLowerCase() === want || o.value.toLowerCase() === want);
+            if (!opt) {
+              results.push({ selector: v.selector, ok: false, value: "" });
+              continue;
+            }
+            const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+            desc && desc.set ? desc.set.call(sel, opt.value) : (sel.value = opt.value);
+            sel.dispatchEvent(new Event("input", { bubbles: true }));
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+            results.push({ selector: v.selector, ok: sel.value === opt.value, value: opt.text });
+          } else {
+            typeInto(el as HTMLInputElement, v.value);
+            (el as HTMLElement).blur?.();
+            el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+            results.push({ selector: v.selector, ok: (el as HTMLInputElement).value === v.value, value: (el as HTMLInputElement).value });
+          }
+        }
+        return results;
+      }
+
+      case "submitForm": {
+        const root = formRoot();
+        const btn = root ? submitIn(root) : null;
+        if (!btn) return { ok: false };
+        setTimeout(() => clickLikeAPerson(btn), 0);
+        return { ok: true, text: text(btn) };
       }
 
       case "clickNav": {
