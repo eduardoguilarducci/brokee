@@ -1,6 +1,7 @@
 import {
   decideMatch,
   heardCustomerName,
+  joinSpelledLetters,
   nameSearchVariants,
   looseNameQueries,
   splitFullName,
@@ -157,3 +158,31 @@ assert(normalizeCrmUrl("not a url") === null, "rejects junk");
   assert(t("RX", "It's Michael Okafor.")?.firstName === "Michael", "customer intro");
 }
 console.log("callerMatch.test.ts OK");
+
+{
+  // Eduardo's call, 2026-12-17: Stephanie Guerra was never heard; Jorge Medina was.
+  const call = [
+    "Ok. Can you confirm your last name for me? Is it Stephanie",
+    "first name and Gajah, last name?",
+    "Yeah. G u e r r a.",
+    "Ok. Stephanie Guerra.",
+    "Ok. Sounds good, Stephanie.",
+    "So",
+  ];
+  const n = heardCustomerName(call.map((text) => ({ direction: "TX", text })));
+  assert(n?.firstName === "Stephanie" && n.lastName === "Guerra", `Stephanie Guerra: ${JSON.stringify(n)}`);
+  const t = (text: string) => heardCustomerName([{ direction: "TX", text }]);
+  const ok = t("Ok. Stephanie Guerra.");
+  assert(ok?.firstName === "Stephanie" && ok.lastName === "Guerra", `name after "Ok.": ${JSON.stringify(ok)}`);
+  const spelled = heardCustomerName([
+    { direction: "TX", text: "Is it Stephanie? And your last name?" },
+    { direction: "TX", text: "Yeah. G u e r r a." },
+  ]);
+  assert(spelled?.firstName === "Stephanie" && spelled.lastName === "Guerra", `spelled surname: ${JSON.stringify(spelled)}`);
+  const are = t("Ok. Are you Jorge Medina?");
+  assert(are?.firstName === "Jorge" && are.lastName === "Medina", `"are you": ${JSON.stringify(are)}`);
+  assert(joinSpelledLetters("G-U-E-R-R-A") === "Guerra", "dashes");
+  assert(joinSpelledLetters("It's G. U. E. R. R. A.") === "It's Guerra", "dots");
+  assert(t("Ok. Sounds good.") === null, "short reply is not a name");
+  assert(t("Is it okay?") === null, "is it + ordinary word");
+}

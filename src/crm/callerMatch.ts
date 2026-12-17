@@ -283,6 +283,25 @@ function cleanName(raw: string): { firstName?: string; lastName?: string } | nul
  * "this is Maria" (customer), "am I speaking with Maria Lopez?", "is this
  * Mr. Brennan?" (broker). Returns the most complete name heard, latest wins on ties.
  */
+/**
+ * Join a spelled-out word back together: "G u e r r a", "G-U-E-R-R-A", "G. U. E. R. R. A."
+ * become "Guerra". Needs at least three letters so "I a…" style noise is left alone.
+ */
+export function joinSpelledLetters(text: string): string {
+  return text.replace(/(?<![\w'])[A-Za-z](?:(?:\.?\s+|\.|-)[A-Za-z]){2,}\b\.?/g, (run) => {
+    const letters = run.replace(/[^A-Za-z]/g, "");
+    return letters[0].toUpperCase() + letters.slice(1).toLowerCase();
+  });
+}
+
+/** Does this turn contain a spelled-out word? Returns it joined, or null. */
+function spelledWord(text: string): string | null {
+  const m = text.match(/(?<![\w'])[A-Za-z](?:(?:\.?\s+|\.|-)[A-Za-z]){2,}\b/);
+  if (!m) return null;
+  const letters = m[0].replace(/[^A-Za-z]/g, "");
+  return letters[0].toUpperCase() + letters.slice(1).toLowerCase();
+}
+
 export function heardCustomerName(turns: TranscriptTurn[]): { firstName?: string; lastName?: string } | null {
   let best: { firstName?: string; lastName?: string } | null = null;
   const consider = (n: { firstName?: string; lastName?: string } | null) => {
@@ -291,9 +310,22 @@ export function heardCustomerName(turns: TranscriptTurn[]): { firstName?: string
     const bestSize = best ? (best.firstName ? 1 : 0) + (best.lastName ? 1 : 0) : 0;
     if (size >= bestSize) best = { ...best, ...n };
   };
+  let askedFor: "first" | "last" | null = null;
   for (const turn of turns) {
-    const text = turn.text || "";
+    const raw = turn.text || "";
     const broker = turn.direction === "TX";
+    // A spelled name ("G u e r r a") answers the last name or first name just asked about;
+    // with no question, it completes the half of the name still missing.
+    const spelled = spelledWord(raw);
+    if (spelled && !NOT_NAMES.has(spelled.toLowerCase())) {
+      const current = best as { firstName?: string; lastName?: string } | null;
+      if (askedFor === "first") consider({ firstName: spelled });
+      else if (askedFor === "last" || (current?.firstName && !current.lastName)) consider({ lastName: spelled });
+    }
+    if (/\b(?:last name|surname|family name)\b/i.test(raw)) askedFor = "last";
+    else if (/\bfirst name\b/i.test(raw)) askedFor = "first";
+    else if (!spelled) askedFor = null;
+    const text = joinSpelledLetters(raw);
     // "It's Michael Okafor", "My name is…": usually the customer, but the same words can
     // land on the broker's side of the transcript (shared mic, a broker repeating it).
     // There only a full name counts, and never "This is Sam from Oak Street Insurance".
@@ -307,14 +339,16 @@ export function heardCustomerName(turns: TranscriptTurn[]): { firstName?: string
     for (const m of text.matchAll(new RegExp(`\\b[Ll]ast name is\\s+(${NAME_WORD})`, "g"))) {
       consider({ lastName: m[1] });
     }
-    // A turn that is only a name: "Michael Okafor."
-    const bare = text.trim().match(new RegExp(`^(${NAME_WORD}\\s+${NAME_WORD}(?:\\s+${NAME_WORD})?)[.!]?$`));
-    if (bare && !bare[1].split(/\s+/).some((w) => NOT_BARE.has(w.toLowerCase()) || NOT_NAMES.has(w.toLowerCase()))) {
-      consider(cleanName(bare[1]));
+    // A sentence that is only a name: "Michael Okafor.", "Ok. Stephanie Guerra."
+    for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+      const bare = sentence.trim().match(new RegExp(`^(${NAME_WORD}\\s+${NAME_WORD}(?:\\s+${NAME_WORD})?)[.!]?$`));
+      if (bare && !bare[1].split(/\s+/).some((w) => NOT_BARE.has(w.toLowerCase()) || NOT_NAMES.has(w.toLowerCase()))) {
+        consider(cleanName(bare[1]));
+      }
     }
     if (broker) {
       for (const m of text.matchAll(
-        new RegExp(`\\b(?:speaking (?:with|to)|[Ii]s this|talking (?:with|to)|[Hh]i|[Hh]ello|[Gg]ood (?:morning|afternoon|evening))\\s*,?\\s+(${NAME_WORD}(?:\\s+${NAME_WORD})?)`, "g"),
+        new RegExp(`\\b(?:speaking (?:with|to)|[Ii]s this|[Ii]s it|[Ii]s that|[Aa]re you|talking (?:with|to)|[Hh]i|[Hh]ello|[Gg]ood (?:morning|afternoon|evening))\\s*,?\\s+(${NAME_WORD}(?:\\s+${NAME_WORD})?)`, "g"),
       )) {
         consider(cleanName(m[1]));
       }
