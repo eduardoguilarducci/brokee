@@ -24,6 +24,8 @@ A note on evidence. VISION.md found no customer evidence in the repository: no i
 
 Pillars 1 to 4 are what Amor does for the broker. Pillar 5 is how we decide what to build next, and it gates investment in the other four.
 
+These pillars say *why* we build something. Where the work lives in the app (Account & Setup, Communications, Navigator, Brain, Trust) is set out in [PRODUCT_AREAS.md](./PRODUCT_AREAS.md). Every roadmap item has one pillar and one product area.
+
 ---
 
 ## Pillar 1 — Win the live call
