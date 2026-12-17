@@ -101,7 +101,7 @@ export type LookupRequest = {
   onStep?: (steps: LookupStep[]) => void;
   /** Stop early (call ended, a newer lookup started). */
   isCancelled?: () => boolean;
-  /** The broker can see the CRM: type visibly and highlight what Amor clicks (a little slower). */
+  /** The broker can see the CRM: highlight the search box and the result Amor opens (no added delay). */
   watch?: () => boolean;
 };
 
@@ -180,16 +180,9 @@ export async function findCallerInCrm(driver: PageDriver, req: LookupRequest): P
     return { ...outcome, steps, totalMs: Date.now() - t0, recipe, query };
   };
   const cancelled = () => Boolean(req.isCancelled?.()) || Date.now() > deadline;
-  let firstVisibleSearch = true;
   const run = async <T>(cmd: PageCommand) => {
-    if ((cmd.op === "search" || cmd.op === "open") && req.watch?.()) {
-      if (cmd.op === "search" && firstVisibleSearch) {
-        // The live view is just appearing on screen: give the broker a beat to see the search start.
-        firstVisibleSearch = false;
-        await new Promise((r) => setTimeout(r, 400));
-      }
-      cmd = { ...cmd, visible: true };
-    }
+    // Watching adds no delay: Amor only rings the box and the result it uses.
+    if ((cmd.op === "search" || cmd.op === "open") && req.watch?.()) cmd = { ...cmd, visible: true };
     return (await driver.run(cmd)) as T;
   };
 

@@ -284,6 +284,9 @@ export function useCompanionSession() {
   const browserWarmedCallIdRef = useRef<string | null>(null);
   /** Goal 1 CRM lookup: one automatic lookup per call, then name-driven retries. */
   const crmLookupCallIdRef = useRef<string | null>(null);
+  /** A lookup started at Call press runs under "dial:<digits>" until the call has its id. */
+  const crmCallAliasRef = useRef<Map<string, string>>(new Map());
+  const crmDialLookupRef = useRef<((phone: string) => void) | null>(null);
   const crmLookupGenRef = useRef(0);
   const crmNamesTriedRef = useRef<Set<string>>(new Set());
   const crmUrlRef = useRef<string>(DEFAULT_CRM_URL);
@@ -753,6 +756,8 @@ export function useCompanionSession() {
             if (!hit?.phone) throw new Error(`No contact matched “${to}”.`);
             to = hit.phone;
             const named = hit.name ? `${hit.name} (${to})` : to;
+            // The number is known: search the CRM now, in parallel with the dial.
+            crmDialLookupRef.current?.(to);
             const started = await clientRef.current.dial(to, {
               enableTranscription: true,
               transcriptionConsent: true,
@@ -779,6 +784,8 @@ export function useCompanionSession() {
             finishLocal(`Calling ${named}…`);
             return true;
           }
+          // The number is known: search the CRM now, in parallel with the dial.
+          crmDialLookupRef.current?.(to);
           const started = await clientRef.current.dial(to, {
             enableTranscription: true,
             transcriptionConsent: true,
@@ -866,6 +873,13 @@ export function useCompanionSession() {
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          // The dial failed: stop the CRM search that started with it.
+          const pending = crmLookupCallIdRef.current;
+          if (pending?.startsWith("dial:")) {
+            crmLookupCallIdRef.current = null;
+            void window.voiceeAgent?.crmCancel?.().catch(() => undefined);
+            setDomain("crmLookup", (prev) => (prev && prev.callId === pending ? null : prev));
+          }
           setDomain("error", msg);
           setDomain("agentState", "error");
           pushChat("agent", msg, "main");
@@ -1779,16 +1793,30 @@ export function useCompanionSession() {
   }, []);
 
   const runCrmLookup = useCallback(
-    (reason: "connect" | "name" | "pick", name?: { firstName?: string; lastName?: string } | null) => {
+    (
+      reason: "connect" | "name" | "pick",
+      name?: { firstName?: string; lastName?: string } | null,
+      dialed?: { callKey: string; phone: string },
+    ) => {
       const agent = window.voiceeAgent;
       const call = getDomain().call;
-      if (!agent?.crmLookup || !call?.id) return;
-      const phone =
-        (call.direction || "OUTBOUND") === "INBOUND"
-          ? call.callerId || call.destination
-          : call.destination || call.callerId;
+      if (!agent?.crmLookup) return;
+      if (!dialed && !call?.id) return;
+      const phone = dialed
+        ? dialed.phone
+        : (call!.direction || "OUTBOUND") === "INBOUND"
+          ? call!.callerId || call!.destination
+          : call!.destination || call!.callerId;
       if (!phone) return;
-      const callId = call.id;
+      const callId = dialed ? dialed.callKey : call!.id;
+      /** Still this call? A lookup started at dial is renamed to the call's id once it exists. */
+      const stillThisCall = () => {
+        const live = crmCallAliasRef.current.get(callId) ?? callId;
+        const domain = getDomain();
+        return (
+          domain.call?.id === live || domain.terminalCall?.id === live || crmLookupCallIdRef.current === live
+        );
+      };
       const gen = ++crmLookupGenRef.current;
       const lookupId = `${callId}:${gen}`;
       const heard = name ? [name.firstName, name.lastName].filter(Boolean).join(" ") || null : null;
@@ -1811,7 +1839,7 @@ export function useCompanionSession() {
         "system",
         heard
           ? `Finding ${heard} (${phone}) in your CRM…`
-          : `Call connected. Finding ${phone} in your CRM…`,
+          : `Finding ${phone} in your CRM while the call starts…`,
       );
       void agent
         .crmLookup({
@@ -1822,8 +1850,7 @@ export function useCompanionSession() {
         })
         .then((reply) => {
           if (crmLookupGenRef.current !== gen) return;
-          const domain = getDomain();
-          if (domain.call?.id !== callId && domain.terminalCall?.id !== callId) return;
+          if (!stillThisCall()) return;
           setDomain("crmLookup", (prev) =>
             prev && prev.lookupId === lookupId ? snapshotFromResult(prev, reply) : prev,
           );
@@ -1832,6 +1859,14 @@ export function useCompanionSession() {
             setDomain("profile", profileFromResult(phone, reply));
           }
           pushNavigatorLog("agent", timingLine(reply));
+          if (reply.status === "found") {
+            const nc = getDomain().newClient;
+            const live = crmCallAliasRef.current.get(callId) ?? callId;
+            if (nc && (nc.callId === live || nc.callId === callId) && (nc.status === "reading_form" || nc.status === "collecting")) {
+              setDomain("newClient", null);
+              pushNavigatorLog("system", "Found in your CRM after all, so the new client draft was dropped.");
+            }
+          }
           setNavigatorStatus(reply.status === "found" ? "completed" : reply.status === "error" ? "failed" : "idle");
         })
         .catch((err) => {
@@ -1849,6 +1884,18 @@ export function useCompanionSession() {
     },
     [ensureNavigator, pushNavigatorLog, setNavigatorStatus],
   );
+
+  // Call pressed: the number is known, so the CRM search starts before the dial returns.
+  crmDialLookupRef.current = (phone: string) => {
+    const digits = phone.replace(/\D/g, "");
+    if (!digits) return;
+    const callKey = `dial:${digits}:${Date.now()}`;
+    if (crmLookupCallIdRef.current) void window.voiceeAgent?.crmCancel?.().catch(() => undefined);
+    crmLookupCallIdRef.current = callKey;
+    crmNamesTriedRef.current = new Set();
+    setDomain("newClient", null);
+    runCrmLookup("connect", null, { callKey, phone });
+  };
 
   useEffect(() => {
     const agent = window.voiceeAgent;
@@ -1878,17 +1925,32 @@ export function useCompanionSession() {
       },
       () => {
         const call = getDomain().call;
-        if (!getDomain().callActive || !call?.id) {
-          if (crmLookupCallIdRef.current) void agent.crmCancel().catch(() => undefined);
+        const pending = crmLookupCallIdRef.current;
+        const live = !!call?.id && !["TERMINATED", "FAILED"].includes(call.state);
+        if (!live || !call?.id) {
+          // A lookup started at Call press waits for the call to appear; the dial path cancels it on failure.
+          if (pending?.startsWith("dial:")) return;
+          if (pending) void agent.crmCancel().catch(() => undefined);
           crmLookupCallIdRef.current = null;
           return;
         }
-        if (call.state !== "ESTABLISHED" || crmLookupCallIdRef.current === call.id) return;
+        if (pending === call.id) return;
+        if (pending?.startsWith("dial:")) {
+          const number = (call.destination || call.callerId || "").replace(/\D/g, "");
+          const dialed = pending.split(":")[1] ?? "";
+          if (number && dialed && (number.endsWith(dialed.slice(-10)) || dialed.endsWith(number.slice(-10)))) {
+            // Same call: carry the running (or finished) lookup over to the call's id.
+            crmCallAliasRef.current.set(pending, call.id);
+            crmLookupCallIdRef.current = call.id;
+            setDomain("crmLookup", (prev) => (prev && prev.callId === pending ? { ...prev, callId: call.id } : prev));
+            setDomain("newClient", (prev) => (prev && prev.callId === pending ? { ...prev, callId: call.id } : prev));
+            return;
+          }
+        }
+        // Incoming (or not started from Amor): search as soon as the call appears, ringing included.
         crmLookupCallIdRef.current = call.id;
         crmNamesTriedRef.current = new Set();
-        // A beat after connect so media attach goes first; the CRM view is already warm.
-        const timer = setTimeout(() => runCrmLookup("connect", null), 250);
-        return () => clearTimeout(timer);
+        runCrmLookup("connect", null);
       },
     );
 
@@ -1998,13 +2060,15 @@ export function useCompanionSession() {
     const offStart = watchSession(
       () => {
         const snap = getDomain().crmLookup;
-        return `${snap?.lookupId ?? ""}|${snap?.status ?? ""}`;
+        return `${snap?.lookupId ?? ""}|${snap?.status ?? ""}|${snap?.callId ?? ""}|${getDomain().call?.id ?? ""}`;
       },
       () => {
         const snap = getDomain().crmLookup;
         const call = getDomain().call;
         if (!snap || !call?.id || snap.callId !== call.id) return;
-        if (snap.status !== "not_found" || !snap.heardName) return;
+        // Not found by phone: show the checklist right away. Names heard later still
+        // re-check the CRM, and a match drops the draft.
+        if (snap.status !== "not_found") return;
         const existing = getDomain().newClient;
         if (existing && existing.callId === call.id) return;
         startNewClient(call.id, snap.phone);

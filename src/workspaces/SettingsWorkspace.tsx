@@ -139,9 +139,9 @@ export function SettingsWorkspace({
         <section className="settings-section" aria-label="CRM">
           <h2 className="home-section-title">CRM</h2>
           <p className="sub settings-note">
-            When a call connects, Amor finds the customer in your CRM by phone number or by the
+            When you press Call (or a call rings in), Amor finds the customer in your CRM by phone number or by the
             name heard on the call, and opens their record. Any web CRM works. Amor only reads
-            it: it never saves, submits or deletes anything there.
+            it, and changes nothing there unless you press Save on a new client.
           </p>
           {!crm ? (
             <p className="sub">Loading CRM settings…</p>
