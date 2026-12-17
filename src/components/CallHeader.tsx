@@ -1,73 +1,64 @@
-import { Badge } from "./ui";
+import type { ReactNode } from "react";
+import { formatUsPhone, phoneDigits } from "../crm/phone";
 
 type Props = {
   remoteNumber: string;
   customerName?: string | null;
-  direction?: string;
   state: string;
-  contextLabel?: string | null;
+  durationLabel: ReactNode;
   muted?: boolean;
-  ptt?: boolean;
-  txState?: string;
-  agentReply?: string;
+  onHold?: boolean;
 };
 
-export function CallHeader({
-  remoteNumber,
-  customerName,
-  direction = "OUTBOUND",
-  state,
-  contextLabel,
-  muted,
-  ptt,
-  txState,
-  agentReply,
-}: Props) {
-  const connected = state === "ESTABLISHED";
-  const context =
-    contextLabel ||
-    (connected ? "On a call" : state.replace(/_/g, " ").toLowerCase());
+function initials(name?: string | null): string {
+  if (!name?.trim()) return "?";
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+}
 
+/** "+1 (512) 555-0142" for US numbers, as the prototype shows them; anything else as dialed. */
+export function displayPhone(raw: string): string {
+  const d = phoneDigits(raw);
+  const us = d.length === 11 && d.startsWith("1");
+  if (us || (d.length === 10 && !raw.trim().startsWith("+"))) return `+1 ${formatUsPhone(d)}`;
+  return raw;
+}
+
+function stateLabel(state: string): { text: string; tone: "ring" | "live" | "end" } {
+  if (state === "ESTABLISHED") return { text: "Connected", tone: "live" };
+  if (["TERMINATED", "FAILED", "TERMINATING"].includes(state)) return { text: "Ended", tone: "end" };
+  return { text: "Ringing", tone: "ring" };
+}
+
+/**
+ * Who is on the call, as in the Goal 1 prototype: initials (or "?" until the
+ * CRM names them), name, number, and the call state with its clock.
+ */
+export function CallHeader({ remoteNumber, customerName, state, durationLabel, muted, onHold }: Props) {
+  const s = stateLabel(state);
+  const extra = s.tone === "live" ? [muted ? "muted" : null, onHold ? "on hold" : null].filter(Boolean).join(" · ") : "";
   return (
-    <header className="call-header call-status-header no-drag">
-      <div className="call-status-leading">
-        <span
-          className={`call-status-dot${connected ? " live" : ""}`}
-          aria-hidden
-        />
-        <div className="call-status-copy">
-          <div className="call-status-title">
-            {context}
-            {customerName ? (
-              <span className="call-status-sep"> · </span>
-            ) : null}
-            {customerName ? (
-              <span className="call-status-customer">{customerName}</span>
-            ) : null}
-          </div>
-          <div className="meta call-status-meta">
-            {direction} · {state}
-            {muted ? " · muted" : ""}
-            {ptt ? " · hold" : ""}
-            {!customerName && remoteNumber ? ` · ${remoteNumber}` : ""}
-          </div>
+    <header className="call-card no-drag" aria-label="Call">
+      <div className={`call-card-avatar${customerName ? " is-found" : ""}`} aria-hidden>
+        {initials(customerName)}
+      </div>
+      <div className="call-card-identity">
+        <div className="call-card-name">{customerName || "Unknown caller"}</div>
+        <div className="call-card-number">{remoteNumber ? displayPhone(remoteNumber) : "—"}</div>
+      </div>
+      <div className="call-card-trailing">
+        <div className={`call-card-state is-${s.tone}`}>
+          {s.text}
+          {extra ? <span className="call-card-extra"> · {extra}</span> : null}
+        </div>
+        <div className="call-card-clock" aria-live="off">
+          {s.tone === "ring" ? "00:00" : durationLabel}
         </div>
       </div>
-
-      <div className="call-status-trailing">
-        {connected ? <Badge tone="info">LIVE</Badge> : <Badge>{state}</Badge>}
-      </div>
-
-      {(txState || agentReply) && (
-        <div className="sub call-header-sub">
-          {txState ? `Transcript: ${txState}` : null}
-          {agentReply
-            ? ` · AI: ${agentReply.replace(/\s+/g, " ").slice(0, 120)}${
-                agentReply.length > 120 ? "…" : ""
-              }`
-            : null}
-        </div>
-      )}
     </header>
   );
 }

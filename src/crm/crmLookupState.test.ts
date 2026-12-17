@@ -48,6 +48,9 @@ assert(p.loadState === "known" && p.fullName === "Andre Baptiste", "profile from
 assert(p.recordUrl === "https://crm.example.test/contacts/c-17", "record url kept");
 assert(p.phoneNumber === "(305) 555-0117", "phone formatted for US");
 assert(p.notes?.includes("Wants us to shop") && p.notes.includes("06/03/1957"), "notes from the CRM only");
+assert(p.crmSummary === "Homestead, FL · Customer", `card summary from the record: ${p.crmSummary}`);
+assert(p.crmNote === "Wants us to shop other carriers.", "pinned note is the CRM's own note");
+assert(Array.isArray(p.crmFields) && p.crmFields.length === 0, "no extra lines invented");
 
 const nf: LookupResult = { status: "not_found", tried: ["305-555-0117"], steps, totalMs: 900, recipe: null, query: null };
 assert(profileFromResult("+13055550117", nf).loadState === "unknown", "not found → unknown, nothing invented");

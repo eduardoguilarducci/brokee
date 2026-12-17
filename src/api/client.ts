@@ -131,6 +131,12 @@ export type CustomerProfile = {
   loadState: "loading" | "unknown" | "known" | "partial" | "unavailable";
   recordUrl?: string | null;
   notes?: string | null;
+  /** One line about the customer from their CRM record ("Homestead, FL · client since 2019 · Customer"). */
+  crmSummary?: string | null;
+  /** A few more lines from the CRM record, as the CRM labels them (never invented). */
+  crmFields?: Array<{ label: string; value: string }> | null;
+  /** The CRM's most recent note, when the record has one. */
+  crmNote?: string | null;
 };
 
 export type AgentTurn = {

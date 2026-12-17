@@ -22,21 +22,21 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, �
 |-----------|------|
 | `CompanionAvatar` | Amor calligraphic heart (WITH AMOR coral `#E06D6A`); moods idle / listening / thinking / speaking / error |
 | `Composer` | Command input, optional chips / mic (dial lives on Calls desk) |
-| `CallWorkspace` | In-call layout: status, contact card, tabs, transcript, insights strip, controls |
-| `CallsWorkspace` | Telephony desk: recent contacts, E.164 dial, live call + transcript |
-| `CallHeader` | In-call status strip (On a call · context) + LIVE badge |
-| `CallContactCard` | Compact policy / premium / opportunity card during a live call |
-| `CallControlsBar` | Hold (PTT), Mute, Keypad, Notes, End call, timer |
-| `LiveInsightsStrip` | Topic chips from live insights |
-| `ListeningBar` | Listening / speaking indicator with waveform |
+| `CallWorkspace` | In-call layout from the Goal 1 prototype (`docs/product/prototypes/g1-call-flow.html`): call card, Navigator strip, customer card or new-client checklist, Transcript / Insights / Notes tabs (Notes holds the Ask Amor composer), listening line, Mute / Hold / End call |
+| `CallsWorkspace` | Telephony desk: prototype “New call” dialer (large mono number, “Will dial +1 …”, full-width green Call), recent rows, live call |
+| `CallHeader` | Call card: initials avatar (`?` until the CRM names the caller, blue when found), name, `+1 (512) 555-0142` in mono, RINGING / CONNECTED / ENDED + `00:07` clock |
+| `CallContactCard` | Customer card: shimmer skeleton while looking up; then name + “From your CRM” pill + lookup seconds, one summary line, dashed record rows, pinned CRM note, “Open record in browser ↗”; or the ambiguous pick list / not found / signed out message. Only CRM data, never invented |
+| `CallControlsBar` | Centered text buttons: Mute, Hold (PTT), End call (danger fill; Done after the call ends) |
+| `ListeningBar` | Four rose bars + “Listening · both sides” under the transcript |
 | `CrmGatherPanel` | Thin horizontal CRM gather progress: status + track + icon steps |
-| `CrmLookupPanel` | Goal 1 caller lookup in the broker's CRM (status, host, icon steps); also shows the new-client steps (I-21) |
+| `CrmLookupPanel` | Navigator strip (soft teal, warning-tinted on failure): teal Navigator blob (pulses while busy), title such as “Found in 4.0s”, numbered steps (done green, current bold, failed red); also the new-client steps (I-21) |
 | `NewClientPanel` | I-21 new-client checklist: the CRM's own required fields tick off (✓ / ○) as heard on the call, `heard 00:12` / `dialed` / `edited` source in mono, inline Edit, warning-tinted “Still missing” banner that turns success-tinted when complete, primary “Save to CRM” disabled until complete. Stands in for `CallContactCard` until the broker saves |
 | `LiveTranscript` | Live bubble lines + jump-to-live |
 | `CustomerProfileCard` | CRM-style profile (detailed / expandable) |
 | `RichMessage` | Markdown agent bubbles |
 | `TypingBubble` | Lean three-dot working/typing indicator in chat strips |
 | `BrowserHostSlot` | WebContentsView overlay slot |
+| `NavigatorSidePanel` | “Amor's browser” right of the toolbar during a call: bar with Navigator blob, URL pill, CRM profile state, hide; Navigator tabs; browser slot; footer note |
 
 ## Amor shell
 

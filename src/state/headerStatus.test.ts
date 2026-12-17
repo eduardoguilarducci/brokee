@@ -22,7 +22,7 @@ assert(
     listening: true,
     busy: true,
     browserNavigating: true,
-  }) === "On a call.",
+  }) === "On a call",
   "call wins",
 );
 

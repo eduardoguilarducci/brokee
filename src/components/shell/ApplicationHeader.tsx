@@ -15,6 +15,8 @@ type Props = {
   mediaStatus: string | null;
   audioAdapter: string;
   callActive: boolean;
+  /** Show the "Call" chip that leads back to the call (off while the call screen is open). */
+  showCallChip?: boolean;
   listening: boolean;
   busy: boolean;
   activeTurnId: string | null;
@@ -31,6 +33,7 @@ export function ApplicationHeader({
   mediaStatus,
   audioAdapter,
   callActive,
+  showCallChip = callActive,
   listening,
   busy,
   activeTurnId,
@@ -64,7 +67,7 @@ export function ApplicationHeader({
           <div className="brand">Amor</div>
           <div className="sub app-header-status">{statusMessage}</div>
           <ActivityStack>
-            {callActive ? (
+            {callActive && showCallChip ? (
               <ActivityChip kind="calling" label="Call" onClick={onReturnToCall} />
             ) : null}
             {listening ? <ActivityChip kind="listening" label="Listening" /> : null}

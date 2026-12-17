@@ -1,9 +1,4 @@
-import {
-  CheckCircle2,
-  MessageSquareText,
-  Sparkles,
-} from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { CallView, CustomerProfile, InsightsSnapshot, Quote, QuoteCompare } from "../api/client";
 import type { TabId } from "../machines/presentation";
 import type { CrmGatherSnapshot } from "../state/crmScrapeSimulation";
@@ -17,7 +12,6 @@ import { useDomain } from "../domain/domainStore";
 import { useChrome } from "../chrome/chromeStore";
 import { getCompanionActions } from "../domain/companionActions";
 import { ListeningBar } from "./ListeningBar";
-import { LiveInsightsStrip } from "./LiveInsightsStrip";
 import { LiveTranscript, type TranscriptLine } from "./LiveTranscript";
 import { Badge, EmptyState } from "./ui";
 
@@ -48,22 +42,19 @@ type Props = {
   onPTTEnd: () => void;
 };
 
-const TABS: { id: TabId; label: string; icon: typeof Sparkles }[] = [
-  { id: "conversation", label: "Live Transcription", icon: MessageSquareText },
-  { id: "insights", label: "Insights", icon: Sparkles },
-  { id: "quotes", label: "Next Steps", icon: CheckCircle2 },
+// Same three tabs as the Goal 1 prototype. "quotes" holds the call's notes and next steps.
+const TABS: { id: TabId; label: string }[] = [
+  { id: "conversation", label: "Transcript" },
+  { id: "insights", label: "Insights" },
+  { id: "quotes", label: "Notes" },
 ];
 
-function contextFromProfile(profile: CustomerProfile | null): string | null {
-  if (!profile) return null;
-  if (profile.pendingActions?.some((a) => /renew/i.test(a))) return "On a call · Renewal";
-  if (profile.nextRenewalAt) return "On a call · Renewal";
-  if (profile.currentPolicies?.[0]?.type) {
-    return `On a call · ${profile.currentPolicies[0].type}`;
-  }
-  return "On a call";
-}
-
+/**
+ * The call screen, laid out like the Goal 1 prototype
+ * (docs/product/prototypes/g1-call-flow.html): call card, Navigator strip,
+ * customer card (or the new-client checklist), Transcript / Insights / Notes,
+ * the listening line, and Mute / Hold / End call.
+ */
 export function CallWorkspace({
   call,
   lines,
@@ -73,7 +64,6 @@ export function CallWorkspace({
   ptt,
   busy,
   txState,
-  agentReply,
   agentState,
   tab,
   onTab,
@@ -90,10 +80,6 @@ export function CallWorkspace({
   onPTTStart,
   onPTTEnd,
 }: Props) {
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [keypadOpen, setKeypadOpen] = useState(false);
-  const [dialBuffer, setDialBuffer] = useState("");
-
   const remoteNumber = useMemo(() => {
     if ((call.direction || "OUTBOUND") === "INBOUND") {
       return call.callerId || call.destination || "";
@@ -113,40 +99,37 @@ export function CallWorkspace({
   const ended = ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
   const connected = call.state === "ESTABLISHED";
   const gathering = Boolean(crmGather?.active);
-  const listeningActive =
-    txState === "streaming" ||
-    agentState === "listening" ||
-    (!busy && connected && tab === "conversation");
+  const listeningActive = connected && (txState === "streaming" || agentState === "listening" || !busy);
+  const listenLabel = ended
+    ? "Call ended"
+    : !connected
+      ? "Waiting for the call to connect…"
+      : agentState === "speaking"
+        ? "Amor is speaking…"
+        : "Listening · both sides";
+  const actions = getCompanionActions();
+  const nextSteps = [...(profile?.pendingActions ?? []), ...(insights?.actionItems ?? [])];
+  const quoteList = compare?.quotes || quotes;
 
   return (
-    <div className="call-workspace call-workspace-live">
+    <div className="call-workspace call-screen">
       <CallHeader
         remoteNumber={remoteNumber}
         customerName={profile?.fullName}
-        direction={call.direction || "OUTBOUND"}
         state={call.state}
-        contextLabel={
-          (gathering || lookupForThisCall?.status === "running") && !profile?.fullName
-            ? "On a call · Finding in your CRM…"
-            : contextFromProfile(profile)
-        }
+        durationLabel={durationLabel}
         muted={muted}
-        ptt={ptt}
-        txState={txState}
-        agentReply={agentReply}
+        onHold={ptt}
       />
 
       {browserOverlay}
-
 
       {lookupForThisCall ? (
         <CrmLookupPanel
           lookup={lookupForThisCall}
           newClient={newClientForThisCall}
-          onOpenCrm={() => getCompanionActions().openCrmRecord()}
-          onPickCandidate={(name) => getCompanionActions().pickCrmCandidate(name)}
           live={navigatorSide}
-          onToggleLive={(on) => getCompanionActions().setNavigatorSide(on)}
+          onShowBrowser={() => actions.setNavigatorSide(true)}
         />
       ) : crmGather?.active ? (
         <CrmGatherPanel gather={crmGather} />
@@ -156,205 +139,124 @@ export function CallWorkspace({
         <NewClientPanel
           draft={newClientForThisCall}
           ended={ended}
-          onEdit={(key, value) => getCompanionActions().editNewClientField(key, value)}
-          onSave={() => getCompanionActions().saveNewClient()}
+          onEdit={(key, value) => actions.editNewClientField(key, value)}
+          onSave={() => actions.saveNewClient()}
         />
       ) : (
-      <CallContactCard
-        profile={profile}
-        remoteNumber={remoteNumber}
-        quotes={quotes}
-        gathering={gathering}
-        brokerQuoteNumber={
-          brokerQuoteNumber || crmGather?.brokerQuoteNumber || profile?.brokerQuoteNumber
-        }
-      />
+        <CallContactCard
+          profile={profile}
+          remoteNumber={remoteNumber}
+          lookup={lookupForThisCall}
+          gathering={gathering}
+          brokerQuoteNumber={brokerQuoteNumber || crmGather?.brokerQuoteNumber || profile?.brokerQuoteNumber}
+          onOpenRecord={() => actions.openCrmRecord()}
+          onPickCandidate={(name) => actions.pickCrmCandidate(name)}
+        />
       )}
 
-      <div className="workspace-main">
-        <div className="workspace-conversation">
-          <div className="tabs call-tabs no-drag" role="tablist" aria-label="Call panels">
-            {TABS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                className={tab === id ? "tab active" : "tab"}
-                onClick={() => onTab(id)}
-              >
-                <Icon aria-hidden size={14} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="workspace-panel no-drag" role="tabpanel">
-            {tab === "conversation" ? (
-              <>
-                <LiveTranscript lines={lines} customerLabel={customerLabel} />
-                <ListeningBar
-                  active={listeningActive}
-                  label={
-                    agentState === "speaking"
-                      ? "Speaking…"
-                      : busy
-                        ? "Working…"
-                        : "Listening…"
-                  }
-                />
-              </>
-            ) : null}
-
-            {tab === "insights" ? (
-              insights ? (
-                <div className="panel-pad">
-                  {insights.simulated ? <Badge tone="info">SIMULATED</Badge> : null}
-                  <p>{insights.summary}</p>
-                  <div className="kv">
-                    <dt>Topics</dt>
-                    <dd>{insights.topics.join(", ") || "—"}</dd>
-                    <dt>Sentiment</dt>
-                    <dd>{insights.sentiment}</dd>
-                    <dt>Actions</dt>
-                    <dd>{insights.actionItems.join(" · ") || "—"}</dd>
-                  </div>
-                </div>
-              ) : (
-                <div className="panel-pad">
-                  <EmptyState
-                    title="No insights yet"
-                    description="Insights appear after finalized transcripts."
-                  />
-                </div>
-              )
-            ) : null}
-
-            {tab === "quotes" ? (
-              <div className="panel-pad">
-                {(compare?.quotes || quotes).length === 0 &&
-                !(profile?.pendingActions && profile.pendingActions.length > 0) ? (
-                  <EmptyState
-                    title="No next steps"
-                    description="Action items and quotes will show up here during the call."
-                  />
-                ) : (
-                  <>
-                    {profile?.pendingActions && profile.pendingActions.length > 0 ? (
-                      <div className="call-next-steps">
-                        <h3 className="call-section-title">Pending actions</h3>
-                        <ul className="call-next-list">
-                          {profile.pendingActions.map((item) => (
-                            <li key={item}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                    {insights?.actionItems && insights.actionItems.length > 0 ? (
-                      <div className="call-next-steps">
-                        <h3 className="call-section-title">From this call</h3>
-                        <ul className="call-next-list">
-                          {insights.actionItems.map((item) => (
-                            <li key={item}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                    {(compare?.quotes || quotes).length > 0 ? (
-                      <>
-                        <h3 className="call-section-title">Quotes</h3>
-                        {compare ? <p className="sub">{compare.rationale}</p> : null}
-                        {(compare?.quotes || quotes).map((q) => (
-                          <div
-                            key={q.id}
-                            className={compare?.bestId === q.id ? "quote best" : "quote"}
-                          >
-                            <strong>{q.carrier}</strong>
-                            <div className="sub">{q.product}</div>
-                            <div className="kv">
-                              <dt>Premium</dt>
-                              <dd>${q.premiumMonthly.toFixed(2)}/mo</dd>
-                              <dt>Deductible</dt>
-                              <dd>${q.deductible.toFixed(0)}</dd>
-                              <dt>Coverage</dt>
-                              <dd>{q.coverage}</dd>
-                            </div>
-                          </div>
-                        ))}
-                      </>
-                    ) : null}
-                  </>
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          {tab === "conversation" ? <LiveInsightsStrip insights={insights} /> : null}
-        </div>
+      <div className="call-tabs no-drag" role="tablist" aria-label="Call panels">
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={tab === id ? "call-tab is-on" : "call-tab"}
+            onClick={() => onTab(id)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {keypadOpen ? (
-        <div className="call-keypad no-drag" aria-label="Keypad">
-          <div className="call-keypad-display" aria-live="polite">
-            {dialBuffer || "Enter digits"}
-          </div>
-          <div className="call-keypad-grid">
-            {["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].map((digit) => (
-              <button
-                key={digit}
-                type="button"
-                className="call-keypad-key"
-                onClick={() => setDialBuffer((prev) => `${prev}${digit}`.slice(0, 32))}
-              >
-                {digit}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="btn"
-            disabled={!dialBuffer}
-            onClick={() => setDialBuffer("")}
-          >
-            Clear
-          </button>
-        </div>
-      ) : null}
+      <div className="call-panel no-drag" role="tabpanel">
+        {tab === "conversation" ? (
+          <LiveTranscript
+            lines={lines}
+            customerLabel={customerLabel}
+            agentLabel="You"
+            emptyMessage={connected ? "Waiting for the first words…" : "The transcript starts when the call connects."}
+          />
+        ) : null}
 
-      {notesOpen ? (
-        <div className="call-notes-panel no-drag" aria-label="Call notes">
-          {profile?.notes ? (
-            <p className="call-notes-existing">{profile.notes}</p>
-          ) : (
-            <p className="sub">No CRM notes on file. Use the composer for AI commands.</p>
-          )}
-          <div className="composer-slot workspace-composer">{composer}</div>
-        </div>
-      ) : (
-        <div className="composer-slot workspace-composer call-composer-compact">{composer}</div>
-      )}
+        {tab === "insights" ? (
+          <div className="panel-pad">
+            {insights ? (
+              <>
+                {insights.simulated ? <Badge tone="info">SIMULATED</Badge> : null}
+                <p>{insights.summary}</p>
+                <div className="kv">
+                  <dt>Topics</dt>
+                  <dd>{insights.topics.join(", ") || "—"}</dd>
+                  <dt>Sentiment</dt>
+                  <dd>{insights.sentiment}</dd>
+                  <dt>Actions</dt>
+                  <dd>{insights.actionItems.join(" · ") || "—"}</dd>
+                </div>
+              </>
+            ) : (
+              <EmptyState title="No insights yet" description="Insights appear after finalized transcripts." />
+            )}
+          </div>
+        ) : null}
+
+        {tab === "quotes" ? (
+          <div className="panel-pad call-notes">
+            {profile?.notes ? (
+              <>
+                <h3 className="call-section-title">From your CRM</h3>
+                <p className="call-notes-existing">{profile.notes}</p>
+              </>
+            ) : null}
+            {nextSteps.length > 0 ? (
+              <>
+                <h3 className="call-section-title">Next steps</h3>
+                <ul className="call-next-list">
+                  {nextSteps.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {quoteList.length > 0 ? (
+              <>
+                <h3 className="call-section-title">Quotes</h3>
+                {compare ? <p className="sub">{compare.rationale}</p> : null}
+                {quoteList.map((q) => (
+                  <div key={q.id} className={compare?.bestId === q.id ? "quote best" : "quote"}>
+                    <strong>{q.carrier}</strong>
+                    <div className="sub">{q.product}</div>
+                    <div className="kv">
+                      <dt>Premium</dt>
+                      <dd>${q.premiumMonthly.toFixed(2)}/mo</dd>
+                      <dt>Deductible</dt>
+                      <dd>${q.deductible.toFixed(0)}</dd>
+                      <dt>Coverage</dt>
+                      <dd>{q.coverage}</dd>
+                    </div>
+                  </div>
+                ))}
+              </>
+            ) : null}
+            {!profile?.notes && nextSteps.length === 0 && quoteList.length === 0 ? (
+              <p className="sub">No notes yet. Ask Amor below to note something or look something up during the call.</p>
+            ) : null}
+            <div className="composer-slot workspace-composer">{composer}</div>
+          </div>
+        ) : null}
+      </div>
+
+      <ListeningBar active={listeningActive} label={listenLabel} />
 
       <CallControlsBar
-        durationLabel={durationLabel}
         muted={muted}
         ptt={ptt}
         busy={busy}
-        notesOpen={notesOpen}
-        keypadOpen={keypadOpen}
-        connected={connected}
         ended={ended}
         onMute={onMute}
         onHangup={onHangup}
         onPTTStart={onPTTStart}
         onPTTEnd={onPTTEnd}
-        onToggleNotes={() => {
-          setKeypadOpen(false);
-          setNotesOpen((v) => !v);
-        }}
-        onToggleKeypad={() => {
-          setNotesOpen(false);
-          setKeypadOpen((v) => !v);
-        }}
       />
 
       {error ? <div className="err no-drag">{error}</div> : null}
