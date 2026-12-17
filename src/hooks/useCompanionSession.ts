@@ -135,6 +135,7 @@ import {
   valuesForCrm,
 } from "../crm/newContact";
 import { formatUsPhone } from "../crm/phone";
+import { describeCallEnd, isStaleCallEvent, remoteAudioMissing, SILENT_REMOTE_WARNING } from "../domain/callEnd";
 
 function localBotOps(): LocalBotOps {
   return {
@@ -249,6 +250,10 @@ export function useCompanionSession() {
   } | null>(null);
   const callStartRef = useRef<number | null>(null);
   const answeredAtRef = useRef<number | null>(null);
+  /** Call id the broker asked Amor to hang up, to tell "you ended" from "they hung up". */
+  const endedHereRef = useRef<string | null>(null);
+  /** Call id already warned about missing audio from the other side. */
+  const silentRemoteWarnedRef = useRef<string | null>(null);
   const partialsRef = useRef<Record<string, string>>({});
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const profileReqRef = useRef(0);
@@ -830,6 +835,7 @@ export function useCompanionSession() {
         case "hangup": {
           const active = getDomain().call ?? (await clientRef.current.activeCall());
           if (!active) throw new Error("No active call to hang up.");
+          endedHereRef.current = active.id;
           await clientRef.current.hangup(active.id);
           finishLocal("Call ended.");
           return true;
@@ -2316,18 +2322,36 @@ export function useCompanionSession() {
       }
       case "call.terminated":
       case "call.failed": {
-        const endedAtIso = new Date().toISOString();
+        // A late event for an earlier call must not close the call on screen.
+        if (isStaleCallEvent(evt.callId, getDomain().call?.id)) break;
+        const endedAtMs = Date.now();
+        const endedAtIso = new Date(endedAtMs).toISOString();
+        const endedCallId = evt.callId || getDomain().call?.id || "";
+        const endNote = describeCallEnd({
+          eventType: evt.type as "call.terminated" | "call.failed",
+          endedHere: !!endedCallId && endedHereRef.current === endedCallId,
+          answeredAtMs: answeredAtRef.current,
+          endedAtMs,
+          reason: evt.data?.reason ? String(evt.data.reason) : undefined,
+        });
+        let wasOnScreen = false;
         setDomain("call", (prev) => {
           if (!prev) return prev;
+          wasOnScreen = true;
           const ended: CallView = {
             ...prev,
             state: String(evt.data?.state || (evt.type === "call.failed" ? "FAILED" : "TERMINATED")),
-            failReason: evt.data?.reason ? String(evt.data.reason) : prev.failReason,
+            failReason: evt.data?.reason ? String(evt.data.reason) : endNote,
             endedAt: endedAtIso,
           };
           setDomain("terminalCall", ended);
           return null;
         });
+        // Say plainly when the other side closed the call, so it never looks like Amor dropped it.
+        if (wasOnScreen && evt.type === "call.terminated" && endedHereRef.current !== endedCallId) {
+          pushChat("agent", endNote);
+        }
+        endedHereRef.current = null;
         setDomain("durationEndMs", Date.parse(endedAtIso) || Date.now());
         clearAllTranscriptPartials();
         setDomain("ptt", false);
@@ -2439,6 +2463,19 @@ export function useCompanionSession() {
         else setDomain("browser", "navigating");
         break;
       }
+      case "media.diagnostics": {
+        // Warning only: a call with no audio from the other side keeps running.
+        // Never hang up here; only the broker or the other side ends a call.
+        const callId = getDomain().call?.id;
+        if (!callId || isStaleCallEvent(evt.callId, callId)) break;
+        if (silentRemoteWarnedRef.current === callId) break;
+        const rx = evt.data?.rxFrames;
+        if (remoteAudioMissing(typeof rx === "number" ? rx : undefined, answeredAtRef.current, Date.now())) {
+          silentRemoteWarnedRef.current = callId;
+          setDomain("error", SILENT_REMOTE_WARNING);
+        }
+        break;
+      }
       case "agent.state.changed":
         setDomain("agentState", (evt.data?.state as AgentUIState) || "idle");
         break;
@@ -2466,6 +2503,7 @@ export function useCompanionSession() {
     const call = getDomain().call;
     if (!call) return;
     // Never couple hangup to hub busy — intake must not block ending the call.
+    endedHereRef.current = call.id;
     try {
       await clientRef.current.hangup(call.id);
     } catch (err) {
