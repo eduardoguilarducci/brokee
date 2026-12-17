@@ -233,11 +233,22 @@ export class CrmNavigator {
       // Re-add so the CRM sits above the other browser view.
       this.window.contentView.addChildView(this.view);
       this.view.setBounds(this.bounds);
+      // A small slot (the live view in the call screen) shows the CRM scaled down,
+      // still laid out at desktop width: a narrow viewport could switch the CRM to
+      // its mobile layout and hide the search box mid-lookup.
+      this.setZoom(Math.min(1, Math.max(0.3, this.bounds.width / HIDDEN_BOUNDS.width)));
       this.view.setVisible(true);
     } else {
       this.view.setVisible(false);
       this.view.setBounds(HIDDEN_BOUNDS);
+      this.setZoom(1);
     }
+  }
+
+  private setZoom(factor: number): void {
+    const wc = this.view?.webContents;
+    if (!wc || wc.isDestroyed()) return;
+    if (Math.abs(wc.getZoomFactor() - factor) > 0.01) wc.setZoomFactor(factor);
   }
 
   // ——— lookups ———

@@ -35,6 +35,8 @@ export type CompanionActions = {
   editNewClientField: (key: string, value: string) => void;
   /** New client draft (I-21): the broker pressed Save; only now is the CRM written. */
   saveNewClient: () => void;
+  /** Show or hide the live CRM view inside the call screen. */
+  setCrmLive: (on: boolean) => void;
   navigateLessons: () => void;
   navigateExecutor: (id: string) => void;
   startLesson: () => Promise<void>;

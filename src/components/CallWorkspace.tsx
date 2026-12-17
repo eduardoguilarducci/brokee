@@ -11,6 +11,7 @@ import { CallContactCard } from "./CallContactCard";
 import { CallControlsBar } from "./CallControlsBar";
 import { CallHeader } from "./CallHeader";
 import { CrmGatherPanel } from "./CrmGatherPanel";
+import { BrowserHostSlot } from "./BrowserHostSlot";
 import { CrmLookupPanel } from "./CrmLookupPanel";
 import { NewClientPanel } from "./NewClientPanel";
 import { useDomain } from "../domain/domainStore";
@@ -102,6 +103,7 @@ export function CallWorkspace({
 
   const crmLookup = useDomain((s) => s.crmLookup);
   const lookupForThisCall = crmLookup && crmLookup.callId === call.id ? crmLookup : null;
+  const crmLive = useDomain((s) => s.crmLive);
   const newClient = useDomain((s) => s.newClient);
   const newClientForThisCall = newClient && newClient.callId === call.id ? newClient : null;
   // The checklist stands in for the customer card until the broker saves.
@@ -109,6 +111,7 @@ export function CallWorkspace({
     newClientForThisCall && (newClientForThisCall.status === "collecting" || newClientForThisCall.status === "saving");
   const customerLabel = profile?.fullName || "Customer";
   const ended = ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
+  const showCrmLive = Boolean(lookupForThisCall && crmLive);
   const connected = call.state === "ESTABLISHED";
   const gathering = Boolean(crmGather?.active);
   const listeningActive =
@@ -136,12 +139,21 @@ export function CallWorkspace({
 
       {browserOverlay}
 
+      {/* Right under the header, so its position never moves while the panels below change. */}
+      {showCrmLive ? (
+        <div className="crm-live">
+          <BrowserHostSlot active={!ended} label="Your CRM, live" />
+        </div>
+      ) : null}
+
       {lookupForThisCall ? (
         <CrmLookupPanel
           lookup={lookupForThisCall}
           newClient={newClientForThisCall}
           onOpenCrm={() => getCompanionActions().openCrmRecord()}
           onPickCandidate={(name) => getCompanionActions().pickCrmCandidate(name)}
+          live={showCrmLive}
+          onToggleLive={(on) => getCompanionActions().setCrmLive(on)}
         />
       ) : crmGather?.active ? (
         <CrmGatherPanel gather={crmGather} />

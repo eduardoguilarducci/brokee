@@ -1797,6 +1797,8 @@ export function useCompanionSession() {
       if (reason === "connect") {
         setDomain("profile", { phoneNumber: phone, fullName: null, loadState: "loading" });
       }
+      // Show the CRM live in the call screen, as in the prototype (the broker can hide it).
+      if (reason === "connect" && getChrome().workspace.type === "calls") setCrmLive(true);
       ensureNavigator(undefined, false);
       setNavigatorStatus("running");
       pushNavigatorLog(
@@ -1872,6 +1874,8 @@ export function useCompanionSession() {
         const call = getDomain().call;
         if (!getDomain().callActive || !call?.id) {
           if (crmLookupCallIdRef.current) void agent.crmCancel().catch(() => undefined);
+          // The call is over: take the live CRM off the screen ("Open record" still shows it).
+          if (getDomain().crmLive) setCrmLive(false);
           crmLookupCallIdRef.current = null;
           return;
         }
@@ -2067,6 +2071,23 @@ export function useCompanionSession() {
         }
       })
       .catch((err) => failed(err instanceof Error ? err.message : String(err)));
+  }
+
+  /** Show (or hide) the CRM live in the call screen, so the broker sees Amor search it. */
+  function setCrmLive(on: boolean) {
+    const agent = window.voiceeAgent;
+    if (typeof agent?.crmReveal !== "function") return;
+    if (!on) {
+      setDomain("crmLive", false);
+      void agent.crmReveal(false).catch(() => undefined);
+      return;
+    }
+    // Reveal first, then mount the slot: its bounds must reach a revealed CRM view,
+    // or the agent browser would flash into the slot.
+    void agent
+      .crmReveal(true)
+      .then(() => setDomain("crmLive", true))
+      .catch(() => undefined);
   }
 
   /** Broker picked one of the people who share the number. */
@@ -2423,6 +2444,7 @@ export function useCompanionSession() {
     setDomain("crmGather", null);
     setDomain("crmLookup", null);
     setDomain("newClient", null);
+    if (getDomain().crmLive) setCrmLive(false);
     callStartRef.current = null;
     answeredAtRef.current = null;
     setDomain("durationStartMs", null);
@@ -2931,6 +2953,7 @@ export function useCompanionSession() {
     pickCrmCandidate,
     editNewClientField,
     saveNewClient,
+    setCrmLive,
     navigateLessons,
     navigateExecutor,
     startLesson,
@@ -3057,6 +3080,7 @@ export function useCompanionSession() {
     pickCrmCandidate,
     editNewClientField,
     saveNewClient,
+    setCrmLive,
     navigateLessons,
     navigateExecutor,
     startLesson,

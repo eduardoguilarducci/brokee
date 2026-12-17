@@ -6,6 +6,8 @@ import {
   FileSearch,
   LoaderCircle,
   LogIn,
+  Eye,
+  EyeOff,
   Search,
   UserRound,
   UserSearch,
@@ -23,6 +25,9 @@ type Props = {
   newClient?: NewClientDraft | null;
   onOpenCrm: () => void;
   onPickCandidate: (name: string) => void;
+  /** The CRM is visible live in the call screen. */
+  live: boolean;
+  onToggleLive: (on: boolean) => void;
 };
 
 const STEP_ICON: Record<LookupStepId, LucideIcon> = {
@@ -108,7 +113,7 @@ function newClientView(l: CrmLookupSnapshot, d: NewClientDraft): { headline: str
   }
 }
 
-export function CrmLookupPanel({ lookup, newClient = null, onOpenCrm, onPickCandidate }: Props) {
+export function CrmLookupPanel({ lookup, newClient = null, onOpenCrm, onPickCandidate, live, onToggleLive }: Props) {
   if (newClient) {
     const v = newClientView(lookup, newClient);
     return (
@@ -137,6 +142,10 @@ export function CrmLookupPanel({ lookup, newClient = null, onOpenCrm, onPickCand
         ) : null}
         {newClient.status !== "reading_form" && newClient.status !== "saving" ? (
           <div className="crm-lookup-actions">
+            <button type="button" className="btn" onClick={() => onToggleLive(!live)} aria-pressed={live}>
+              {live ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />}
+              {live ? "Hide CRM" : "Show CRM here"}
+            </button>
             <button type="button" className="btn" onClick={onOpenCrm}>
               {newClient.status === "signed_out" ? <LogIn size={12} aria-hidden /> : <ExternalLink size={12} aria-hidden />}
               {newClient.status === "signed_out" ? "Sign in to your CRM" : newClient.status === "saved" ? "Open record" : "Open CRM"}
@@ -203,12 +212,18 @@ export function CrmLookupPanel({ lookup, newClient = null, onOpenCrm, onPickCand
         </div>
       ) : null}
 
-      {!running ? (
+      {!running || live ? (
         <div className="crm-lookup-actions">
+          <button type="button" className="btn" onClick={() => onToggleLive(!live)} aria-pressed={live}>
+            {live ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />}
+            {live ? "Hide CRM" : "Show CRM here"}
+          </button>
+          {!running ? (
           <button type="button" className="btn" onClick={onOpenCrm}>
             {lookup.status === "signed_out" ? <LogIn size={12} aria-hidden /> : <ExternalLink size={12} aria-hidden />}
             {lookup.status === "signed_out" ? "Sign in to your CRM" : ok ? "Open record" : "Open CRM"}
           </button>
+          ) : null}
         </div>
       ) : null}
     </section>

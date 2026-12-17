@@ -65,6 +65,8 @@ export type DomainState = {
   crmLookup: CrmLookupSnapshot | null;
   /** Caller not in the CRM: draft of the new client, held in Amor until the broker saves (I-21). */
   newClient: NewClientDraft | null;
+  /** The CRM is shown live inside the call screen while Amor searches it. */
+  crmLive: boolean;
   brokerQuoteNumber: string | null;
   bots: OpenBotBotSummary[];
   mainBotId: string | null;
@@ -146,6 +148,7 @@ export const domainStore = createSelectableStore<DomainState>({
   crmGather: null,
   crmLookup: null,
   newClient: null,
+  crmLive: false,
   brokerQuoteNumber: null,
   bots: [],
   mainBotId: null,
