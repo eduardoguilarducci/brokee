@@ -30,7 +30,7 @@ There is one foundation, three product pillars and one cross-cutting area. The o
 - **Covers:** passwordless sign-in with an email code, linking and verifying the broker's phone number (Twilio Verify), permissions asked at the moment they're needed, the CRM link in Settings (D-06), and later billing and team seats.
 - **Done when:** a new broker places their first helped call in under 3 minutes.
 - **Why it isn't a pillar:** brokers don't pay for setup. It's the way in. Treating it as a pillar would give it pillar-sized investment, when its only job is time to first value. (Decided 2026-12-17.)
-- **Roadmap:** I-14.
+- **Roadmap:** I-19 (CRM in Settings, first goal), I-14.
 
 ### Communications
 
@@ -43,7 +43,7 @@ There is one foundation, three product pillars and one cross-cutting area. The o
 - **Covers:** everything Amor *does* in other systems. That means CRM lookup and autofill in Amor's embedded browser (D-07), recorded workflows, carrier portals, comparative raters, quotes, and later the broker's whole Mac (L-04).
 - **Done when:** the broker stops re-typing.
 - **Why it's split from "Copilot":** the original idea of a "Copilot" mixed *knowing* (live suggestions) with *doing* (clicking and typing in other systems). The doing part is the hard engineering, and if both lived in one area it would swallow the roadmap. Navigator is only the doing part. Live suggestions belong to the Brain.
-- **Roadmap:** I-04, I-05, I-15, D-06, D-07, L-01, L-04.
+- **Roadmap:** I-18, I-20 (first goal), I-04, I-05, I-15, D-06, D-07, L-01, L-04.
 
 ### Brain
 
@@ -74,7 +74,7 @@ Decided 2026-12-17:
 |---|---|---|
 | Account & Setup | Thin: email code, verified number, microphone | I-14 |
 | Communications | **Done really well** | I-13, I-16, I-17 |
-| Navigator | Thin slice: the CRM autofill moment | I-15 (plus I-05 for the first carrier site) |
+| Navigator | Thin slice: the CRM autofill moment, starting with finding the caller (first goal) | I-20, then I-15 (plus I-05 for the first carrier site) |
 | Brain | Plain customer memory only | I-07, I-08 |
 | Trust | Gate before the first pilot call | I-11 |
 

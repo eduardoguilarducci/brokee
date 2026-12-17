@@ -389,7 +389,8 @@
       ],
       "experiments": [],
       "why_this_horizon": "The US decision makes this a hard blocker for any US pilot; small and fully in our control.",
-      "status": "not started"
+      "status": "not started",
+      "goal": "G1"
     },
     {
       "id": "I-04",
@@ -638,6 +639,94 @@
       "status": "done"
     },
     {
+      "id": "I-18",
+      "kind": "initiative",
+      "title": "A test web CRM with US demo customers",
+      "pillar": "P2",
+      "horizon": "now",
+      "area": "navigator",
+      "outcomes": [
+        "O2.1"
+      ],
+      "effort": "S",
+      "scores": {
+        "impact": 3,
+        "customer_value": 2,
+        "strategic_alignment": 4,
+        "confidence": 5,
+        "ease": 5
+      },
+      "summary": "Amor has no CRM to look a caller up in: today's 'CRM' step fills a Google Form with made-up demo customers. Set up a real web CRM account as a stand-in (a free-tier web CRM is enough) and load 5 to 10 US test customers whose phone numbers are ones the team can call. Replaced by the first pilot broker's CRM once shadowing (I-02) names it.",
+      "depends_on": [],
+      "experiments": [],
+      "goal": "G1",
+      "why_this_horizon": "Step 4 of the first goal. No code, about an hour, and nothing can be looked up without it.",
+      "status": "not started",
+      "score": 3.45
+    },
+    {
+      "id": "I-20",
+      "kind": "initiative",
+      "title": "Find the caller in the CRM when the call starts",
+      "pillar": "P2",
+      "horizon": "now",
+      "area": "navigator",
+      "outcomes": [
+        "O2.1",
+        "O1.1",
+        "O4.4"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 5,
+        "customer_value": 5,
+        "strategic_alignment": 5,
+        "confidence": 3,
+        "ease": 3
+      },
+      "summary": "The read path of I-15, built first. When a call connects, Navigator opens the CRM in Amor's embedded browser, searches the customer's phone number and opens their record. The call screen shows the customer as the CRM has them (name, policies, notes) instead of the demo fixture, and the CRM tab can be brought forward. Version 1 lets the model work out the lookup each time; recording it once and replaying without a model (spec 4.3) comes after it works. Read only: Amor types nothing into the CRM. Replaces crmScrapeSimulation and the demo intake form on this path.",
+      "depends_on": [
+        "I-18"
+      ],
+      "experiments": [
+        "E8"
+      ],
+      "goal": "G1",
+      "why_this_horizon": "Step 6 of the first goal and the step that does not exist yet. Navigator and the embedded browser already exist, so this is mostly wiring and replacing the simulation. Gives E8 its first real timings.",
+      "status": "not started",
+      "score": 4.5
+    },
+    {
+      "id": "I-19",
+      "kind": "initiative",
+      "title": "Connect the CRM in Settings, signed in inside Amor",
+      "pillar": "P2",
+      "horizon": "now",
+      "area": "setup",
+      "outcomes": [
+        "O2.1",
+        "O4.2"
+      ],
+      "effort": "S–M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 4,
+        "ease": 4
+      },
+      "summary": "Spec 4.1, split out of I-15. Settings → CRM: the broker pastes their CRM's web address and signs in inside Amor's browser (Amor never sees the password). The session is kept in its own browser partition so the CRM stays signed in between calls, and Settings shows Connected, Signed out or Not set up. For the first goal the address can be a config value; this item makes it something a broker sets.",
+      "depends_on": [
+        "D-06",
+        "D-07"
+      ],
+      "experiments": [],
+      "goal": "G1",
+      "why_this_horizon": "Step 5 of the first goal. Small, and the lookup (I-20) is only repeatable once the CRM stays signed in between calls.",
+      "status": "not started",
+      "score": 4.0
+    },
+    {
       "id": "I-15",
       "kind": "initiative",
       "title": "CRM autofill on the live call, in Amor's browser",
@@ -659,8 +748,10 @@
         "ease": 2
       },
       "score": 4.05,
-      "summary": "The moment Amor is built toward: the broker calls a customer, sees the transcript live, and the details appear in their CRM without being typed. Amor learns the CRM's find-by-phone lookup once and replays it without a model when the call rings, so the record is open before the broker asks. The broker's own phrases trigger actions; values from the transcript are staged into fields and confirmed by the broker. Reading is automatic, writing is confirmed, and Amor never presses the CRM's Save. Spec: docs/product/specs/onboarding-and-crm-autofill.md.",
+      "summary": "The moment Amor is built toward: the broker calls a customer, sees the transcript live, and the details appear in their CRM without being typed. Amor learns the CRM's find-by-phone lookup once and replays it without a model when the call rings, so the record is open before the broker asks. The broker's own phrases trigger actions; values from the transcript are staged into fields and confirmed by the broker. Reading is automatic, writing is confirmed, and Amor never presses the CRM's Save. Settings (I-19) and the read path, finding the caller on the call (I-20), were split out on 2026-12-17 for the first goal; I-15 is what remains: lookup on ring by replay, trigger phrases and the confirmed write path. Spec: docs/product/specs/onboarding-and-crm-autofill.md.",
       "depends_on": [
+        "I-19",
+        "I-20",
         "D-06",
         "D-07",
         "I-04",
@@ -1275,5 +1366,68 @@
       "home",
       "health"
     ]
-  }
+  },
+  "goals": [
+    {
+      "id": "G1",
+      "name": "First goal: call a customer and find them in the CRM",
+      "set_by": "Founder, 2026-12-17",
+      "statement": "Open Amor, call a customer, see the call transcribed live, and Amor finds that customer in the CRM and opens their record.",
+      "done_when": "On an internal call to a test customer's US number, the customer's CRM record is open in Amor's browser and their name is on the call screen, with nothing typed by the broker and no demo data.",
+      "not_in_scope": "Writing into the CRM (I-15), onboarding (I-14), the pilot bar for transcript accuracy (I-16), recorded replay of the lookup.",
+      "start_with": "I-20",
+      "start_with_why": "It is the only step that does not exist at all, it carries the most risk (can Navigator find a customer in a real web CRM fast enough?), and the rest is either already built or under an hour of preparation. Do the +1 fix (part of I-13) and set up the test CRM (I-18) on the way in.",
+      "steps": [
+        {
+          "n": 1,
+          "label": "Open Amor",
+          "state": "works",
+          "item": null,
+          "today": "The Electron app opens on the Mac (npm run dev). No sign-in is needed for an internal test, so onboarding (I-14) is not on this path."
+        },
+        {
+          "n": 2,
+          "label": "Call a US number",
+          "state": "partly",
+          "item": "I-13",
+          "today": "Calls are placed through the Voicee backend and work today. A bare 10-digit US number is turned into +55 (normalizeE164), so type numbers with +1 until the I-13 +1 default lands. Only that part of I-13 is needed for this goal."
+        },
+        {
+          "n": 3,
+          "label": "Transcribe the call live",
+          "state": "works",
+          "item": "I-16",
+          "today": "Calls start with transcription on; lines stream into the call screen with both sides (direction) and partials. Accuracy on US English is not measured yet: that is I-16, not needed for this goal."
+        },
+        {
+          "n": 4,
+          "label": "Have a CRM with the test customer in it",
+          "state": "missing",
+          "item": "I-18",
+          "today": "There is no CRM. The 'CRM' step today is a Google Form intake filled with made-up demo customers (crmScrapeSimulation)."
+        },
+        {
+          "n": 5,
+          "label": "Point Amor at the CRM and keep it signed in",
+          "state": "missing",
+          "item": "I-19",
+          "today": "No CRM setting exists. For the first run the CRM address can be a config value."
+        },
+        {
+          "n": 6,
+          "label": "Find the caller in the CRM and open the record",
+          "state": "missing",
+          "item": "I-20",
+          "today": "Navigator and the embedded browser exist and already drive pages, but on a call they fill the demo form with fixture data (and an invented date of birth). Nothing searches a CRM by phone number."
+        },
+        {
+          "n": 7,
+          "label": "Show the found customer on the call screen",
+          "state": "partly",
+          "item": "I-20",
+          "today": "The customer card exists, but it is filled from demo fixtures, not from the CRM."
+        }
+      ]
+    }
+  ]
 }

@@ -38,7 +38,7 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 |---|---|---|---|
 | **Outcome goal** | Know the baselines and make Amor safe to put in front of real brokers | Real brokers use Amor on real calls, and at least two of them pay | Scale what the pilot proved: more carrier sites, the follow-up loop, and taught routines |
 | **Target outcomes** | O5.1, O5.2, O5.5, O1.4, O1.5 | O5.3, O5.4, O1.1, O1.2, O2.1, O2.3, O4.1 to O4.4 | O1.1, O1.3, O2.4, O2.5, O3.1 to O3.4 |
-| **Items, by score** | I-02 (4.35), I-13 (4.15), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-16 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-17 (3.60), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85), L-05 (2.75) |
+| **Items, by score** | I-20 (4.50, first goal), I-02 (4.35), I-13 (4.15), I-19 (4.00, first goal), I-04 (3.95), I-01 (3.60), I-18 (3.45, first goal), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-16 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-17 (3.60), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85), L-05 (2.75) |
 | **Experiments** | E1 | E2, E3, E4, E5, E6, E8 | E7, and re-run earlier ones on new sites as needed |
 
 ## Product areas and the first 10 brokers
@@ -51,14 +51,36 @@ For the first 10 US brokers, the focus is **Communications done really well**, a
 
 | Area | Now | Next | Later |
 |---|---|---|---|
-| Account & Setup | — | I-14 | — |
+| Account & Setup | I-19 | I-14 | — |
 | Communications | I-13, I-06 | I-16, I-17 | L-03 |
-| Navigator | I-04 | I-05, D-06, D-07, I-15 | L-01, L-04 |
+| Navigator | I-20, I-18, I-04 | I-05, D-06, D-07, I-15 | L-01, L-04 |
 | Brain | — | I-07, I-08 | L-02, I-09, L-05 |
 | Trust | — | I-11 | — |
 | Discovery & pilot | D-01, I-02, I-01, I-12 | I-03, I-10 | — |
 
 Account & Setup and Trust have little on the board by design: Setup's only job is a first helped call in under 3 minutes, and Trust is a gate on every area rather than a feature.
+
+---
+
+## First goal (G1) — call a customer and find them in the CRM
+
+Set by the founder on 2026-12-17: **open Amor, call a customer, see the call transcribed live, and Amor finds that customer in the CRM and opens their record.** It is the read half of the CRM autofill moment (I-15), and the first time Amor does something real in a broker's own system. The board's **First goal** view shows the same table.
+
+**Done when:** on an internal call to a test customer's US number, the customer's CRM record is open in Amor's browser and their name is on the call screen, with nothing typed by the broker and no demo data.
+
+**Not in this goal:** writing into the CRM (I-15), onboarding (I-14), the pilot bar for transcript accuracy (I-16), and recorded replay of the lookup (spec 4.3).
+
+| Step | State today | Where it is | Item |
+|---|---|---|---|
+| 1. Open Amor | Works | The Electron app runs on the Mac (`npm run dev`). An internal test needs no sign-in. | — |
+| 2. Call a US number | Partly | Calls go through the Voicee backend. A bare 10-digit US number becomes +55 (`normalizeE164`); type +1 until I-13's +1 default lands. | I-13 (the +1 part only) |
+| 3. Transcribe the call live | Works | Calls start with transcription on; both sides stream into the call screen. Accuracy on US English is not measured yet. | I-16 (later) |
+| 4. A CRM with the test customer in it | Missing | No CRM exists. The "CRM" step today fills a Google Form with made-up demo customers (`crmScrapeSimulation`). | **I-18** |
+| 5. Point Amor at the CRM, kept signed in | Missing | No CRM setting. A config value is enough for the first run. | **I-19** |
+| 6. Find the caller by phone and open the record | Missing | Navigator and the embedded browser drive pages already, but on a call they fill the demo form with fixture data. | **I-20** |
+| 7. Show the found customer on the call screen | Partly | The customer card exists but is filled from demo fixtures. | **I-20** |
+
+**Start with I-20.** It is the only step that does not exist at all and it carries the most risk: can Navigator find a customer in a real web CRM fast enough? Do the +1 fix and set up the test CRM (I-18) on the way in; build I-19 once the lookup works.
 
 ---
 
@@ -79,6 +101,14 @@ Account & Setup and Trust have little on the board by design: Setup's only job i
 | 4 | I-01 Pilot event log | 5 | Discovery & pilot | O1.1, O1.2, O1.5, O2.1, O2.3, O3.2, O4.1, O5.3 | M | 4 | 2 | 5 | 4 | 3 | **3.60** |
 | 5 | I-12 Competitive and channel review | 5 | Discovery & pilot | O4.5, O5.5 | S | 3 | 2 | 4 | 4 | 5 | **3.30** |
 | 6 | I-06 Prove the app stays responsive during calls | 1 | Communications | O1.5 | S | 2 | 3 | 3 | 4 | 4 | **2.95** |
+
+**First goal items (G1),** added 2026-12-17 and built ahead of the ranking above because the founder set the goal:
+
+| Order | Item | Pillar | Area | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | I-18 A test web CRM with US demo customers | 2 | Navigator | O2.1 | S | 3 | 2 | 4 | 5 | 5 | **3.45** |
+| 2 | I-20 Find the caller in the CRM when the call starts | 2 | Navigator | O2.1, O1.1, O4.4 | M | 5 | 5 | 5 | 3 | 3 | **4.50** |
+| 3 | I-19 Connect the CRM in Settings, signed in inside Amor | 2 | Account & Setup | O2.1, O4.2 | S–M | 4 | 4 | 4 | 4 | 4 | **4.00** |
 
 **Experiment in this horizon:** E1 (where conversations happen, and on what hardware), run inside I-02.
 
@@ -165,13 +195,34 @@ I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is
 - **Depends on:** I-13 (US numbers), the Voicee backend (email codes, Twilio verification, verified caller ID), I-11 (recording consent per call, sign-in rules).
 - **Spec:** [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md), section 3.
 
+### I-18 · A test web CRM with US demo customers
+
+- **What:** a real web CRM account used as a stand-in (a free tier is enough), loaded with 5 to 10 US test customers whose numbers the team can call.
+- **Why:** there is no CRM to look anyone up in; today's "CRM" step is a Google Form filled with made-up customers. Replaced by the first pilot broker's CRM once I-02 names it.
+- **Depends on:** nothing. No code.
+
+### I-20 · Find the caller in the CRM when the call starts
+
+- **What:** the read path of I-15, built first. When a call connects, Navigator opens the CRM in Amor's embedded browser, searches the customer's phone number and opens their record; the call screen shows the customer as the CRM has them instead of the demo fixture. Version 1 lets the model work out the lookup each time; recorded replay (spec 4.3) comes once it works. Read only.
+- **Why:** step 6 of the first goal and the step that does not exist yet. It replaces `crmScrapeSimulation` and the demo intake form on this path, and gives E8 its first real timings.
+- **Outcomes:** O2.1, O1.1, O4.4.
+- **Depends on:** I-18. E8 times it.
+
+### I-19 · Connect the CRM in Settings, signed in inside Amor
+
+- **What:** spec 4.1, split out of I-15. The broker pastes the CRM's address in Settings and signs in inside Amor's browser; the session is kept in its own partition; Settings shows Connected, Signed out or Not set up.
+- **Why:** the lookup is only repeatable once the CRM stays signed in between calls, and a broker has to be able to set it without a config file.
+- **Depends on:** D-06, D-07.
+
 ### I-15 · CRM autofill on the live call, in Amor's browser
+
+Settings (I-19) and the read path (I-20) were split out on 2026-12-17 for the first goal; I-15 keeps lookup on ring by replay, trigger phrases and the confirmed write path.
 
 - **What:** The broker connects their web CRM once (D-06). Amor learns how to find a customer by phone number in that CRM and saves it as a recorded workflow. When a call rings, Amor replays the lookup in a background tab, so the record is open before the broker says "let me find your record". The broker's own phrases trigger actions ("let me update your address"); Amor stages values from the transcript into the matching fields, shows numbers with the words they came from, and waits for the broker's confirm. Reading is automatic; writing is confirmed, and Amor never presses the CRM's own Save. If the CRM signs the broker out, Amor hands the tab back instead of getting stuck.
 - **Why:** it is the moment Amor is built toward, and it removes re-typing (P1) in the system brokers use most, not only in carrier sites.
 - **Outcomes:** O2.1 (calls start with the real record), O1.3 (broker time saved), O1.4 (fields filled correctly, nothing invented), O4.4 (the broker sees and controls every action).
 - **Alternatives:** Freefall or Opensky driving the CRM by streaming the screen (L-04; E8 compares them); a CRM API integration (L-02, still conditional on E2); a CSV import (I-07, which stays as the fallback for brokers without a web CRM).
-- **Depends on:** D-06, D-07, I-04 (no invented values), I-13, I-11, I-01. E8 runs before the write path is built.
+- **Depends on:** I-19, I-20, D-06, D-07, I-04 (no invented values), I-13, I-11, I-01. E8 runs before the write path is built.
 - **Spec:** [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md), section 4.
 
 ### I-16 · Calls and transcripts good enough to act on
@@ -311,7 +362,8 @@ D-01 US ✓ ────┬─> I-02 shadowing ─────┬─> I-07 custo
               ├─> I-12 competitive review
               ├─> I-13 US-ready ──────┤
               ├─> I-11 trust checks ──┤
-              └─> D-06 web CRM ✓, D-07 embedded browser ✓ ─> I-15 CRM autofill (E8) ─> I-03
+              └─> D-06 web CRM ✓, D-07 embedded browser ✓ ─> I-19 CRM in Settings ─┐
+I-18 test CRM ─> I-20 find the caller in the CRM (first goal) ─────────────────────┴─> I-15 CRM autofill (E8) ─> I-03
 I-13 US-ready ─> I-14 onboarding ─┬─> I-16 calls and transcripts ─────────────────────> I-03
                                   └─> I-17 messages and media
 I-07 + I-08 customer memory ─> I-09 Lessons ─> L-05 broker and agency style

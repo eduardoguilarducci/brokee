@@ -160,6 +160,8 @@ Borrowed from Freefall: run each action as soon as the plan line is written; sen
 
 ## 9. Build order
 
+**First goal (G1, set 2026-12-17):** call a customer and find them in the CRM. It pulls the read path forward, ahead of onboarding: a test CRM (I-18), then the lookup when the call connects, model-driven at first (I-20, the read part of 4.3 and 4.4), then 4.1 Settings (I-19). The order below is unchanged after that.
+
 1. I-13 phone defaults (+1), then **3.1 email code** and **3.2 phone verification** (backend first, then the onboarding screens). **3.3 microphone only.**
 2. **4.1 Settings → CRM** with sign-in in the embedded browser and connection status.
 3. **E8** on a demo web CRM: model-driven lookup, then recorded replay, timed against Opensky/Freefall.
