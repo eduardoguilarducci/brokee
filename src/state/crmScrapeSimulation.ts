@@ -1,7 +1,6 @@
 import type { CustomerProfile, InsightsSnapshot, Quote } from "../api/client";
 import {
   DEMO_INTAKE_URL,
-  defaultBrokerDob,
   type BrokerFormPayload,
 } from "./brokerForm";
 import { DEMO_RECENT_CONTACTS } from "./recentContacts";
@@ -12,7 +11,7 @@ const INTAKE_URL = DEMO_INTAKE_URL;
 export type CrmGatherStageId =
   | "open_form"
   | "fill_name"
-  | "fill_dob"
+  | "fill_fields"
   | "fill_phone"
   | "submit_form"
   | "read_quote"
@@ -55,9 +54,9 @@ export type CrmGatherSnapshot = {
 
 export function buildBrokerPayload(phone: string, fixture: CrmFixture): BrokerFormPayload {
   const fullName = fixture.profile.fullName || "Customer";
+  // No date of birth: the demo has none, and Amor never makes one up.
   return {
     fullName,
-    dateOfBirth: defaultBrokerDob(fullName),
     phoneNumber: phone,
   };
 }
@@ -87,7 +86,7 @@ export function buildCrmGatherStages(phone: string, fixture: CrmFixture): CrmGat
       percent: 28,
     },
     {
-      id: "fill_dob",
+      id: "fill_fields",
       label: "Filling required fields",
       detail: "Navigator filling visible form fields from context…",
       url: INTAKE_URL,

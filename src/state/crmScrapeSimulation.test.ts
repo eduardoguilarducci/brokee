@@ -20,7 +20,7 @@ assert.equal(early.brokerQuoteNumber, undefined, "no quote before confirmation")
 
 const mid = profileAfterStage(
   phone,
-  ["open_form", "fill_name", "fill_dob", "fill_phone"],
+  ["open_form", "fill_name", "fill_fields", "fill_phone"],
   fixture,
 );
 assert.ok((mid.currentPolicies?.length || 0) > 0, "policies filled");

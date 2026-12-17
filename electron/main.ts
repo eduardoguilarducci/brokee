@@ -44,6 +44,9 @@ import {
 } from "./macPermissions";
 import { DesktopHost } from "./desktopControl";
 import { CrmNavigator, type CrmLookupInput } from "./crmNavigator";
+import { AmorStore } from "./amorStore";
+import type { CallCapture, CallOutcome } from "../src/memory/types";
+import type { RecordChange } from "../src/crm/recordUpdater";
 import type { FillValue } from "../src/crm/newContact";
 import { NavigationService, navEngineEnabled } from "./navigationService";
 import type { NavigationRequest } from "../src/navigation/types";
@@ -1182,6 +1185,52 @@ function registerIPC() {
       : [];
     if (values.length === 0) throw new Error("Nothing to save.");
     return requireCrm().createContact({ values, name: String(input?.name || "").slice(0, 120) });
+  });
+
+  // Save the call back into an existing record (only after the broker pressed Save in Amor).
+  ipcMain.handle("crm:update-record", (_evt, input: { recordUrl?: unknown; name?: unknown; changes?: unknown; note?: unknown; task?: unknown }) => {
+    const recordUrl = String(input?.recordUrl || "");
+    if (!/^https?:\/\//i.test(recordUrl)) throw new Error("No CRM record to save to.");
+    const changes: RecordChange[] = Array.isArray(input?.changes)
+      ? input.changes
+          .filter((c): c is RecordChange => Boolean(c) && typeof c.label === "string" && typeof c.value === "string" && typeof c.slot === "string")
+          .slice(0, 20)
+          .map((c) => ({ slot: c.slot, label: c.label.slice(0, 80), value: c.value.slice(0, 300) }))
+      : [];
+    const rawTask = input?.task as { title?: unknown; due?: unknown } | null | undefined;
+    const task =
+      rawTask && typeof rawTask.title === "string" && rawTask.title.trim()
+        ? { title: rawTask.title.slice(0, 200), due: typeof rawTask.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawTask.due) ? rawTask.due : null }
+        : null;
+    const note = typeof input?.note === "string" && input.note.trim() ? input.note.slice(0, 4000) : null;
+    return requireCrm().updateRecord({ recordUrl, name: String(input?.name || "").slice(0, 120), changes, note, task });
+  });
+
+  // ——— Amor's memory: the local data folder (calls, customers, quotes) ———
+  const memoryRoot = process.env.AMOR_DATA_DIR?.trim() || path.join(app.getPath("userData"), "data");
+  const amorStore = new AmorStore(memoryRoot);
+  console.log(`[memory] data folder: ${memoryRoot}`);
+  ipcMain.handle("memory:record-call", (_evt, input: CallCapture) => {
+    if (!input || typeof input.callId !== "string" || !input.callId) throw new Error("No call to record.");
+    return amorStore.recordCall(input);
+  });
+  ipcMain.handle("memory:save-outcome", (_evt, input: CallOutcome) => {
+    if (!input || typeof input.callId !== "string" || !input.callId) throw new Error("No call to save.");
+    return amorStore.saveOutcome(input);
+  });
+  ipcMain.handle("memory:context", (_evt, input: { crmRecordUrl?: unknown; phone?: unknown; name?: unknown }) =>
+    amorStore.customerContext({
+      crmRecordUrl: typeof input?.crmRecordUrl === "string" ? input.crmRecordUrl : null,
+      phone: typeof input?.phone === "string" ? input.phone : null,
+      name: typeof input?.name === "string" ? input.name : null,
+    }),
+  );
+  ipcMain.handle("memory:reveal", async (_evt, input: { callId?: unknown }) => {
+    const dir = (typeof input?.callId === "string" && amorStore.findCallDir(input.callId)) || memoryRoot;
+    mkdirSync(dir, { recursive: true });
+    const err = await shell.openPath(dir);
+    if (err) throw new Error(err);
+    return { path: dir };
   });
 
   // ——— Adaptive navigation engine (experimental, behind AMOR_NAV_ENGINE) ———

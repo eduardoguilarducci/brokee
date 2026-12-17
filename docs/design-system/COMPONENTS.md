@@ -31,6 +31,7 @@ CSS classes (`.btn`, `.icon-btn`, `.pill`, `.input`, `.chip`, `.tab`, `.card`, �
 | `CrmGatherPanel` | Thin horizontal CRM gather progress: status + track + icon steps |
 | `CrmLookupPanel` | Navigator strip (soft teal, warning-tinted on failure): teal Navigator blob (pulses while busy), title such as “Found in 4.0s”, numbered steps (done green, current bold, failed red); also the new-client steps (I-21) |
 | `NewClientPanel` | I-21 new-client checklist: the CRM's own required fields tick off (✓ / ○) as heard on the call, `heard 00:12` / `dialed` / `edited` source in mono, inline Edit, warning-tinted “Still missing” banner that turns success-tinted when complete, primary “Save to CRM” disabled until complete. Stands in for `CallContactCard` until the broker saves |
+| `CallSavePanel` | Hang-up panel for an existing customer: reuses the `new-client` card, head and list. Each change row: checkbox, the CRM's label, old value struck through → new value (bold when ticked), inline Edit, the customer's words in italics, a warning-tinted caution chip (birth date starts unticked). Then a Call note textarea, a Follow-up row (checkbox, title, date), a success-tinted results list per part (fields, task, note, memory), primary “Save to CRM” plus “Keep in Amor only”; after saving, “Show in data folder”. Stands in for `CallContactCard` once the call has ended |
 | `LiveTranscript` | Live bubble lines + jump-to-live |
 | `CustomerProfileCard` | CRM-style profile (detailed / expandable) |
 | `RichMessage` | Markdown agent bubbles |

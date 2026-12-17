@@ -3,7 +3,7 @@
  * the customer card. Pure functions, shared by the session hook and tests.
  */
 import type { CustomerProfile } from "../api/client";
-import type { LookupResult, LookupStep } from "./lookupRunner";
+import type { CrmRecordSummary, LookupResult, LookupStep } from "./lookupRunner";
 import { formatUsPhone } from "./phone";
 
 export type CrmLookupStatus =
@@ -28,6 +28,8 @@ export type CrmLookupSnapshot = {
   name: string | null;
   basis: "phone+name" | "phone" | "name" | "email" | null;
   recordUrl: string | null;
+  /** The record as Amor read it (what the hang-up panel compares the call against). */
+  record?: CrmRecordSummary | null;
   /** People who share the number (ambiguous): pick one or wait for a name. */
   candidates: Array<{ title: string; detail: string }>;
   message: string | null;
@@ -83,7 +85,7 @@ export function snapshotFromResult(
   const base = { ...prev, steps: r.steps, elapsedMs: r.totalMs, crmHost: hostOf(r.crmUrl), via: engineLine(r) };
   switch (r.status) {
     case "found":
-      return { ...base, status: "found", name: r.record.name, basis: r.basis, recordUrl: r.record.url, candidates: [], message: null };
+      return { ...base, status: "found", name: r.record.name, basis: r.basis, recordUrl: r.record.url, record: r.record, candidates: [], message: null };
     case "ambiguous":
       return {
         ...base,

@@ -4,6 +4,9 @@ import type { CrmSettingsView } from "../src/crm/crmSettings";
 import type { LookupResult, LookupStep } from "../src/crm/lookupRunner";
 import type { CreateContactResult, NewContactFormResult } from "../src/crm/contactCreator";
 import type { FillValue } from "../src/crm/newContact";
+import type { RecordChange, UpdateRecordResult } from "../src/crm/recordUpdater";
+import type { FollowUp } from "../src/crm/callChanges";
+import type { CallCapture, CallOutcome, CustomerContext } from "../src/memory/types";
 
 export type CrmLookupRequest = {
   lookupId: string;
@@ -204,8 +207,16 @@ export type VoiceeAgentAPI = {
   crmHearName: (input: { turns: Array<{ direction: string; text: string }> }) => Promise<{ firstName?: string; lastName?: string } | null>;
   /** New client (I-21): only after the broker pressed Save in Amor. */
   crmCreateContact: (input: { values: FillValue[]; name: string }) => Promise<CreateContactResult>;
+  /** Save the call back into an existing record: only after the broker pressed Save in Amor. */
+  crmUpdateRecord: (input: { recordUrl: string; name: string; changes: RecordChange[]; note: string | null; task: FollowUp | null }) => Promise<UpdateRecordResult>;
   /** Show the CRM view in the browser slot (true) or hand the slot back (false). */
   crmReveal: (on: boolean) => Promise<CrmSettingsView>;
+  /** Amor's memory (local data folder): keep a call at hang-up, then what the broker saved. */
+  memoryRecordCall: (input: CallCapture) => Promise<{ callId: string; dir: string; customerId: string | null }>;
+  memorySaveOutcome: (input: CallOutcome) => Promise<{ customerId: string | null; dir: string | null }>;
+  memoryContext: (input: { crmRecordUrl?: string | null; phone?: string | null; name?: string | null }) => Promise<CustomerContext | null>;
+  /** Open the data folder (or one call's folder) in Finder. */
+  memoryReveal: (callId?: string | null) => Promise<{ path: string }>;
   /** Adaptive navigation engine (only when Amor runs with AMOR_NAV_ENGINE=1). */
   navStart: (input: { objective: string; inputs: Record<string, string>; url?: string }) => Promise<{ id: string }>;
   navCancel: (id: string) => Promise<boolean>;
@@ -297,6 +308,11 @@ const agent: VoiceeAgentAPI = {
   crmNewContactForm: () => ipcRenderer.invoke("crm:new-contact-form"),
   crmHearName: (input) => ipcRenderer.invoke("crm:hear-name", input),
   crmCreateContact: (input) => ipcRenderer.invoke("crm:create-contact", input),
+  crmUpdateRecord: (input) => ipcRenderer.invoke("crm:update-record", input),
+  memoryRecordCall: (input) => ipcRenderer.invoke("memory:record-call", input),
+  memorySaveOutcome: (input) => ipcRenderer.invoke("memory:save-outcome", input),
+  memoryContext: (input) => ipcRenderer.invoke("memory:context", input),
+  memoryReveal: (callId) => ipcRenderer.invoke("memory:reveal", { callId: callId ?? null }),
   navStart: (input) => ipcRenderer.invoke("nav:start", input),
   navCancel: (id) => ipcRenderer.invoke("nav:cancel", { id }),
   navApprove: (approvalId, ok) => ipcRenderer.invoke("nav:approve", { approvalId, ok }),

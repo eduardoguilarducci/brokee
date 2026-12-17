@@ -35,6 +35,7 @@ import {
   type CreateContactResult,
   type NewContactFormResult,
 } from "../src/crm/contactCreator";
+import { updateRecordInCrm, type UpdateRecordRequest, type UpdateRecordResult } from "../src/crm/recordUpdater";
 import type { FillValue } from "../src/crm/newContact";
 import { findCustomerHandler } from "../src/crm/recipeWorkflow";
 import type { ObjectiveHandler } from "../src/navigation/engine";
@@ -448,6 +449,19 @@ export class CrmNavigator {
     this.ensureView();
     const result = await createContactInCrm(this.driver(), { baseUrl: this.stored.url, values: input.values, name: input.name });
     console.log(`[crm] create contact → ${result.status} in ${result.ms} ms`);
+    return result;
+  }
+
+  // ——— save the call back into an existing record ———
+
+  /** The broker pressed Save at hang-up: write the ticked changes, the follow-up task and the call note. */
+  async updateRecord(input: UpdateRecordRequest): Promise<UpdateRecordResult> {
+    this.cancel();
+    this.ensureView();
+    const result = await updateRecordInCrm(this.driver(), input);
+    console.log(
+      `[crm] update record → fields:${result.fields.status} task:${result.task.status} note:${result.note.status} in ${result.ms} ms`,
+    );
     return result;
   }
 

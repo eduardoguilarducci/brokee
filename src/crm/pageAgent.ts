@@ -10,9 +10,11 @@
  * Nothing here is specific to one CRM. Search boxes, results and record fields
  * are found by role, label, placeholder and layout patterns common to web apps.
  * Lookups are read only: the agent types into search boxes and clicks results.
- * The only write is a new contact (I-21): `newContact` / `readForm` open and
- * read the CRM's own New contact form, and `fillForm` + `submitForm` run only
- * after the broker pressed Save in Amor. The agent never deletes anything.
+ * Writes happen only after the broker pressed Save in Amor: a new contact
+ * (I-21: `newContact` / `readForm` open and read the CRM's own form) and the
+ * call saved back to an existing record (`openAction` opens its Edit, note or
+ * task form). `fillForm` + `submitForm` do the typing and pressing. The agent
+ * never deletes anything.
  */
 
 export type PageCommand =
@@ -39,11 +41,16 @@ export type PageCommand =
   | { op: "clickNav"; ref: string }
   /** Click the CRM's "New contact" / "Add client" button. */
   | { op: "newContact" }
-  /** Read the biggest form on the page (or open dialog): its fields and what is required. */
-  | { op: "readForm" }
+  /**
+   * Read the biggest form on the page (or open dialog): its fields and what is required.
+   * `want` (a regex source) prefers the form with a field whose label matches it (a note box).
+   */
+  | { op: "readForm"; want?: string }
+  /** On a record page: click its Edit / Add note / New task control (only after the broker pressed Save). */
+  | { op: "openAction"; action: "edit" | "note" | "task" }
   | { op: "fillForm"; values: Array<{ selector: string; value: string; kind: string }> }
   /** Press the form's Create / Save button (only after the broker pressed Save in Amor). */
-  | { op: "submitForm" };
+  | { op: "submitForm"; want?: string };
 
 export type PageFormField = {
   selector: string;
@@ -403,11 +410,22 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
     }
     return out;
   };
-  const formRoot = (): Element | null => {
+  const formRoot = (want?: string): Element | null => {
     const roots = Array.from(document.querySelectorAll('[role="dialog"],dialog[open],form')).filter(visible);
+    let wantRe: RegExp | null = null;
+    try {
+      wantRe = want ? new RegExp(want, "i") : null;
+    } catch {}
+    // An open dialog wins over the page behind it.
+    const dialogs = roots.filter((r) => r.matches('[role="dialog"],dialog[open]') && fieldsIn(r).length > 0);
+    const pool = dialogs.length ? dialogs : roots;
+    if (wantRe) {
+      const hit = pool.find((r) => fieldsIn(r).some((f) => wantRe!.test(f.info.label)));
+      if (hit) return hit;
+    }
     let best: Element | null = null;
-    let bestN = 1;
-    for (const r of roots) {
+    let bestN = wantRe ? 0 : 1;
+    for (const r of pool) {
       const n = fieldsIn(r).length;
       if (n > bestN) {
         best = r;
@@ -420,7 +438,7 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
     const btns = Array.from(root.querySelectorAll('button,[role="button"],input[type="submit"]')).filter(visible);
     const label = (b: Element) => text(b) || (b as HTMLInputElement).value || b.getAttribute("aria-label") || "";
     return (
-      btns.find((b) => /^(create|save|add|submit)\b/i.test(label(b)) && !/cancel|close|delete/i.test(label(b))) ||
+      btns.find((b) => /^(create|save|add|submit|post|log|update|done)\b/i.test(label(b)) && !/cancel|close|delete/i.test(label(b))) ||
       btns.find((b) => (b as HTMLButtonElement).type === "submit") ||
       null
     );
@@ -635,9 +653,27 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
         return { ok: true, text: hit.t };
       }
 
+      case "openAction": {
+        const res: Record<string, RegExp> = {
+          edit: /^(edit|update|modify)\b(?!.{0,20}\b(note|task|activity)s?\b).{0,24}$|^✎$|^✏/i,
+          note: /^\+?\s*(?:(add|new|log|write|create)\b.{0,12}\b(note|comment|activity|call)s?|notes?)\s*$/i,
+          task: /^\+?\s*(?:(add|new|create|schedule)\b.{0,12}\b(task|follow[- ]?up|reminder|to-?do)s?|tasks?)\s*$/i,
+        };
+        const re = res[cmd.action];
+        const els = Array.from(document.querySelectorAll("a[href],button,[role='button'],[role='link'],[role='menuitem'],[role='tab']"))
+          .filter((el) => visible(el) && !el.closest("nav,[role='navigation']"))
+          .map((el) => ({ el, t: (text(el) || el.getAttribute("aria-label") || el.getAttribute("title") || "").trim() }))
+          .filter((x) => x.t.length <= 40 && re.test(x.t))
+          .sort((a, b) => a.t.length - b.t.length);
+        const hit = els[0];
+        if (!hit) return { ok: false };
+        setTimeout(() => clickLikeAPerson(hit.el), 0);
+        return { ok: true, text: hit.t };
+      }
+
       case "readForm": {
         await settle({ maxMs: 1500, quietMs: 200 });
-        const root = formRoot();
+        const root = formRoot(cmd.want);
         if (!root) return { url: location.href, found: false, fields: [], submitText: null, errors: [] } satisfies PageForm;
         const submit = submitIn(root);
         return {
@@ -684,7 +720,7 @@ export async function crmPageAgent(cmd: PageCommand): Promise<unknown> {
       }
 
       case "submitForm": {
-        const root = formRoot();
+        const root = formRoot(cmd.want);
         const btn = root ? submitIn(root) : null;
         if (!btn) return { ok: false };
         setTimeout(() => clickLikeAPerson(btn), 0);
