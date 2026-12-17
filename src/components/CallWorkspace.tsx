@@ -12,6 +12,7 @@ import { CallControlsBar } from "./CallControlsBar";
 import { CallHeader } from "./CallHeader";
 import { CrmGatherPanel } from "./CrmGatherPanel";
 import { CrmLookupPanel } from "./CrmLookupPanel";
+import { NewClientPanel } from "./NewClientPanel";
 import { useDomain } from "../domain/domainStore";
 import { getCompanionActions } from "../domain/companionActions";
 import { ListeningBar } from "./ListeningBar";
@@ -101,6 +102,11 @@ export function CallWorkspace({
 
   const crmLookup = useDomain((s) => s.crmLookup);
   const lookupForThisCall = crmLookup && crmLookup.callId === call.id ? crmLookup : null;
+  const newClient = useDomain((s) => s.newClient);
+  const newClientForThisCall = newClient && newClient.callId === call.id ? newClient : null;
+  // The checklist stands in for the customer card until the broker saves.
+  const showNewClient =
+    newClientForThisCall && (newClientForThisCall.status === "collecting" || newClientForThisCall.status === "saving");
   const customerLabel = profile?.fullName || "Customer";
   const ended = ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
   const connected = call.state === "ESTABLISHED";
@@ -133,6 +139,7 @@ export function CallWorkspace({
       {lookupForThisCall ? (
         <CrmLookupPanel
           lookup={lookupForThisCall}
+          newClient={newClientForThisCall}
           onOpenCrm={() => getCompanionActions().openCrmRecord()}
           onPickCandidate={(name) => getCompanionActions().pickCrmCandidate(name)}
         />
@@ -140,6 +147,14 @@ export function CallWorkspace({
         <CrmGatherPanel gather={crmGather} />
       ) : null}
 
+      {showNewClient ? (
+        <NewClientPanel
+          draft={newClientForThisCall}
+          ended={ended}
+          onEdit={(key, value) => getCompanionActions().editNewClientField(key, value)}
+          onSave={() => getCompanionActions().saveNewClient()}
+        />
+      ) : (
       <CallContactCard
         profile={profile}
         remoteNumber={remoteNumber}
@@ -149,6 +164,7 @@ export function CallWorkspace({
           brokerQuoteNumber || crmGather?.brokerQuoteNumber || profile?.brokerQuoteNumber
         }
       />
+      )}
 
       <div className="workspace-main">
         <div className="workspace-conversation">

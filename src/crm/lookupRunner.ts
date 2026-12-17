@@ -120,7 +120,7 @@ function originOf(url: string): string {
 }
 
 /** Same CRM: same origin, and under the configured path (e.g. https://host/crm/). */
-function withinCrm(url: string, baseUrl: string): boolean {
+export function withinCrm(url: string, baseUrl: string): boolean {
   try {
     const u = new URL(url);
     const b = new URL(baseUrl);
@@ -151,7 +151,7 @@ export function summarizeRecord(rec: PageRecord, fallbackName: string): CrmRecor
 }
 
 /** Give a click or Enter a moment to start a navigation, then wait for it to finish. */
-async function settlePage(driver: PageDriver): Promise<void> {
+export async function settlePage(driver: PageDriver): Promise<void> {
   await new Promise((r) => setTimeout(r, 60));
   await driver.waitForLoad(5000);
 }

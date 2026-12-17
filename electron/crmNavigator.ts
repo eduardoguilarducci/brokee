@@ -10,8 +10,10 @@
  * the answer is on the page, per-action timing, recorded workflows) without their
  * screen streaming.
  *
- * Read only: Amor types into the CRM's search box and opens a record. It never
- * presses Save, Submit or Delete.
+ * Lookups are read only: Amor types into the CRM's search box and opens a record.
+ * The one write is a new client (I-21): Amor opens and reads the CRM's New
+ * contact form when the caller isn't in the CRM, and fills and submits it only
+ * when the broker presses Save in Amor. It never deletes anything.
  */
 import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,6 +26,13 @@ import {
   type PageDriver,
 } from "../src/crm/lookupRunner";
 import type { CallerIdentity } from "../src/crm/callerMatch";
+import {
+  createContactInCrm,
+  openNewContactForm,
+  type CreateContactResult,
+  type NewContactFormResult,
+} from "../src/crm/contactCreator";
+import type { FillValue } from "../src/crm/newContact";
 import { findCustomerHandler } from "../src/crm/recipeWorkflow";
 import type { ObjectiveHandler } from "../src/navigation/engine";
 import type { NavDriver } from "../src/navigation/observation";
@@ -374,6 +383,28 @@ export class CrmNavigator {
 
   cancel(): void {
     this.activeLookup++;
+  }
+
+  // ——— new client (I-21) ———
+
+  /** Open the CRM's New contact form and read its fields. Types nothing. */
+  async readNewContactForm(): Promise<NewContactFormResult> {
+    this.ensureView();
+    const result = await openNewContactForm(this.driver(), this.stored.url);
+    console.log(`[crm] new contact form → ${result.status} in ${result.ms} ms${result.status === "ok" ? ` (${result.fields.length} fields, ${result.fields.filter((f) => f.required).length} required)` : ""}`);
+    if (result.status === "signed_out") {
+      this.connection = "signed_out";
+      this.emitStatus();
+    }
+    return result;
+  }
+
+  /** The broker pressed Save in Amor: fill the CRM's form and create the contact. */
+  async createContact(input: { values: FillValue[]; name: string }): Promise<CreateContactResult> {
+    this.ensureView();
+    const result = await createContactInCrm(this.driver(), { baseUrl: this.stored.url, values: input.values, name: input.name });
+    console.log(`[crm] create contact → ${result.status} in ${result.ms} ms`);
+    return result;
   }
 
   destroy(): void {
