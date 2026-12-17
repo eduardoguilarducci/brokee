@@ -45,7 +45,7 @@ function headline(l: CrmLookupSnapshot): string {
     case "found":
       return `Found ${l.name ?? "the customer"} in your CRM`;
     case "ambiguous":
-      return "Several customers share this number";
+      return l.heardName ? `More than one possible ${l.heardName}. Pick the right one` : "Several customers share this number";
     case "not_found":
       return l.heardName ? `No ${l.heardName} in your CRM` : "Not found by phone. Ask for their name or email";
     case "signed_out":
