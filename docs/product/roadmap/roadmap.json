@@ -1,14 +1,15 @@
 {
   "title": "Amor — Outcome-driven roadmap",
   "status": "draft for review",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "sources": [
     "VISION.md",
     "STRATEGY.md",
     "OUTCOMES.md",
     "ROADMAP.md",
     "EXPERIMENTS.md",
-    "docs/product/specs/onboarding-and-crm-autofill.md"
+    "docs/product/specs/onboarding-and-crm-autofill.md",
+    "docs/product/PRODUCT_AREAS.md"
   ],
   "evidence_note": "The repository holds no customer evidence. Every score is a judgement from the product documents, and confidence is low by design until the Now horizon reports.",
   "scoring": {
@@ -48,6 +49,62 @@
       "id": "P5",
       "name": "Prove it with real brokers",
       "role": "Sets the order"
+    }
+  ],
+  "areas": [
+    {
+      "id": "setup",
+      "name": "Account & Setup",
+      "kind": "foundation",
+      "order": 0,
+      "scope": "Sign-in, linking and verifying the broker's phone number, permissions, the CRM link in Settings, and later billing and team seats.",
+      "done_when": "A new broker places their first helped call in under 3 minutes.",
+      "first_10": "Thin: email code, verified number, microphone (I-14)."
+    },
+    {
+      "id": "communications",
+      "name": "Communications",
+      "kind": "pillar",
+      "order": 1,
+      "scope": "Everything that moves between the broker and the customer: calls, live transcription, SMS and other messages, photos and documents the customer sends, and the call journal.",
+      "done_when": "Nothing the customer says or sends is lost.",
+      "first_10": "Done really well. Pilot bar: calls never fail, the transcript is accurate on the details Amor acts on, and everything the customer sends lands on their record."
+    },
+    {
+      "id": "navigator",
+      "name": "Navigator",
+      "kind": "pillar",
+      "order": 2,
+      "scope": "Everything Amor does in other systems: CRM lookup and autofill in Amor's browser, recorded workflows, carrier portals, comparative raters and quotes.",
+      "done_when": "The broker stops re-typing.",
+      "first_10": "Thin slice: the CRM autofill moment (I-15)."
+    },
+    {
+      "id": "brain",
+      "name": "Brain",
+      "kind": "pillar",
+      "order": 3,
+      "scope": "Everything Amor knows, in three layers: customer memory (this customer across calls, messages and media), the agency playbook (Lessons, carrier rules, scripts) and the broker's own style. Live suggestions during the call draw on it.",
+      "done_when": "Amor handles the second call better than the first.",
+      "first_10": "Starts as plain customer memory (I-07, I-08)."
+    },
+    {
+      "id": "trust",
+      "name": "Trust",
+      "kind": "cross-cutting",
+      "order": 4,
+      "scope": "Recording consent by state, texting rules (TCPA), sensitive-data redaction, an audit log of what Amor typed, undo, and data retention. Built alongside every area.",
+      "done_when": "A broker can see, stop and undo anything Amor did, and every call and message follows US rules.",
+      "first_10": "Gate before the first pilot call (I-11)."
+    },
+    {
+      "id": "discovery",
+      "name": "Discovery & pilot",
+      "kind": "not a product area",
+      "order": 5,
+      "scope": "Research, measurement and the concierge pilot: work that proves what to build rather than being part of the app.",
+      "done_when": "The roadmap rests on observation, and someone pays.",
+      "first_10": "Shadowing, event log, concierge pilot."
     }
   ],
   "outcomes": [
@@ -255,6 +312,7 @@
       "title": "First market: United States (decided)",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O5.1",
         "O5.2"
@@ -280,6 +338,7 @@
       "title": "Broker shadowing and interview kit",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O5.1",
         "O5.2",
@@ -310,6 +369,7 @@
       "title": "Make Amor work for US brokers",
       "pillar": "P1",
       "horizon": "now",
+      "area": "communications",
       "outcomes": [
         "O1.4",
         "O5.3"
@@ -337,6 +397,7 @@
       "title": "Remove invented values from intake",
       "pillar": "P1",
       "horizon": "now",
+      "area": "navigator",
       "outcomes": [
         "O1.4",
         "O4.3"
@@ -362,6 +423,7 @@
       "title": "Pilot event log",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O1.1",
         "O1.2",
@@ -395,6 +457,7 @@
       "title": "Competitive and channel review",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O4.5",
         "O5.5"
@@ -422,6 +485,7 @@
       "title": "Prove the app stays responsive during calls",
       "pillar": "P1",
       "horizon": "now",
+      "area": "communications",
       "outcomes": [
         "O1.5"
       ],
@@ -448,6 +512,7 @@
       "title": "Concierge pilot",
       "pillar": "P5",
       "horizon": "next",
+      "area": "discovery",
       "outcomes": [
         "O5.3",
         "O5.4",
@@ -487,6 +552,7 @@
       "title": "First real carrier site, with a recorded success rate",
       "pillar": "P1",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O1.2",
@@ -522,6 +588,7 @@
       "title": "CRM is web-based, set in Settings (decided)",
       "pillar": "P2",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O2.1"
       ],
@@ -546,6 +613,7 @@
       "title": "CRM work runs in Amor's embedded browser (decided, revisit with E8)",
       "pillar": "P2",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O4.2"
@@ -575,6 +643,7 @@
       "title": "CRM autofill on the live call, in Amor's browser",
       "pillar": "P2",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O2.1",
         "O1.3",
@@ -611,6 +680,7 @@
       "title": "Easy onboarding: email code, verified phone, microphone",
       "pillar": "P5",
       "horizon": "next",
+      "area": "setup",
       "outcomes": [
         "O5.3",
         "O4.5"
@@ -639,6 +709,7 @@
       "title": "Trust checks before the pilot",
       "pillar": "P4",
       "horizon": "next",
+      "area": "trust",
       "outcomes": [
         "O4.1",
         "O4.2",
@@ -669,6 +740,7 @@
       "title": "Real customer context via spreadsheet import",
       "pillar": "P2",
       "horizon": "next",
+      "area": "brain",
       "outcomes": [
         "O2.1",
         "O2.2",
@@ -700,6 +772,7 @@
       "title": "Real post-call notes and follow-ups",
       "pillar": "P2",
       "horizon": "next",
+      "area": "brain",
       "outcomes": [
         "O2.3",
         "O2.4",
@@ -729,6 +802,7 @@
       "title": "Measure repetitive work before automating it",
       "pillar": "P3",
       "horizon": "next",
+      "area": "discovery",
       "outcomes": [
         "O3.4"
       ],
@@ -755,6 +829,7 @@
       "title": "Multi-carrier fan-out",
       "pillar": "P1",
       "horizon": "later",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O1.3"
@@ -784,6 +859,7 @@
       "title": "Navigator on the broker's whole Mac, built on Freefall and Opensky",
       "pillar": "P1",
       "horizon": "later",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O1.3",
@@ -818,6 +894,7 @@
       "title": "Send the follow-up to the customer",
       "pillar": "P2",
       "horizon": "later",
+      "area": "communications",
       "outcomes": [
         "O2.4",
         "O2.3"
@@ -847,6 +924,7 @@
       "title": "CRM API integration",
       "pillar": "P2",
       "horizon": "later",
+      "area": "brain",
       "outcomes": [
         "O2.1",
         "O2.4"
@@ -877,6 +955,7 @@
       "title": "Close the Lessons loop with review and approval",
       "pillar": "P3",
       "horizon": "later",
+      "area": "brain",
       "outcomes": [
         "O3.1",
         "O3.2",
@@ -902,6 +981,101 @@
       ],
       "why_this_horizon": "Low confidence until E6 shows whether brokers will teach, and A3 (Mac) is tested in E1.",
       "status": "not started"
+    },
+    {
+      "id": "I-16",
+      "kind": "initiative",
+      "title": "Calls and transcripts good enough to act on",
+      "pillar": "P1",
+      "horizon": "next",
+      "area": "communications",
+      "outcomes": [
+        "O4.1",
+        "O1.4",
+        "O1.5",
+        "O5.3"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 5,
+        "customer_value": 5,
+        "strategic_alignment": 5,
+        "confidence": 3,
+        "ease": 2
+      },
+      "summary": "Communications' pilot bar for the first 10 US brokers. Calls from the broker's own verified number never drop and have no delay the customer can hear. The live transcript gets right the details Amor acts on (names, dates of birth, addresses, VINs, policy numbers), and when it is unsure it says so instead of guessing. Measured on every pilot call through I-01: dropped calls, audio delay, and the share of key details the broker had to correct.",
+      "depends_on": [
+        "I-13",
+        "I-14",
+        "I-01"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Decided 2026-12-17: Communications is the area the first 10 brokers get done really well, and CRM autofill (I-15) is only as good as the transcript it reads. It must pass before the pilot's first real call.",
+      "status": "not started",
+      "score": 4.4
+    },
+    {
+      "id": "I-17",
+      "kind": "initiative",
+      "title": "Customer messages and media land on the customer's record",
+      "pillar": "P2",
+      "horizon": "next",
+      "area": "communications",
+      "outcomes": [
+        "O2.1",
+        "O2.3",
+        "O2.4"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 2,
+        "ease": 3
+      },
+      "summary": "SMS to and from the broker's number, and the photos and documents customers send (driver's license, declarations page, car photos), show up in Amor next to the calls, attached to the right customer. One place for everything the customer said or sent. Other channels (WhatsApp, email) wait for E1 to show which ones US customers actually use. Texting follows TCPA rules through I-11.",
+      "depends_on": [
+        "I-14",
+        "I-11"
+      ],
+      "experiments": [
+        "E1"
+      ],
+      "why_this_horizon": "Part of Communications' pilot bar (nothing the customer sends gets lost). Confidence is low until shadowing (E1) shows how much happens over text.",
+      "status": "not started",
+      "score": 3.6
+    },
+    {
+      "id": "L-05",
+      "kind": "initiative",
+      "title": "Learn each broker's and agency's way of working",
+      "pillar": "P3",
+      "horizon": "later",
+      "area": "brain",
+      "outcomes": [
+        "O3.1",
+        "O3.3",
+        "O4.3"
+      ],
+      "effort": "L",
+      "scores": {
+        "impact": 3,
+        "customer_value": 4,
+        "strategic_alignment": 3,
+        "confidence": 1,
+        "ease": 1
+      },
+      "summary": "The Brain's two upper layers. Agency playbook: carrier preferences, underwriting rules and scripts the agency teaches once (builds on Lessons, I-09). Broker style: how this broker phrases things and handles follow-ups, so suggestions and drafted messages sound like them. Each layer has its own owner and privacy rule: the agency owns the playbook, the broker owns their style, and neither leaks between agencies.",
+      "depends_on": [
+        "I-07",
+        "I-08",
+        "I-09"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Decided 2026-12-17: the Brain starts as plain customer memory for the first 10 brokers. Personalisation needs real call history from the pilot first.",
+      "status": "not started",
+      "score": 2.75
     }
   ],
   "experiments": [

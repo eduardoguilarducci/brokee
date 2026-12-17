@@ -12,6 +12,7 @@ The same roadmap is in machine-readable form in [roadmap/roadmap.json](./roadmap
 
 - **Each horizon has an outcome goal.** Items are there because they move a named outcome (O1.1 … O5.5 from OUTCOMES.md), not because they are features on a list. A horizon is done when its exit criteria are met, not when its items ship.
 - **Horizons are sequences, not dates.** Now is roughly the next 2 to 4 weeks. Next is pilot setup plus a four-week pilot, about 6 to 8 weeks. Later starts after the pilot readout.
+- **Pillar and area.** The pillar (P1 … P5, from STRATEGY.md) says *why* an item is built. The product area (Account & Setup, Communications, Navigator, Brain, Trust, or Discovery & pilot for work that is not part of the app) says *where it lives* in the app. Every item has exactly one of each. Areas are defined in [PRODUCT_AREAS.md](./PRODUCT_AREAS.md).
 - **Effort** is a rough size for one builder: **S** is days, **M** is one to three weeks, **L** is more.
 - **Evidence.** The repository holds no customer evidence: no interviews, analytics or pilot results. Every score below is a judgement from the product documents, and confidence is deliberately low wherever an item rests on an untested assumption. The Now horizon exists to replace these judgements with observations.
 
@@ -37,8 +38,27 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 |---|---|---|---|
 | **Outcome goal** | Know the baselines and make Amor safe to put in front of real brokers | Real brokers use Amor on real calls, and at least two of them pay | Scale what the pilot proved: more carrier sites, the follow-up loop, and taught routines |
 | **Target outcomes** | O5.1, O5.2, O5.5, O1.4, O1.5 | O5.3, O5.4, O1.1, O1.2, O2.1, O2.3, O4.1 to O4.4 | O1.1, O1.3, O2.4, O2.5, O3.1 to O3.4 |
-| **Items, by score** | I-02 (4.35), I-13 (4.15), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85) |
+| **Items, by score** | I-02 (4.35), I-13 (4.15), I-04 (3.95), I-01 (3.60), I-12 (3.30), I-06 (2.95). D-01 decided: US | I-03 (4.40), I-16 (4.40), I-05 (4.25), I-15 (4.05), I-14 (3.90), I-11 (3.85), I-07 (3.85), I-17 (3.60), I-08 (3.45), I-10 (2.80). D-06, D-07 decided | L-01 (3.75), L-04 (3.65), L-03 (3.10), L-02 (2.90, conditional), I-09 (2.85), L-05 (2.75) |
 | **Experiments** | E1 | E2, E3, E4, E5, E6, E8 | E7, and re-run earlier ones on new sites as needed |
+
+## Product areas and the first 10 brokers
+
+Decided 2026-12-17 (details in [PRODUCT_AREAS.md](./PRODUCT_AREAS.md)). Amor's app is organized as one foundation, three pillars and one cross-cutting area, built in the order data flows on a call:
+
+**Account & Setup** (foundation) → **Communications** → **Navigator** → **Brain**, with **Trust** built alongside all of them.
+
+For the first 10 US brokers, the focus is **Communications done really well**, a **thin slice of Navigator** (the CRM autofill moment, I-15) and the **Brain as plain customer memory** (I-07, I-08). Communications' pilot bar is: calls never fail, the transcript is accurate on the details Amor acts on, and everything the customer sends lands on their record. I-16 and I-17 were added for that bar; L-05 gives the Brain's later layers (agency playbook, broker style) a place on the roadmap.
+
+| Area | Now | Next | Later |
+|---|---|---|---|
+| Account & Setup | — | I-14 | — |
+| Communications | I-13, I-06 | I-16, I-17 | L-03 |
+| Navigator | I-04 | I-05, D-06, D-07, I-15 | L-01, L-04 |
+| Brain | — | I-07, I-08 | L-02, I-09, L-05 |
+| Trust | — | I-11 | — |
+| Discovery & pilot | D-01, I-02, I-01, I-12 | I-03, I-10 | — |
+
+Account & Setup and Trust have little on the board by design: Setup's only job is a first helped call in under 3 minutes, and Trust is a gate on every area rather than a feature.
 
 ---
 
@@ -50,15 +70,15 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 
 **Exit criteria.** Amor works for US brokers (US numbers, English, US intake forms); at least 5 US brokers shadowed; baselines for O1.2, O1.3 and O2.2 recorded; no invented intake values; the pilot event log answers every OUTCOMES.md metric on internal calls.
 
-| Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
-|---|---|---|---|---|---|---|---|---|---|---|
-| — | ~~D-01 Confirm the first market~~ **Decided:** US, small and medium brokerages, auto, home and health | 5 | O5.1, O5.2 | — | | | | | | done |
-| 1 | I-02 Broker shadowing and interview kit | 5 | O5.1, O5.2, O5.5 | S | 5 | 3 | 5 | 4 | 5 | **4.35** |
-| 2 | I-13 Make Amor work for US brokers | 1 | O1.4, O5.3 | S–M | 4 | 4 | 4 | 5 | 4 | **4.15** |
-| 3 | I-04 Remove invented values from intake | 1 | O1.4, O4.3 | S | 3 | 4 | 4 | 5 | 5 | **3.95** |
-| 4 | I-01 Pilot event log | 5 | O1.1, O1.2, O1.5, O2.1, O2.3, O3.2, O4.1, O5.3 | M | 4 | 2 | 5 | 4 | 3 | **3.60** |
-| 5 | I-12 Competitive and channel review | 5 | O4.5, O5.5 | S | 3 | 2 | 4 | 4 | 5 | **3.30** |
-| 6 | I-06 Prove the app stays responsive during calls | 1 | O1.5 | S | 2 | 3 | 3 | 4 | 4 | **2.95** |
+| Rank | Item | Pillar | Area | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| — | ~~D-01 Confirm the first market~~ **Decided:** US, small and medium brokerages, auto, home and health | 5 | Discovery & pilot | O5.1, O5.2 | — | | | | | | done |
+| 1 | I-02 Broker shadowing and interview kit | 5 | Discovery & pilot | O5.1, O5.2, O5.5 | S | 5 | 3 | 5 | 4 | 5 | **4.35** |
+| 2 | I-13 Make Amor work for US brokers | 1 | Communications | O1.4, O5.3 | S–M | 4 | 4 | 4 | 5 | 4 | **4.15** |
+| 3 | I-04 Remove invented values from intake | 1 | Navigator | O1.4, O4.3 | S | 3 | 4 | 4 | 5 | 5 | **3.95** |
+| 4 | I-01 Pilot event log | 5 | Discovery & pilot | O1.1, O1.2, O1.5, O2.1, O2.3, O3.2, O4.1, O5.3 | M | 4 | 2 | 5 | 4 | 3 | **3.60** |
+| 5 | I-12 Competitive and channel review | 5 | Discovery & pilot | O4.5, O5.5 | S | 3 | 2 | 4 | 4 | 5 | **3.30** |
+| 6 | I-06 Prove the app stays responsive during calls | 1 | Communications | O1.5 | S | 2 | 3 | 3 | 4 | 4 | **2.95** |
 
 **Experiment in this horizon:** E1 (where conversations happen, and on what hardware), run inside I-02.
 
@@ -70,20 +90,22 @@ Each item is scored from 1 (low) to 5 (high) on five criteria, and the weighted 
 
 **Exit criteria.** 3 to 5 brokers active for four consecutive weeks; a pilot readout with the results of E2 to E6; a paid plan or letter of intent from at least 2 brokers, or a clear reason why not.
 
-| Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | I-03 Concierge pilot | 5 | O5.3, O5.4, O1.2, O2.3, O2.4 | M | 5 | 5 | 5 | 3 | 2 | **4.40** |
-| 2 | I-05 First real carrier site, with a recorded success rate | 1 | O1.1 to O1.4 | M | 5 | 5 | 5 | 2 | 2 | **4.25** |
-| 3 | I-15 CRM autofill on the live call, in Amor's browser | 2 | O2.1, O1.3, O1.4, O4.4 | M–L | 5 | 5 | 4 | 2 | 2 | **4.05** |
-| 4 | I-14 Easy onboarding: email code, verified phone, microphone | 5 | O5.3, O4.5 | M | 4 | 4 | 4 | 4 | 3 | **3.90** |
-| — | ~~D-06 CRM is web-based, set in Settings~~ **Decided** | 2 | O2.1 | — | | | | | | done |
-| — | ~~D-07 CRM work runs in Amor's embedded browser~~ **Decided**, revisit with E8 | 2 | O1.1, O4.2 | — | | | | | | done |
-| 5 | I-11 Trust checks before the pilot | 4 | O4.1, O4.2, O4.4, O4.5 | S–M | 4 | 3 | 5 | 4 | 3 | **3.85** |
-| 6 | I-07 Real customer context via spreadsheet import | 2 | O2.1, O2.2, O2.5 | S | 4 | 4 | 4 | 3 | 4 | **3.85** |
-| 7 | I-08 Real post-call notes and follow-ups | 2 | O2.3, O2.4, O2.5 | S–M | 3 | 4 | 4 | 3 | 3 | **3.45** |
-| 8 | I-10 Measure repetitive work before automating it | 3 | O3.4 | S | 2 | 2 | 3 | 4 | 5 | **2.80** |
+| Rank | Item | Pillar | Area | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | I-03 Concierge pilot | 5 | Discovery & pilot | O5.3, O5.4, O1.2, O2.3, O2.4 | M | 5 | 5 | 5 | 3 | 2 | **4.40** |
+| 2 | I-16 Calls and transcripts good enough to act on | 1 | Communications | O4.1, O1.4, O1.5, O5.3 | M | 5 | 5 | 5 | 3 | 2 | **4.40** |
+| 3 | I-05 First real carrier site, with a recorded success rate | 1 | Navigator | O1.1 to O1.4 | M | 5 | 5 | 5 | 2 | 2 | **4.25** |
+| 4 | I-15 CRM autofill on the live call, in Amor's browser | 2 | Navigator | O2.1, O1.3, O1.4, O4.4 | M–L | 5 | 5 | 4 | 2 | 2 | **4.05** |
+| 5 | I-14 Easy onboarding: email code, verified phone, microphone | 5 | Account & Setup | O5.3, O4.5 | M | 4 | 4 | 4 | 4 | 3 | **3.90** |
+| — | ~~D-06 CRM is web-based, set in Settings~~ **Decided** | 2 | Navigator | O2.1 | — | | | | | | done |
+| — | ~~D-07 CRM work runs in Amor's embedded browser~~ **Decided**, revisit with E8 | 2 | Navigator | O1.1, O4.2 | — | | | | | | done |
+| 6 | I-11 Trust checks before the pilot | 4 | Trust | O4.1, O4.2, O4.4, O4.5 | S–M | 4 | 3 | 5 | 4 | 3 | **3.85** |
+| 7 | I-07 Real customer context via spreadsheet import | 2 | Brain | O2.1, O2.2, O2.5 | S | 4 | 4 | 4 | 3 | 4 | **3.85** |
+| 8 | I-17 Customer messages and media land on the customer's record | 2 | Communications | O2.1, O2.3, O2.4 | M | 4 | 4 | 4 | 2 | 3 | **3.60** |
+| 9 | I-08 Real post-call notes and follow-ups | 2 | Brain | O2.3, O2.4, O2.5 | S–M | 3 | 4 | 4 | 3 | 3 | **3.45** |
+| 11 | I-10 Measure repetitive work before automating it | 3 | Discovery & pilot | O3.4 | S | 2 | 2 | 3 | 4 | 5 | **2.80** |
 
-I-11 ranks fifth by score but is a gate: it must be finished before the first pilot call. I-10 ranks last but costs almost nothing and its baseline must be taken before the pilot starts.
+I-11 ranks sixth by score but is a gate: it must be finished before the first pilot call. I-10 ranks last but costs almost nothing and its baseline must be taken before the pilot starts.
 
 I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is built toward is *a broker calls a customer, sees the transcript live, and the customer's details appear in their CRM without being typed*. Onboarding (I-14) gets a new broker to that first call with three steps and no macOS System Settings trips; I-15 makes the CRM part real. The founder locked the direction and asked to revisit it once implementation shows how it performs: E8 is that checkpoint. Implementation detail is in [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md).
 
@@ -95,13 +117,14 @@ I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is
 
 **Timeframe.** After the pilot readout. The order below is today's best guess; the readout re-scores every item.
 
-| Rank | Item | Pillar | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | L-01 Multi-carrier fan-out | 1 | O1.1, O1.3 | M | 4 | 5 | 4 | 2 | 2 | **3.75** |
-| 2 | L-04 Navigator on the broker's whole Mac, built on Freefall and Opensky | 1 | O1.1, O1.3, O3.4, O4.4 | L | 4 | 5 | 4 | 2 | 1 | **3.65** |
-| 3 | L-03 Send the follow-up to the customer | 2 | O2.4, O2.3 | M | 3 | 4 | 3 | 2 | 3 | **3.10** |
-| 4 | L-02 CRM API integration (only if E2 fails) | 2 | O2.1, O2.4 | L | 3 | 4 | 3 | 2 | 1 | **2.90** |
-| 5 | I-09 Close the Lessons loop with review and approval | 3 | O3.1, O3.2, O3.3 | M–L | 3 | 3 | 4 | 2 | 1 | **2.85** |
+| Rank | Item | Pillar | Area | Outcomes | Effort | Impact | Value | Align | Conf. | Ease | Score |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | L-01 Multi-carrier fan-out | 1 | Navigator | O1.1, O1.3 | M | 4 | 5 | 4 | 2 | 2 | **3.75** |
+| 2 | L-04 Navigator on the broker's whole Mac, built on Freefall and Opensky | 1 | Navigator | O1.1, O1.3, O3.4, O4.4 | L | 4 | 5 | 4 | 2 | 1 | **3.65** |
+| 3 | L-03 Send the follow-up to the customer | 2 | Communications | O2.4, O2.3 | M | 3 | 4 | 3 | 2 | 3 | **3.10** |
+| 4 | L-02 CRM API integration (only if E2 fails) | 2 | Brain | O2.1, O2.4 | L | 3 | 4 | 3 | 2 | 1 | **2.90** |
+| 5 | I-09 Close the Lessons loop with review and approval | 3 | Brain | O3.1, O3.2, O3.3 | M–L | 3 | 3 | 4 | 2 | 1 | **2.85** |
+| 6 | L-05 Learn each broker's and agency's way of working | 3 | Brain | O3.1, O3.3, O4.3 | L | 3 | 4 | 3 | 1 | 1 | **2.75** |
 
 **Experiment in this horizon:** E7 (Navigator on Freefall and Opensky acting on call intent), run inside L-04.
 
@@ -150,6 +173,20 @@ I-14 and I-15 come from the December 2026 onboarding session: the moment Amor is
 - **Alternatives:** Freefall or Opensky driving the CRM by streaming the screen (L-04; E8 compares them); a CRM API integration (L-02, still conditional on E2); a CSV import (I-07, which stays as the fallback for brokers without a web CRM).
 - **Depends on:** D-06, D-07, I-04 (no invented values), I-13, I-11, I-01. E8 runs before the write path is built.
 - **Spec:** [specs/onboarding-and-crm-autofill.md](./specs/onboarding-and-crm-autofill.md), section 4.
+
+### I-16 · Calls and transcripts good enough to act on
+
+- **What:** Communications' pilot bar. Calls from the broker's own verified number never drop and have no delay the customer can hear. The live transcript gets right the details Amor acts on (names, dates of birth, addresses, VINs, policy numbers), and when it is unsure it says so instead of guessing.
+- **Why:** decided 2026-12-17: Communications is what the first 10 brokers get done really well, and CRM autofill (I-15) is only as good as the transcript it reads. A wrong date of birth typed into a CRM costs more trust than a missing one.
+- **Measure:** on every pilot call through I-01: dropped calls, audio delay, and the share of key details the broker had to correct.
+- **Depends on:** I-13 (US numbers and English), I-14 (verified number), I-01. Must pass before the pilot's first real call.
+
+### I-17 · Customer messages and media land on the customer's record
+
+- **What:** SMS to and from the broker's number, and the photos and documents customers send (driver's license, declarations page, car photos), show up in Amor next to the calls, attached to the right customer.
+- **Why:** part of Communications' pilot bar: nothing the customer says or sends gets lost.
+- **Not yet:** WhatsApp, email and other channels wait for E1 to show which ones US customers use.
+- **Depends on:** I-14, I-11 (texting follows TCPA rules). Confidence is low until E1 reports.
 
 ### I-01 · Pilot event log
 
@@ -242,6 +279,10 @@ Integrate with the one CRM interviews show is most common. Only if the spreadshe
 - **Outcomes:** O1.1 and O1.3 (quotes ready during the call, broker time saved), O3.4 (repetitive work goes away), O4.4 (brokers see and control what agents do).
 - **Depends on:** I-05 (one quoting site works through Navigator), I-11, I-01, I-10, and A3 (brokers use Macs) answered by E1. Lessons (I-09) can later replay the same desktop skills.
 
+### L-05 · Learn each broker's and agency's way of working
+
+The Brain's two upper layers. **Agency playbook:** carrier preferences, underwriting rules and scripts the agency teaches once (builds on Lessons, I-09). **Broker style:** how this broker phrases things and handles follow-ups, so suggestions and drafted messages sound like them. Each layer has its own owner and privacy rule: the agency owns the playbook, the broker owns their style, and neither leaks between agencies. Waits for real call history from the pilot.
+
 ### L-03 · Send the follow-up to the customer
 
 Amor sends the customer the quote and next step by message for the broker, instead of only reminding the broker. Closes the loop in one step; needs E1's answer on which channel customers use.
@@ -271,7 +312,9 @@ D-01 US ✓ ────┬─> I-02 shadowing ─────┬─> I-07 custo
               ├─> I-13 US-ready ──────┤
               ├─> I-11 trust checks ──┤
               └─> D-06 web CRM ✓, D-07 embedded browser ✓ ─> I-15 CRM autofill (E8) ─> I-03
-I-13 US-ready ─> I-14 onboarding ──────────────────────────────────────────────────> I-03
+I-13 US-ready ─> I-14 onboarding ─┬─> I-16 calls and transcripts ─────────────────────> I-03
+                                  └─> I-17 messages and media
+I-07 + I-08 customer memory ─> I-09 Lessons ─> L-05 broker and agency style
 I-04 no invented values ──────────────┼─> I-03 concierge pilot (E3, E5, E6)
 I-01 pilot event log ─────────────────┤
 I-06 responsiveness ──────────────────┘
@@ -303,8 +346,8 @@ These rules hold for [roadmap/index.html](./roadmap/index.html):
 - `roadmap.json` stays the canonical source. The board is generated from it by `scripts/build-roadmap.mjs` (template in `scripts/roadmap/template.html`) and is never edited by hand.
 - It needs no server, external library or internet connection to render. The build fails if the page would load anything from outside the file.
 - It uses the Warm Intelligence tokens, inlined at build time from `src/design-system/tokens.css` and `themes.css`, and supports light, dark and system themes.
-- Each strategic pillar has its own colour. The pillar tiles at the top filter every view. Views: **Horizons** (Now, Next, Later), **Pillars × horizons** (shows where a pillar has nothing planned), **Outcomes** (which items move each outcome, and which outcomes no item moves) and **Experiments & decisions**.
-- Moving an item: drag its card to another horizon or cell, or open it and change horizon, pillar or status. Moves stay in that browser until you press **Download roadmap.json**; replace the canonical file with it, update this document to match, and run `npm run roadmap:build`.
+- Each strategic pillar has its own colour. The pillar tiles at the top filter every view. Views: **Horizons** (Now, Next, Later), **Pillars × horizons** (shows where a pillar has nothing planned), **Product areas** (areas in build order, with what each covers, when it is done and the focus for the first 10 brokers), **Outcomes** (which items move each outcome, and which outcomes no item moves) and **Experiments & decisions**.
+- Moving an item: drag its card to another horizon or cell, or open it and change horizon, pillar, product area or status. Moves stay in that browser until you press **Download roadmap.json**; replace the canonical file with it, update this document to match, and run `npm run roadmap:build`.
 
 ## What this roadmap deliberately does not include
 

@@ -614,6 +614,10 @@
     .matrix .rowhead .n { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); margin-top: var(--wi-space-2); }
     .cell { background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface)); border-radius: var(--wi-radius-card); padding: var(--wi-space-2);
       display: flex; flex-direction: column; gap: var(--wi-space-2); min-height: 64px; }
+    .matrix .rowhead .done { font-size: var(--wi-text-caption); margin-top: var(--wi-space-2); }
+    .matrix .rowhead .kind { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .matrix .rowhead.area-row::before { background: var(--text-secondary); }
+    .matrix .rowhead.area-row.pillar-area::before { background: var(--action-primary); }
     .cell .none { color: var(--text-disabled); font-size: var(--wi-text-caption); margin: auto; }
 
     /* Outcomes */
@@ -701,6 +705,7 @@
       <div class="tabs" role="tablist" aria-label="Views">
         <button class="tab" role="tab" data-view="board" aria-selected="true">Horizons</button>
         <button class="tab" role="tab" data-view="matrix" aria-selected="false">Pillars × horizons</button>
+        <button class="tab" role="tab" data-view="areas" aria-selected="false">Product areas</button>
         <button class="tab" role="tab" data-view="outcomes" aria-selected="false">Outcomes</button>
         <button class="tab" role="tab" data-view="tracking" aria-selected="false">Experiments &amp; decisions</button>
       </div>
@@ -727,14 +732,15 @@
   <script type="application/json" id="roadmap-data">{
   "title": "Amor — Outcome-driven roadmap",
   "status": "draft for review",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "sources": [
     "VISION.md",
     "STRATEGY.md",
     "OUTCOMES.md",
     "ROADMAP.md",
     "EXPERIMENTS.md",
-    "docs/product/specs/onboarding-and-crm-autofill.md"
+    "docs/product/specs/onboarding-and-crm-autofill.md",
+    "docs/product/PRODUCT_AREAS.md"
   ],
   "evidence_note": "The repository holds no customer evidence. Every score is a judgement from the product documents, and confidence is low by design until the Now horizon reports.",
   "scoring": {
@@ -774,6 +780,62 @@
       "id": "P5",
       "name": "Prove it with real brokers",
       "role": "Sets the order"
+    }
+  ],
+  "areas": [
+    {
+      "id": "setup",
+      "name": "Account & Setup",
+      "kind": "foundation",
+      "order": 0,
+      "scope": "Sign-in, linking and verifying the broker's phone number, permissions, the CRM link in Settings, and later billing and team seats.",
+      "done_when": "A new broker places their first helped call in under 3 minutes.",
+      "first_10": "Thin: email code, verified number, microphone (I-14)."
+    },
+    {
+      "id": "communications",
+      "name": "Communications",
+      "kind": "pillar",
+      "order": 1,
+      "scope": "Everything that moves between the broker and the customer: calls, live transcription, SMS and other messages, photos and documents the customer sends, and the call journal.",
+      "done_when": "Nothing the customer says or sends is lost.",
+      "first_10": "Done really well. Pilot bar: calls never fail, the transcript is accurate on the details Amor acts on, and everything the customer sends lands on their record."
+    },
+    {
+      "id": "navigator",
+      "name": "Navigator",
+      "kind": "pillar",
+      "order": 2,
+      "scope": "Everything Amor does in other systems: CRM lookup and autofill in Amor's browser, recorded workflows, carrier portals, comparative raters and quotes.",
+      "done_when": "The broker stops re-typing.",
+      "first_10": "Thin slice: the CRM autofill moment (I-15)."
+    },
+    {
+      "id": "brain",
+      "name": "Brain",
+      "kind": "pillar",
+      "order": 3,
+      "scope": "Everything Amor knows, in three layers: customer memory (this customer across calls, messages and media), the agency playbook (Lessons, carrier rules, scripts) and the broker's own style. Live suggestions during the call draw on it.",
+      "done_when": "Amor handles the second call better than the first.",
+      "first_10": "Starts as plain customer memory (I-07, I-08)."
+    },
+    {
+      "id": "trust",
+      "name": "Trust",
+      "kind": "cross-cutting",
+      "order": 4,
+      "scope": "Recording consent by state, texting rules (TCPA), sensitive-data redaction, an audit log of what Amor typed, undo, and data retention. Built alongside every area.",
+      "done_when": "A broker can see, stop and undo anything Amor did, and every call and message follows US rules.",
+      "first_10": "Gate before the first pilot call (I-11)."
+    },
+    {
+      "id": "discovery",
+      "name": "Discovery & pilot",
+      "kind": "not a product area",
+      "order": 5,
+      "scope": "Research, measurement and the concierge pilot: work that proves what to build rather than being part of the app.",
+      "done_when": "The roadmap rests on observation, and someone pays.",
+      "first_10": "Shadowing, event log, concierge pilot."
     }
   ],
   "outcomes": [
@@ -981,6 +1043,7 @@
       "title": "First market: United States (decided)",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O5.1",
         "O5.2"
@@ -1006,6 +1069,7 @@
       "title": "Broker shadowing and interview kit",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O5.1",
         "O5.2",
@@ -1036,6 +1100,7 @@
       "title": "Make Amor work for US brokers",
       "pillar": "P1",
       "horizon": "now",
+      "area": "communications",
       "outcomes": [
         "O1.4",
         "O5.3"
@@ -1063,6 +1128,7 @@
       "title": "Remove invented values from intake",
       "pillar": "P1",
       "horizon": "now",
+      "area": "navigator",
       "outcomes": [
         "O1.4",
         "O4.3"
@@ -1088,6 +1154,7 @@
       "title": "Pilot event log",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O1.1",
         "O1.2",
@@ -1121,6 +1188,7 @@
       "title": "Competitive and channel review",
       "pillar": "P5",
       "horizon": "now",
+      "area": "discovery",
       "outcomes": [
         "O4.5",
         "O5.5"
@@ -1148,6 +1216,7 @@
       "title": "Prove the app stays responsive during calls",
       "pillar": "P1",
       "horizon": "now",
+      "area": "communications",
       "outcomes": [
         "O1.5"
       ],
@@ -1174,6 +1243,7 @@
       "title": "Concierge pilot",
       "pillar": "P5",
       "horizon": "next",
+      "area": "discovery",
       "outcomes": [
         "O5.3",
         "O5.4",
@@ -1213,6 +1283,7 @@
       "title": "First real carrier site, with a recorded success rate",
       "pillar": "P1",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O1.2",
@@ -1248,6 +1319,7 @@
       "title": "CRM is web-based, set in Settings (decided)",
       "pillar": "P2",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O2.1"
       ],
@@ -1272,6 +1344,7 @@
       "title": "CRM work runs in Amor's embedded browser (decided, revisit with E8)",
       "pillar": "P2",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O4.2"
@@ -1301,6 +1374,7 @@
       "title": "CRM autofill on the live call, in Amor's browser",
       "pillar": "P2",
       "horizon": "next",
+      "area": "navigator",
       "outcomes": [
         "O2.1",
         "O1.3",
@@ -1337,6 +1411,7 @@
       "title": "Easy onboarding: email code, verified phone, microphone",
       "pillar": "P5",
       "horizon": "next",
+      "area": "setup",
       "outcomes": [
         "O5.3",
         "O4.5"
@@ -1365,6 +1440,7 @@
       "title": "Trust checks before the pilot",
       "pillar": "P4",
       "horizon": "next",
+      "area": "trust",
       "outcomes": [
         "O4.1",
         "O4.2",
@@ -1395,6 +1471,7 @@
       "title": "Real customer context via spreadsheet import",
       "pillar": "P2",
       "horizon": "next",
+      "area": "brain",
       "outcomes": [
         "O2.1",
         "O2.2",
@@ -1426,6 +1503,7 @@
       "title": "Real post-call notes and follow-ups",
       "pillar": "P2",
       "horizon": "next",
+      "area": "brain",
       "outcomes": [
         "O2.3",
         "O2.4",
@@ -1455,6 +1533,7 @@
       "title": "Measure repetitive work before automating it",
       "pillar": "P3",
       "horizon": "next",
+      "area": "discovery",
       "outcomes": [
         "O3.4"
       ],
@@ -1481,6 +1560,7 @@
       "title": "Multi-carrier fan-out",
       "pillar": "P1",
       "horizon": "later",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O1.3"
@@ -1510,6 +1590,7 @@
       "title": "Navigator on the broker's whole Mac, built on Freefall and Opensky",
       "pillar": "P1",
       "horizon": "later",
+      "area": "navigator",
       "outcomes": [
         "O1.1",
         "O1.3",
@@ -1544,6 +1625,7 @@
       "title": "Send the follow-up to the customer",
       "pillar": "P2",
       "horizon": "later",
+      "area": "communications",
       "outcomes": [
         "O2.4",
         "O2.3"
@@ -1573,6 +1655,7 @@
       "title": "CRM API integration",
       "pillar": "P2",
       "horizon": "later",
+      "area": "brain",
       "outcomes": [
         "O2.1",
         "O2.4"
@@ -1603,6 +1686,7 @@
       "title": "Close the Lessons loop with review and approval",
       "pillar": "P3",
       "horizon": "later",
+      "area": "brain",
       "outcomes": [
         "O3.1",
         "O3.2",
@@ -1628,6 +1712,101 @@
       ],
       "why_this_horizon": "Low confidence until E6 shows whether brokers will teach, and A3 (Mac) is tested in E1.",
       "status": "not started"
+    },
+    {
+      "id": "I-16",
+      "kind": "initiative",
+      "title": "Calls and transcripts good enough to act on",
+      "pillar": "P1",
+      "horizon": "next",
+      "area": "communications",
+      "outcomes": [
+        "O4.1",
+        "O1.4",
+        "O1.5",
+        "O5.3"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 5,
+        "customer_value": 5,
+        "strategic_alignment": 5,
+        "confidence": 3,
+        "ease": 2
+      },
+      "summary": "Communications' pilot bar for the first 10 US brokers. Calls from the broker's own verified number never drop and have no delay the customer can hear. The live transcript gets right the details Amor acts on (names, dates of birth, addresses, VINs, policy numbers), and when it is unsure it says so instead of guessing. Measured on every pilot call through I-01: dropped calls, audio delay, and the share of key details the broker had to correct.",
+      "depends_on": [
+        "I-13",
+        "I-14",
+        "I-01"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Decided 2026-12-17: Communications is the area the first 10 brokers get done really well, and CRM autofill (I-15) is only as good as the transcript it reads. It must pass before the pilot's first real call.",
+      "status": "not started",
+      "score": 4.4
+    },
+    {
+      "id": "I-17",
+      "kind": "initiative",
+      "title": "Customer messages and media land on the customer's record",
+      "pillar": "P2",
+      "horizon": "next",
+      "area": "communications",
+      "outcomes": [
+        "O2.1",
+        "O2.3",
+        "O2.4"
+      ],
+      "effort": "M",
+      "scores": {
+        "impact": 4,
+        "customer_value": 4,
+        "strategic_alignment": 4,
+        "confidence": 2,
+        "ease": 3
+      },
+      "summary": "SMS to and from the broker's number, and the photos and documents customers send (driver's license, declarations page, car photos), show up in Amor next to the calls, attached to the right customer. One place for everything the customer said or sent. Other channels (WhatsApp, email) wait for E1 to show which ones US customers actually use. Texting follows TCPA rules through I-11.",
+      "depends_on": [
+        "I-14",
+        "I-11"
+      ],
+      "experiments": [
+        "E1"
+      ],
+      "why_this_horizon": "Part of Communications' pilot bar (nothing the customer sends gets lost). Confidence is low until shadowing (E1) shows how much happens over text.",
+      "status": "not started",
+      "score": 3.6
+    },
+    {
+      "id": "L-05",
+      "kind": "initiative",
+      "title": "Learn each broker's and agency's way of working",
+      "pillar": "P3",
+      "horizon": "later",
+      "area": "brain",
+      "outcomes": [
+        "O3.1",
+        "O3.3",
+        "O4.3"
+      ],
+      "effort": "L",
+      "scores": {
+        "impact": 3,
+        "customer_value": 4,
+        "strategic_alignment": 3,
+        "confidence": 1,
+        "ease": 1
+      },
+      "summary": "The Brain's two upper layers. Agency playbook: carrier preferences, underwriting rules and scripts the agency teaches once (builds on Lessons, I-09). Broker style: how this broker phrases things and handles follow-ups, so suggestions and drafted messages sound like them. Each layer has its own owner and privacy rule: the agency owns the playbook, the broker owns their style, and neither leaks between agencies.",
+      "depends_on": [
+        "I-07",
+        "I-08",
+        "I-09"
+      ],
+      "experiments": [],
+      "why_this_horizon": "Decided 2026-12-17: the Brain starts as plain customer memory for the first 10 brokers. Personalisation needs real call history from the pilot first.",
+      "status": "not started",
+      "score": 2.75
     }
   ],
   "experiments": [
@@ -1852,6 +2031,9 @@
     const pillarById = Object.fromEntries(data.pillars.map((p, i) => [p.id, { ...p, color: `var(--pillar-${i + 1})` }]));
     const outcomeById = Object.fromEntries(data.outcomes.map(o => [o.id, o]));
     const horizonById = Object.fromEntries(data.horizons.map(h => [h.id, { ...h, color: `var(--horizon-${h.id}, var(--text-secondary))` }]));
+    const areas = [...(data.areas || [])].sort((a, b) => a.order - b.order);
+    const areaById = Object.fromEntries(areas.map(a => [a.id, a]));
+    const areaName = id => (areaById[id] || {}).name || id || "No area";
     const accent = p => (pillarById[p] || {}).color || "var(--text-secondary)";
 
     /* ---------- Edits (moves between horizons and pillars), kept in localStorage until exported ---------- */
@@ -1861,7 +2043,7 @@
     function applyEdits() {
       for (const item of data.items) {
         const base = baseItem(item.id);
-        Object.assign(item, { horizon: base.horizon, pillar: base.pillar, status: base.status }, edits[item.id] || {});
+        Object.assign(item, { horizon: base.horizon, pillar: base.pillar, area: base.area, status: base.status }, edits[item.id] || {});
       }
     }
     function setEdit(id, field, value) {
@@ -1889,6 +2071,7 @@
     function label(field, v) {
       if (field === "horizon") return (horizonById[v] || {}).label || v;
       if (field === "pillar") return v;
+      if (field === "area") return areaName(v);
       return v;
     }
     document.getElementById("download").addEventListener("click", () => {
@@ -1908,7 +2091,7 @@
       if (!state.showDone && i.status === "done") return false;
       if (!state.q) return true;
       const hay = [i.id, i.title, i.summary, i.why_this_horizon, i.kind, ...i.outcomes,
-        ...i.outcomes.map(o => (outcomeById[o] || {}).name || ""), (pillarById[i.pillar] || {}).name].join(" ").toLowerCase();
+        ...i.outcomes.map(o => (outcomeById[o] || {}).name || ""), (pillarById[i.pillar] || {}).name, areaName(i.area)].join(" ").toLowerCase();
       return state.q.split(/\s+/).every(t => hay.includes(t));
     }
     const order = (a, b) => (a.status === "done") === (b.status === "done") ? b.score - a.score : a.status === "done" ? -1 : 1;
@@ -1937,6 +2120,7 @@
           i.kind !== "initiative" && i.status !== "done" ? el("span", { class: "chip warn" }, i.kind) : null,
           i.condition ? el("span", { class: "chip warn", title: "Only happens if this condition holds" }, `if ${i.condition}`) : null,
           moved ? el("span", { class: "chip info" }, "moved") : null,
+          i.area ? el("span", { class: "chip", title: "Product area" }, areaName(i.area)) : null,
           el("span", { class: "chip", title: "Effort" }, i.effort),
           el("span", { class: "score", title: "Weighted priority score, 1 to 5" }, i.score.toFixed(2))
         )
@@ -1970,7 +2154,7 @@
         dropZone(col, id => setEdit(id, "horizon", h.id));
         board.append(col);
       }
-      return [board, legend(), el("p", { class: "legend" }, "Drag a card to another horizon to move it, or open it to change its horizon, pillar or status. Moves stay in this browser until you download roadmap.json.")];
+      return [board, legend(), el("p", { class: "legend" }, "Drag a card to another horizon to move it, or open it to change its horizon, pillar, product area or status. Moves stay in this browser until you download roadmap.json.")];
     }
 
     function viewMatrix() {
@@ -1991,6 +2175,27 @@
         }
       }
       return [m, el("p", { class: "legend" }, "Empty cells show where a pillar has no work planned in that horizon. Drag a card into another cell to change its pillar or horizon.")];
+    }
+
+    function viewAreas() {
+      const m = el("section", { class: "matrix", "aria-label": "Items by product area and horizon" }, el("div", { class: "mh", style: "--hz: var(--text-secondary)" }, "Product area, in build order"),
+        data.horizons.map(h => el("div", { class: "mh", style: `--hz: ${horizonById[h.id].color}` }, `${h.label} · ${h.timeframe}`)));
+      for (const a of areas) {
+        const all = data.items.filter(i => i.area === a.id);
+        m.append(el("div", { class: `rowhead area-row${a.kind === "pillar" ? " pillar-area" : ""}`, title: a.scope },
+          el("div", { class: "kind" }, a.kind), el("h3", {}, a.name), el("div", { class: "prole" }, a.scope),
+          el("div", { class: "done" }, el("strong", {}, "Done when: "), a.done_when),
+          el("div", { class: "done muted" }, el("strong", {}, "First 10 brokers: "), a.first_10),
+          el("div", { class: "n" }, `${all.length} item${all.length === 1 ? "" : "s"}`)));
+        for (const h of data.horizons) {
+          const items = all.filter(i => i.horizon === h.id && matches(i)).sort(order);
+          const cell = el("div", { class: "cell", style: "--accent: var(--text-secondary)", "aria-label": `${a.name}, ${h.label}` },
+            items.length ? items.map(i => card(i, true)) : el("span", { class: "none" }, "—"));
+          dropZone(cell, id => { const it = data.items.find(x => x.id === id); if (it.area !== a.id) setEdit(id, "area", a.id); if (it.horizon !== h.id) setEdit(id, "horizon", h.id); });
+          m.append(cell);
+        }
+      }
+      return [m, el("p", { class: "legend" }, "Product areas say where the work lives in the app; pillars say why it is built. Areas are built in order, each shipping a thin slice that makes the next possible, with Trust built alongside all of them. Card colours still show the pillar. Drag a card into another cell to change its area or horizon.")];
     }
 
     function viewOutcomes() {
@@ -2086,6 +2291,7 @@
         el("h2", { id: "d-title" }, i.title),
         el("div", { class: "foot", style: "display:flex;gap:var(--wi-space-1);flex-wrap:wrap" },
           el("span", { class: "chip hz-pill", style: `--hz: ${h.color}` }, `${h.label} · ${h.timeframe}`),
+          i.area ? el("span", { class: "chip" }, areaName(i.area)) : null,
           el("span", { class: "chip" }, `Effort ${i.effort}`), el("span", { class: "chip" }, i.kind),
           i.condition ? el("span", { class: "chip warn" }, `if ${i.condition}`) : null,
           el("span", { class: "score" }, `Score ${i.score.toFixed(2)}`)),
@@ -2100,6 +2306,7 @@
         el("div", { class: "fields" },
           el("label", { for: "f-horizon" }, "Horizon"), select("horizon", data.horizons.map(x => [x.id, `${x.label} · ${x.timeframe}`])),
           el("label", { for: "f-pillar" }, "Pillar"), select("pillar", data.pillars.map(x => [x.id, `${x.id} · ${x.name}`])),
+          areas.length ? [el("label", { for: "f-area" }, "Product area"), select("area", areas.map(x => [x.id, x.name]))] : null,
           el("label", { for: "f-status" }, "Status"), select("status", statuses.map(s => [s, s]))),
         edits[i.id] ? el("p", { class: "muted", style: "margin-top:var(--wi-space-2)" }, "Changed in this browser. Download roadmap.json from the bar above the board to keep it.") : null
       ].flat(Infinity).filter(x => x != null && x !== false));
@@ -2120,7 +2327,7 @@
       document.getElementById("title").textContent = data.title;
       document.getElementById("meta").replaceChildren(
         el("span", {}, `Status: ${data.status}`), el("span", {}, `Updated ${data.updated}`),
-        el("span", {}, `${data.items.length} items · ${data.pillars.length} pillars · ${data.outcomes.length} outcomes`),
+        el("span", {}, `${data.items.length} items · ${areas.length} product areas · ${data.pillars.length} pillars · ${data.outcomes.length} outcomes`),
         el("span", {}, `Sources: ${data.sources.join(", ")}`));
       const m = data.first_market;
       document.getElementById("market").replaceChildren(...(m ? [el("strong", {}, "First market"), `${m.country} · ${m.segment} · ${m.lines.join(", ")} (${m.decision})`] : []));
@@ -2130,7 +2337,7 @@
       renderPillars();
       renderChanges();
       for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === state.view));
-      const views = { board: viewBoard, matrix: viewMatrix, outcomes: viewOutcomes, tracking: viewTracking };
+      const views = { board: viewBoard, matrix: viewMatrix, areas: viewAreas, outcomes: viewOutcomes, tracking: viewTracking };
       document.getElementById("view").replaceChildren(...views[state.view]().flat());
       localStorage.setItem("amor-roadmap-view", state.view);
     }

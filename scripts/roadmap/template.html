@@ -177,6 +177,10 @@
     .matrix .rowhead .n { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); margin-top: var(--wi-space-2); }
     .cell { background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface)); border-radius: var(--wi-radius-card); padding: var(--wi-space-2);
       display: flex; flex-direction: column; gap: var(--wi-space-2); min-height: 64px; }
+    .matrix .rowhead .done { font-size: var(--wi-text-caption); margin-top: var(--wi-space-2); }
+    .matrix .rowhead .kind { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .matrix .rowhead.area-row::before { background: var(--text-secondary); }
+    .matrix .rowhead.area-row.pillar-area::before { background: var(--action-primary); }
     .cell .none { color: var(--text-disabled); font-size: var(--wi-text-caption); margin: auto; }
 
     /* Outcomes */
@@ -264,6 +268,7 @@
       <div class="tabs" role="tablist" aria-label="Views">
         <button class="tab" role="tab" data-view="board" aria-selected="true">Horizons</button>
         <button class="tab" role="tab" data-view="matrix" aria-selected="false">Pillars × horizons</button>
+        <button class="tab" role="tab" data-view="areas" aria-selected="false">Product areas</button>
         <button class="tab" role="tab" data-view="outcomes" aria-selected="false">Outcomes</button>
         <button class="tab" role="tab" data-view="tracking" aria-selected="false">Experiments &amp; decisions</button>
       </div>
@@ -311,6 +316,9 @@
     const pillarById = Object.fromEntries(data.pillars.map((p, i) => [p.id, { ...p, color: `var(--pillar-${i + 1})` }]));
     const outcomeById = Object.fromEntries(data.outcomes.map(o => [o.id, o]));
     const horizonById = Object.fromEntries(data.horizons.map(h => [h.id, { ...h, color: `var(--horizon-${h.id}, var(--text-secondary))` }]));
+    const areas = [...(data.areas || [])].sort((a, b) => a.order - b.order);
+    const areaById = Object.fromEntries(areas.map(a => [a.id, a]));
+    const areaName = id => (areaById[id] || {}).name || id || "No area";
     const accent = p => (pillarById[p] || {}).color || "var(--text-secondary)";
 
     /* ---------- Edits (moves between horizons and pillars), kept in localStorage until exported ---------- */
@@ -320,7 +328,7 @@
     function applyEdits() {
       for (const item of data.items) {
         const base = baseItem(item.id);
-        Object.assign(item, { horizon: base.horizon, pillar: base.pillar, status: base.status }, edits[item.id] || {});
+        Object.assign(item, { horizon: base.horizon, pillar: base.pillar, area: base.area, status: base.status }, edits[item.id] || {});
       }
     }
     function setEdit(id, field, value) {
@@ -348,6 +356,7 @@
     function label(field, v) {
       if (field === "horizon") return (horizonById[v] || {}).label || v;
       if (field === "pillar") return v;
+      if (field === "area") return areaName(v);
       return v;
     }
     document.getElementById("download").addEventListener("click", () => {
@@ -367,7 +376,7 @@
       if (!state.showDone && i.status === "done") return false;
       if (!state.q) return true;
       const hay = [i.id, i.title, i.summary, i.why_this_horizon, i.kind, ...i.outcomes,
-        ...i.outcomes.map(o => (outcomeById[o] || {}).name || ""), (pillarById[i.pillar] || {}).name].join(" ").toLowerCase();
+        ...i.outcomes.map(o => (outcomeById[o] || {}).name || ""), (pillarById[i.pillar] || {}).name, areaName(i.area)].join(" ").toLowerCase();
       return state.q.split(/\s+/).every(t => hay.includes(t));
     }
     const order = (a, b) => (a.status === "done") === (b.status === "done") ? b.score - a.score : a.status === "done" ? -1 : 1;
@@ -396,6 +405,7 @@
           i.kind !== "initiative" && i.status !== "done" ? el("span", { class: "chip warn" }, i.kind) : null,
           i.condition ? el("span", { class: "chip warn", title: "Only happens if this condition holds" }, `if ${i.condition}`) : null,
           moved ? el("span", { class: "chip info" }, "moved") : null,
+          i.area ? el("span", { class: "chip", title: "Product area" }, areaName(i.area)) : null,
           el("span", { class: "chip", title: "Effort" }, i.effort),
           el("span", { class: "score", title: "Weighted priority score, 1 to 5" }, i.score.toFixed(2))
         )
@@ -429,7 +439,7 @@
         dropZone(col, id => setEdit(id, "horizon", h.id));
         board.append(col);
       }
-      return [board, legend(), el("p", { class: "legend" }, "Drag a card to another horizon to move it, or open it to change its horizon, pillar or status. Moves stay in this browser until you download roadmap.json.")];
+      return [board, legend(), el("p", { class: "legend" }, "Drag a card to another horizon to move it, or open it to change its horizon, pillar, product area or status. Moves stay in this browser until you download roadmap.json.")];
     }
 
     function viewMatrix() {
@@ -450,6 +460,27 @@
         }
       }
       return [m, el("p", { class: "legend" }, "Empty cells show where a pillar has no work planned in that horizon. Drag a card into another cell to change its pillar or horizon.")];
+    }
+
+    function viewAreas() {
+      const m = el("section", { class: "matrix", "aria-label": "Items by product area and horizon" }, el("div", { class: "mh", style: "--hz: var(--text-secondary)" }, "Product area, in build order"),
+        data.horizons.map(h => el("div", { class: "mh", style: `--hz: ${horizonById[h.id].color}` }, `${h.label} · ${h.timeframe}`)));
+      for (const a of areas) {
+        const all = data.items.filter(i => i.area === a.id);
+        m.append(el("div", { class: `rowhead area-row${a.kind === "pillar" ? " pillar-area" : ""}`, title: a.scope },
+          el("div", { class: "kind" }, a.kind), el("h3", {}, a.name), el("div", { class: "prole" }, a.scope),
+          el("div", { class: "done" }, el("strong", {}, "Done when: "), a.done_when),
+          el("div", { class: "done muted" }, el("strong", {}, "First 10 brokers: "), a.first_10),
+          el("div", { class: "n" }, `${all.length} item${all.length === 1 ? "" : "s"}`)));
+        for (const h of data.horizons) {
+          const items = all.filter(i => i.horizon === h.id && matches(i)).sort(order);
+          const cell = el("div", { class: "cell", style: "--accent: var(--text-secondary)", "aria-label": `${a.name}, ${h.label}` },
+            items.length ? items.map(i => card(i, true)) : el("span", { class: "none" }, "—"));
+          dropZone(cell, id => { const it = data.items.find(x => x.id === id); if (it.area !== a.id) setEdit(id, "area", a.id); if (it.horizon !== h.id) setEdit(id, "horizon", h.id); });
+          m.append(cell);
+        }
+      }
+      return [m, el("p", { class: "legend" }, "Product areas say where the work lives in the app; pillars say why it is built. Areas are built in order, each shipping a thin slice that makes the next possible, with Trust built alongside all of them. Card colours still show the pillar. Drag a card into another cell to change its area or horizon.")];
     }
 
     function viewOutcomes() {
@@ -545,6 +576,7 @@
         el("h2", { id: "d-title" }, i.title),
         el("div", { class: "foot", style: "display:flex;gap:var(--wi-space-1);flex-wrap:wrap" },
           el("span", { class: "chip hz-pill", style: `--hz: ${h.color}` }, `${h.label} · ${h.timeframe}`),
+          i.area ? el("span", { class: "chip" }, areaName(i.area)) : null,
           el("span", { class: "chip" }, `Effort ${i.effort}`), el("span", { class: "chip" }, i.kind),
           i.condition ? el("span", { class: "chip warn" }, `if ${i.condition}`) : null,
           el("span", { class: "score" }, `Score ${i.score.toFixed(2)}`)),
@@ -559,6 +591,7 @@
         el("div", { class: "fields" },
           el("label", { for: "f-horizon" }, "Horizon"), select("horizon", data.horizons.map(x => [x.id, `${x.label} · ${x.timeframe}`])),
           el("label", { for: "f-pillar" }, "Pillar"), select("pillar", data.pillars.map(x => [x.id, `${x.id} · ${x.name}`])),
+          areas.length ? [el("label", { for: "f-area" }, "Product area"), select("area", areas.map(x => [x.id, x.name]))] : null,
           el("label", { for: "f-status" }, "Status"), select("status", statuses.map(s => [s, s]))),
         edits[i.id] ? el("p", { class: "muted", style: "margin-top:var(--wi-space-2)" }, "Changed in this browser. Download roadmap.json from the bar above the board to keep it.") : null
       ].flat(Infinity).filter(x => x != null && x !== false));
@@ -579,7 +612,7 @@
       document.getElementById("title").textContent = data.title;
       document.getElementById("meta").replaceChildren(
         el("span", {}, `Status: ${data.status}`), el("span", {}, `Updated ${data.updated}`),
-        el("span", {}, `${data.items.length} items · ${data.pillars.length} pillars · ${data.outcomes.length} outcomes`),
+        el("span", {}, `${data.items.length} items · ${areas.length} product areas · ${data.pillars.length} pillars · ${data.outcomes.length} outcomes`),
         el("span", {}, `Sources: ${data.sources.join(", ")}`));
       const m = data.first_market;
       document.getElementById("market").replaceChildren(...(m ? [el("strong", {}, "First market"), `${m.country} · ${m.segment} · ${m.lines.join(", ")} (${m.decision})`] : []));
@@ -589,7 +622,7 @@
       renderPillars();
       renderChanges();
       for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === state.view));
-      const views = { board: viewBoard, matrix: viewMatrix, outcomes: viewOutcomes, tracking: viewTracking };
+      const views = { board: viewBoard, matrix: viewMatrix, areas: viewAreas, outcomes: viewOutcomes, tracking: viewTracking };
       document.getElementById("view").replaceChildren(...views[state.view]().flat());
       localStorage.setItem("amor-roadmap-view", state.view);
     }
