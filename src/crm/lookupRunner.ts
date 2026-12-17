@@ -12,6 +12,7 @@
 import {
   decideMatch,
   nameSearchVariants,
+  looseNameQueries,
   normalizeName,
   type CallerIdentity,
   type CrmCandidate,
@@ -73,7 +74,7 @@ export type CrmRecordSummary = {
 };
 
 export type LookupOutcome =
-  | { status: "found"; basis: "phone+name" | "phone" | "name"; record: CrmRecordSummary; candidate: ScoredCandidate }
+  | { status: "found"; basis: "phone+name" | "phone" | "name" | "email"; record: CrmRecordSummary; candidate: ScoredCandidate }
   | { status: "ambiguous"; candidates: ScoredCandidate[] }
   | { status: "not_found"; tried: string[] }
   | { status: "signed_out"; url: string }
@@ -96,6 +97,8 @@ export type LookupRequest = {
   recipe?: CrmRecipe | null;
   /** Hard stop for the whole lookup. */
   deadlineMs?: number;
+  /** The phone was already searched on this call: go straight to name and email. */
+  skipPhone?: boolean;
   /** Open the record when found (false = only identify). */
   openRecord?: boolean;
   onStep?: (steps: LookupStep[]) => void;
@@ -228,9 +231,9 @@ export async function findCallerInCrm(driver: PageDriver, req: LookupRequest): P
     const who = req.who;
     const phoneDigits = who.phone ? nationalDigits(who.phone) : null;
     const nameTokens = [who.firstName, who.lastName].map((n) => normalizeName(n)).filter((n) => n.length > 1);
-    type Q = { text: string; phoneKind: PhoneQueryKind | null };
+    type Q = { text: string; phoneKind: PhoneQueryKind | null; loose?: boolean; email?: boolean };
     const recipeKind = req.recipe?.phoneKind ?? null;
-    const phoneQs: Q[] = who.phone
+    const phoneQs: Q[] = who.phone && !req.skipPhone
       ? phoneQueries(who.phone)
           .filter((q) => q.kind !== "e164" && q.kind !== "dotted")
           .sort((a, b) => Number(b.kind === recipeKind) - Number(a.kind === recipeKind))
@@ -242,7 +245,10 @@ export async function findCallerInCrm(driver: PageDriver, req: LookupRequest): P
     const phoneRest = recipeKind && phoneQs[0]?.phoneKind === recipeKind ? [] : phoneQs.slice(2);
     const nameQs: Q[] = nameSearchVariants(who).map((text) => ({ text, phoneKind: null }));
     // Two common phone spellings, then the full name, then the rarer spellings, then the surname.
-    const queries: Q[] = [...phoneFirst, ...nameQs.slice(0, 1), ...phoneRest, ...nameQs.slice(1)];
+    const email = who.email?.trim().toLowerCase() || null;
+    const emailQs: Q[] = email && email.includes("@") ? [{ text: email, phoneKind: null, email: true }] : [];
+    const looseQs: Q[] = looseNameQueries(who).map((text) => ({ text, phoneKind: null, loose: true }));
+    const queries: Q[] = [...phoneFirst, ...nameQs.slice(0, 1), ...emailQs, ...phoneRest, ...nameQs.slice(1), ...looseQs];
     const seenQ = new Set<string>();
     const ordered = queries.filter((q) => (seenQ.has(q.text) ? false : (seenQ.add(q.text), true)));
 
@@ -252,29 +258,36 @@ export async function findCallerInCrm(driver: PageDriver, req: LookupRequest): P
     for (const q of ordered) {
       if (cancelled()) return done({ status: "error", message: "cancelled" });
       tried.push(q.text);
+      // A prefix query keeps every row that has the prefix; the match step decides.
+      const toks = q.loose || q.email ? [q.text.toLowerCase()] : nameTokens;
       let res = await run<PageSearchResult>({
         op: "search",
         query: q.text,
         inputSelector,
         phoneDigits,
-        nameTokens,
+        nameTokens: toks,
         timeoutMs: 2500,
         submitWithEnter,
       });
       if (res.error === "no_search_box") {
         // Navigated away (e.g. a results page): go back to the search page once.
         await driver.load(searchPageUrl);
-        res = await run<PageSearchResult>({ op: "search", query: q.text, inputSelector: null, phoneDigits, nameTokens, timeoutMs: 2500 });
+        res = await run<PageSearchResult>({ op: "search", query: q.text, inputSelector: null, phoneDigits, nameTokens: toks, timeoutMs: 2500 });
         if (res.error) continue;
       }
       if (res.pressedEnter) {
         submitWithEnter = true;
         await settlePage(driver);
-        res = { ...res, ...(await run<PageSearchResult>({ op: "collect", phoneDigits, nameTokens })), pressedEnter: true };
+        res = { ...res, ...(await run<PageSearchResult>({ op: "collect", phoneDigits, nameTokens: toks })), pressedEnter: true };
       }
       if (res.inputSelector) inputSelector = res.inputSelector;
 
-      const decision = decideMatch(res.candidates as CrmCandidate[], who);
+      let decision = decideMatch(res.candidates as CrmCandidate[], who);
+      if (q.loose) {
+        // A prefix search lists many people: keep only whole-name matches.
+        const full = decision.ranked.filter((c) => c.nameMatch === "full");
+        decision = full.length === 0 ? { kind: "none", ranked: [] } : decideMatch(full, who);
+      }
       if (decision.kind === "none") continue;
       mark("search", "done");
       mark("match", "active");

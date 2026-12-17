@@ -1151,7 +1151,9 @@ function registerIPC() {
       phone: input?.phone ? String(input.phone) : null,
       firstName: input?.firstName ? String(input.firstName) : null,
       lastName: input?.lastName ? String(input.lastName) : null,
+      email: input?.email ? String(input.email) : null,
       openRecord: input?.openRecord !== false,
+      skipPhone: input?.skipPhone === true,
     }),
   );
   ipcMain.handle("crm:cancel", () => requireCrm().cancel());

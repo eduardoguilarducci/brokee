@@ -64,7 +64,7 @@ const HIDDEN_BOUNDS = { x: 0, y: 0, width: 1280, height: 860 };
 /** Narrowest width CRMs still lay out as desktop; smaller slots zoom out instead. */
 const DESKTOP_LAYOUT_WIDTH = 1100;
 
-export type CrmLookupInput = CallerIdentity & { lookupId: string; openRecord?: boolean };
+export type CrmLookupInput = CallerIdentity & { lookupId: string; openRecord?: boolean; skipPhone?: boolean };
 
 export class CrmNavigator {
   private view: WebContentsView | null = null;
@@ -294,8 +294,9 @@ export class CrmNavigator {
         const ctx = this.viaEngine.get(requestId);
         if (!ctx) return null;
         return {
-          who: { phone: ctx.input.phone, firstName: ctx.input.firstName, lastName: ctx.input.lastName },
+          who: { phone: ctx.input.phone, firstName: ctx.input.firstName, lastName: ctx.input.lastName, email: ctx.input.email },
           openRecord: ctx.input.openRecord !== false,
+          skipPhone: ctx.input.skipPhone === true,
           isCancelled: () => ctx.token !== this.activeLookup,
           watch: () => this.revealed && this.bounds !== null,
           onStep: (steps: LookupStep[]) => {
@@ -322,7 +323,7 @@ export class CrmNavigator {
           id,
           source: "call",
           objective: "find_customer",
-          inputs: { ...(input.phone ? { phone: input.phone } : {}), ...(name ? { full_name: name } : {}), ...(input.lastName ? { last_name: input.lastName } : {}) },
+          inputs: { ...(input.phone ? { phone: input.phone } : {}), ...(name ? { full_name: name } : {}), ...(input.lastName ? { last_name: input.lastName } : {}), ...(input.email ? { email: input.email } : {}) },
           target: { url: this.stored.url, appId: safeOrigin(this.stored.url) },
           deadlineMs: 15_000,
         },
@@ -369,9 +370,10 @@ export class CrmNavigator {
     const started = Date.now();
     const result = await findCallerInCrm(this.driver(), {
       baseUrl: base,
-      who: { phone: input.phone, firstName: input.firstName, lastName: input.lastName },
+      who: { phone: input.phone, firstName: input.firstName, lastName: input.lastName, email: input.email },
       recipe: this.stored.recipes[origin] ?? null,
       openRecord: input.openRecord !== false,
+      skipPhone: input.skipPhone === true,
       deadlineMs: 15_000,
       isCancelled: () => token !== this.activeLookup,
       watch: () => this.revealed && this.bounds !== null,

@@ -26,7 +26,7 @@ export type CrmLookupSnapshot = {
   /** Name heard on the call and used for this lookup, if any. */
   heardName: string | null;
   name: string | null;
-  basis: "phone+name" | "phone" | "name" | null;
+  basis: "phone+name" | "phone" | "name" | "email" | null;
   recordUrl: string | null;
   /** People who share the number (ambiguous): pick one or wait for a name. */
   candidates: Array<{ title: string; detail: string }>;
@@ -92,7 +92,13 @@ export function snapshotFromResult(
         message: `${r.candidates.length} people in your CRM share this number. Say or pick the customer's name.`,
       };
     case "not_found":
-      return { ...base, status: "not_found", message: "Nobody in your CRM has this number yet." };
+      return {
+        ...base,
+        status: "not_found",
+        message: base.heardName
+          ? "Not found by phone, name or email. Amor is starting a new client from the call."
+          : "Nobody in your CRM has this number. Amor searches again as soon as it hears their name or email.",
+      };
     case "signed_out":
       return { ...base, status: "signed_out", message: "Your CRM signed you out. Sign in once inside Amor and calls will find customers again." };
     case "no_search":

@@ -10,7 +10,10 @@ export type CrmLookupRequest = {
   phone?: string | null;
   firstName?: string | null;
   lastName?: string | null;
+  email?: string | null;
   openRecord?: boolean;
+  /** The phone was already searched on this call. */
+  skipPhone?: boolean;
 };
 export type CrmLookupReply = LookupResult & { lookupId: string; crmUrl: string };
 export type CrmProgress = { lookupId: string; steps: LookupStep[]; elapsedMs: number };

@@ -12,6 +12,8 @@ export type CallerIdentity = {
   phone?: string | null;
   firstName?: string | null;
   lastName?: string | null;
+  /** Heard on the call; an exact email in a CRM row identifies the person. */
+  email?: string | null;
 };
 
 /** One clickable result found on a CRM page. */
@@ -30,10 +32,11 @@ export type ScoredCandidate = CrmCandidate & {
   score: number;
   phoneMatch: "exact" | "local" | "none";
   nameMatch: "full" | "last" | "first" | "none";
+  emailMatch?: boolean;
 };
 
 export type MatchDecision =
-  | { kind: "found"; best: ScoredCandidate; basis: "phone+name" | "phone" | "name"; ranked: ScoredCandidate[] }
+  | { kind: "found"; best: ScoredCandidate; basis: "phone+name" | "phone" | "name" | "email"; ranked: ScoredCandidate[] }
   | { kind: "ambiguous"; tied: ScoredCandidate[]; ranked: ScoredCandidate[] }
   | { kind: "none"; ranked: ScoredCandidate[] };
 
@@ -64,33 +67,33 @@ function tokens(raw: string | null | undefined): string[] {
     .filter((t) => t.length > 1);
 }
 
-/** Speech-to-text often drops or swaps one letter in a surname. */
-function tokenEq(a: string, b: string): boolean {
+/**
+ * Speech-to-text misspells names ("Batiste", "Batchiste" for "Baptiste"): allow one
+ * edit from 5 letters and two from 8, as long as the first letter agrees.
+ */
+export function tokenEq(a: string, b: string): boolean {
   if (a === b) return true;
-  if (Math.min(a.length, b.length) < 5) return false;
-  return editDistanceAtMostOne(a, b);
+  const shorter = Math.min(a.length, b.length);
+  if (shorter < 5 || a[0] !== b[0]) return false;
+  return editDistance(a, b, shorter >= 8 ? 2 : 1) <= (shorter >= 8 ? 2 : 1);
 }
 
-function editDistanceAtMostOne(a: string, b: string): boolean {
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  let j = 0;
-  let edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++;
-      j++;
-      continue;
+/** Levenshtein distance, stopping early once it exceeds max. */
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      cur.push(v);
+      if (v < rowMin) rowMin = v;
     }
-    if (++edits > 1) return false;
-    if (a.length > b.length) i++;
-    else if (b.length > a.length) j++;
-    else {
-      i++;
-      j++;
-    }
+    if (rowMin > max) return max + 1;
+    prev = cur;
   }
-  return edits + (a.length - i) + (b.length - j) <= 1;
+  return prev[b.length];
 }
 
 function hasToken(hay: string[], needle: string | null | undefined): boolean {
@@ -128,10 +131,13 @@ export function scoreCandidate(c: CrmCandidate, who: CallerIdentity): ScoredCand
   // Prefer the title for names; fall back to the row text when the title is empty.
   let nm = nameMatch(c.title, who);
   if (nm === "none" && c.title.trim().length === 0) nm = nameMatch(c.text, who);
+  const email = who.email?.trim().toLowerCase();
+  const emailMatch = !!email && email.includes("@") && `${c.title} ${c.text}`.toLowerCase().includes(email);
   const score =
+    (emailMatch ? PHONE_EXACT : 0) +
     (phoneMatch === "exact" ? PHONE_EXACT : phoneMatch === "local" ? PHONE_LOCAL : 0) +
     (nm === "full" ? NAME_FULL : nm === "last" ? NAME_LAST : nm === "first" ? NAME_FIRST : 0);
-  return { ...c, score, phoneMatch, nameMatch: nm };
+  return { ...c, score, phoneMatch, nameMatch: nm, emailMatch };
 }
 
 function dedupe(list: CrmCandidate[]): CrmCandidate[] {
@@ -161,6 +167,7 @@ export function decideMatch(candidates: CrmCandidate[], who: CallerIdentity): Ma
   const nameFull = best.nameMatch === "full";
   if (phoneOk && nameFull) return { kind: "found", best, basis: "phone+name", ranked };
   if (phoneOk) return { kind: "found", best, basis: "phone", ranked };
+  if (best.emailMatch) return { kind: "found", best, basis: "email", ranked };
   // Name only: a full first+last match is enough; a surname alone is only enough
   // when no first name is known and it is the only person with that surname.
   if (nameFull) return { kind: "found", best, basis: "name", ranked };
@@ -188,7 +195,11 @@ const NOT_NAMES = new Set([
   "calling", "here", "speaking", "fine", "good", "great", "okay", "ok", "sorry", "just",
   "looking", "trying", "interested", "the", "a", "with", "from", "not", "so", "very",
   "doing", "well", "glad", "happy", "going", "having", "really", "still", "also",
+  "thanks", "thank", "yes", "yeah", "yep", "no", "sure", "perfect", "alright", "cool", "hi", "hello", "and", "but",
 ]);
+
+const TITLE = /^(mr|mrs|ms|miss|mister|missus|misses|dr|doctor)$/i;
+const TITLE_WORDS = "(?:[Mm]r|[Mm]rs|[Mm]s|[Mm]iss|[Mm]ister|[Mm]issus|[Mm]isses|[Dd]r|[Dd]octor)\\.?";
 
 function cleanName(raw: string): { firstName?: string; lastName?: string } | null {
   const words = raw
@@ -197,9 +208,12 @@ function cleanName(raw: string): { firstName?: string; lastName?: string } | nul
     .filter(Boolean)
     .slice(0, 3);
   // "Mr. Baptiste", "Mrs Lopez": the title means the next word is a surname.
-  if (words.length >= 2 && /^(mr|mrs|ms|miss|dr)$/i.test(words[0])) return { lastName: words[1] };
+  if (words.length >= 2 && TITLE.test(words[0])) {
+    // "Mister Andrea Batiste": first and last; "Mr. Baptiste": surname only.
+    return words.length >= 3 ? { firstName: words[1], lastName: words[2] } : { lastName: words[1] };
+  }
   if (words.length === 0) return null;
-  if (words.length === 1 && /^(mr|mrs|ms|miss|dr)$/i.test(words[0])) return null;
+  if (words.length === 1 && TITLE.test(words[0])) return null;
   if (NOT_NAMES.has(words[0].toLowerCase())) return null;
   if (words.length === 1) return { firstName: words[0] };
   return { firstName: words[0], lastName: words[words.length - 1] };
@@ -236,9 +250,17 @@ export function heardCustomerName(turns: TranscriptTurn[]): { firstName?: string
       )) {
         consider(cleanName(m[1]));
       }
-      for (const m of text.matchAll(new RegExp(`\\b(?:Mr|Mrs|Ms|Miss|Dr)\\.?\\s+(${NAME_WORD})`, "g"))) {
-        consider({ lastName: m[1] });
+      // "Andre Baptiste, is that you?" / "Andre Baptiste, right?"
+      for (const m of text.matchAll(
+        new RegExp(`(?:^|[.!?]\\s+|\\b[Aa]nd\\s+)(${NAME_WORD}(?:\\s+${NAME_WORD})?)\\s*,?\\s+(?:is that you|is it you|right|correct)\\b`, "g"),
+      )) {
+        consider(cleanName(m[1]));
       }
+    }
+    // Either side: "Mr. Baptiste", "Mister Andrea Batiste".
+    for (const m of text.matchAll(new RegExp(`\\b${TITLE_WORDS}\\s+(${NAME_WORD}(?:\\s+${NAME_WORD})?)`, "g"))) {
+      const words = m[1].split(/\s+/);
+      consider(words.length === 2 ? { firstName: words[0], lastName: words[1] } : { lastName: words[0] });
     }
   }
   return best;
@@ -266,5 +288,19 @@ export function nameSearchVariants(who: CallerIdentity): string[] {
   if (l) out.push(l);
   if (f && l) out.push(`${l}, ${f}`);
   if (f && !l) out.push(f);
+  return [...new Set(out)];
+}
+
+/**
+ * The transcript may misspell a name ("Andrea Batiste"): short prefixes find the
+ * record, and only a whole-name match (with a little spelling slack) counts.
+ */
+export function looseNameQueries(who: CallerIdentity): string[] {
+  const f = who.firstName?.trim();
+  const l = who.lastName?.trim();
+  if (!f || !l) return [];
+  const out: string[] = [];
+  if (l.length >= 4) out.push(l.slice(0, 3));
+  if (f.length >= 4) out.push(f.slice(0, 3));
   return [...new Set(out)];
 }

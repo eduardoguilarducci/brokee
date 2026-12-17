@@ -112,4 +112,18 @@ eq(extractHeard([{ direction: "TX", text: "And your occupation?" }, { direction:
 // Customer words about home that aren't about coverage don't pick a line.
 eq(extractHeard([{ direction: "RX", text: "Sorry, I'm driving home." }], draft.fields)["#lob"], undefined, "no line from chit-chat");
 
+// Eduardo's call: the broker said the name and read the email back.
+{
+  const heard = extractHeard(
+    [
+      { direction: "TX", text: "Andre Batchiste, is that you?" },
+      { direction: "TX", text: "And mister Andrea Batiste," },
+      { direction: "TX", text: "And the email is eduardo@global.com." },
+      { direction: "TX", text: "Is your email still old@example.com?" },
+    ],
+    draft.fields,
+  );
+  eq([heard["#first"], heard["#last"], heard["#email"]], ["Andrea", "Batiste", "eduardo@global.com"], "broker read-back counts, questions don't");
+}
+
 console.log("newContact.test.ts OK");
