@@ -156,8 +156,9 @@
       padding: 0 var(--wi-space-2); color: var(--text-secondary); background: var(--fill-muted); white-space: nowrap; }
     .chip.warn { color: var(--color-warning); border-color: var(--color-warning-border); background: var(--color-warning-bg); }
     .chip.ok { color: var(--color-success); border-color: var(--color-success-border); background: var(--color-success-bg); }
+    .chip.bad { color: var(--color-danger); border-color: var(--color-danger-border); background: var(--color-danger-bg); }
     .chip.info { color: var(--action-primary); border-color: var(--action-primary); background: var(--action-primary-muted); }
-    [data-theme="dark"] .chip.warn, [data-theme="dark"] .chip.ok, [data-theme="dark"] .chip.info { background: var(--fill-muted); }
+    [data-theme="dark"] .chip.warn, [data-theme="dark"] .chip.ok, [data-theme="dark"] .chip.info, [data-theme="dark"] .chip.bad { background: var(--fill-muted); }
     .score { font-family: var(--wi-font-mono); font-size: var(--wi-text-metadata); font-weight: var(--wi-weight-semibold);
       border-radius: var(--wi-radius-pill); padding: 0 var(--wi-space-2); background: var(--fill-selected); color: var(--text-primary); }
     .empty { padding: var(--wi-space-4); text-align: center; color: var(--text-secondary); font-size: var(--wi-text-caption);
@@ -206,6 +207,15 @@
     tr:last-child td { border-bottom: 0; }
     th { color: var(--text-secondary); font-weight: var(--wi-weight-medium); background: var(--bg-sunken); }
     td.mono { font-family: var(--wi-font-mono); white-space: nowrap; }
+    /* Goals */
+    .goal-card { background: var(--bg-surface); border: var(--wi-border-width) solid var(--border-default); border-radius: var(--wi-radius-card); padding: var(--wi-space-4); }
+    .goal-card + .goal-card { margin-top: var(--wi-space-6); }
+    .goal-card h2 { margin: 0 0 var(--wi-space-1); }
+    .goal-card p { margin: var(--wi-space-1) 0; font-size: var(--wi-text-caption); color: var(--text-secondary); }
+    .goal-card p strong { color: var(--text-primary); }
+    .goal-start { margin: var(--wi-space-3) 0; padding: var(--wi-space-3); border-radius: var(--wi-radius-card); background: var(--action-primary-muted); border: var(--wi-border-width) solid var(--action-primary); font-size: var(--wi-text-caption); }
+    .goal-card .muted { display: block; color: var(--text-secondary); text-decoration: none; }
+    .goal-card td.step { white-space: nowrap; font-weight: var(--wi-weight-medium); }
     ul.plain { margin: 0; padding-left: var(--wi-space-4); font-size: var(--wi-text-caption); }
 
     /* Drawer */
@@ -266,6 +276,7 @@
 
     <div class="toolbar">
       <div class="tabs" role="tablist" aria-label="Views">
+        <button class="tab" role="tab" data-view="goals" aria-selected="false">First goal</button>
         <button class="tab" role="tab" data-view="board" aria-selected="true">Horizons</button>
         <button class="tab" role="tab" data-view="matrix" aria-selected="false">Pillars × horizons</button>
         <button class="tab" role="tab" data-view="areas" aria-selected="false">Product areas</button>
@@ -319,6 +330,8 @@
     const areas = [...(data.areas || [])].sort((a, b) => a.order - b.order);
     const areaById = Object.fromEntries(areas.map(a => [a.id, a]));
     const areaName = id => (areaById[id] || {}).name || id || "No area";
+    const goals = data.goals || [];
+    const goalById = Object.fromEntries(goals.map(g => [g.id, g]));
     const accent = p => (pillarById[p] || {}).color || "var(--text-secondary)";
 
     /* ---------- Edits (moves between horizons and pillars), kept in localStorage until exported ---------- */
@@ -406,6 +419,7 @@
           i.condition ? el("span", { class: "chip warn", title: "Only happens if this condition holds" }, `if ${i.condition}`) : null,
           moved ? el("span", { class: "chip info" }, "moved") : null,
           i.area ? el("span", { class: "chip", title: "Product area" }, areaName(i.area)) : null,
+          i.goal ? el("span", { class: "chip info", title: (goalById[i.goal] || {}).name || i.goal }, i.goal) : null,
           el("span", { class: "chip", title: "Effort" }, i.effort),
           el("span", { class: "score", title: "Weighted priority score, 1 to 5" }, i.score.toFixed(2))
         )
@@ -481,6 +495,35 @@
         }
       }
       return [m, el("p", { class: "legend" }, "Product areas say where the work lives in the app; pillars say why it is built. Areas are built in order, each shipping a thin slice that makes the next possible, with Trust built alongside all of them. Card colours still show the pillar. Drag a card into another cell to change its area or horizon.")];
+    }
+
+    function viewGoals() {
+      const STATE = { works: ["ok", "Works today"], partly: ["warn", "Partly there"], missing: ["bad", "Missing"] };
+      const itemLink = id => {
+        const it = data.items.find(x => x.id === id);
+        if (!it) return "—";
+        const h = horizonById[it.horizon];
+        return el("button", { type: "button", class: "linkish", onclick: () => openDrawer(id) }, `${id} · ${it.title}`,
+          el("span", { class: "muted" }, `${h.label} · ${areaName(it.area)} · ${it.status}`));
+      };
+      if (!goals.length) return [el("div", { class: "empty" }, "No goals in roadmap.json.")];
+      return goals.map(g => el("article", { class: "goal-card", "aria-labelledby": `g-${g.id}` },
+        el("h2", { id: `g-${g.id}` }, `${g.id} · ${g.name}`),
+        el("p", {}, g.statement),
+        el("p", {}, el("strong", {}, "Done when: "), g.done_when),
+        g.not_in_scope ? el("p", {}, el("strong", {}, "Not in this goal: "), g.not_in_scope) : null,
+        g.set_by ? el("p", {}, el("strong", {}, "Set by: "), g.set_by) : null,
+        g.start_with ? el("div", { class: "goal-start" },
+          el("div", {}, el("strong", {}, "Start with: "), el("button", { type: "button", class: "linkish", onclick: () => openDrawer(g.start_with) }, `${g.start_with} · ${(data.items.find(x => x.id === g.start_with) || {}).title || ""}`)),
+          el("div", {}, g.start_with_why)) : null,
+        el("div", { class: "table-wrap" }, el("table", {},
+          el("thead", {}, el("tr", {}, ["Step", "State", "Where it is today", "Roadmap item"].map(t => el("th", { scope: "col" }, t)))),
+          el("tbody", {}, g.steps.map(st => el("tr", {},
+            el("td", { class: "step" }, `${st.n}. ${st.label}`),
+            el("td", {}, el("span", { class: `chip ${(STATE[st.state] || ["", st.state])[0]}` }, (STATE[st.state] || ["", st.state])[1])),
+            el("td", {}, st.today),
+            el("td", {}, st.item ? itemLink(st.item) : "—"))))))
+      ));
     }
 
     function viewOutcomes() {
@@ -581,6 +624,7 @@
           i.condition ? el("span", { class: "chip warn" }, `if ${i.condition}`) : null,
           el("span", { class: "score" }, `Score ${i.score.toFixed(2)}`)),
         el("h4", {}, "What it is"), el("p", {}, i.summary),
+        i.goal && goalById[i.goal] ? [el("h4", {}, "Goal"), el("p", {}, el("button", { type: "button", class: "linkish", onclick: () => { closeDrawer(); state.view = "goals"; render(); } }, `${i.goal} · ${goalById[i.goal].name}`))] : null,
         el("h4", {}, `Why ${h.label}`), el("p", { class: "muted" }, i.why_this_horizon),
         el("h4", {}, "Outcomes it moves"),
         el("div", { class: "olist" }, i.outcomes.map(o => { const oc = outcomeById[o]; return el("div", {}, el("span", { class: "oid" }, o), el("span", {}, oc ? `${oc.name}. Target: ${oc.target}` : "")); })),
@@ -622,7 +666,7 @@
       renderPillars();
       renderChanges();
       for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === state.view));
-      const views = { board: viewBoard, matrix: viewMatrix, areas: viewAreas, outcomes: viewOutcomes, tracking: viewTracking };
+      const views = { goals: viewGoals, board: viewBoard, matrix: viewMatrix, areas: viewAreas, outcomes: viewOutcomes, tracking: viewTracking };
       document.getElementById("view").replaceChildren(...views[state.view]().flat());
       localStorage.setItem("amor-roadmap-view", state.view);
     }
@@ -646,7 +690,7 @@
     themeSel.addEventListener("change", applyTheme);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 
-    state.view = localStorage.getItem("amor-roadmap-view") || "board";
+    state.view = location.hash.slice(1) || localStorage.getItem("amor-roadmap-view") || "goals";
     if (!document.querySelector(`.tab[data-view="${state.view}"]`)) state.view = "board";
     applyEdits();
     render();
