@@ -130,7 +130,6 @@ async function main(): Promise<void> {
   for (let i = 0; i < pixels.length; i += 4) shades.add(pixels[i]! >> 3);
   assert.ok(shades.size > 8, "the picture isn't blank");
   assert.ok(Math.abs(picture.getSize().width - 520) < 40, `the picture is of the window: ${JSON.stringify(picture.getSize())}`);
-  console.log(`PICTURE ${jpeg.toString("base64")}`);
   step(`took ${task.frames.length} pictures of the window`);
 
   // ——— run it ———
