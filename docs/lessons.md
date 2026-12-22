@@ -2,7 +2,7 @@
 
 Amor learns a task from one bounded demonstration, then keeps a skill the user has reviewed. The format is three artifacts. Capture, Learn, and playback all read and write the same contracts in [`src/lessons/`](../src/lessons/).
 
-Continuous screen memory (Recall, Screenpipe) is out of scope. Screenpipe’s license blocks copying its code. Clicky, OpenBot `main` (PolyForm), and Grok Bot’s private pipeline are references only — reimplement ideas, do not vendor their source.
+Finding tasks in several days of ordinary work is a separate feature that produces the same lessons: see [workday-learning.md](./workday-learning.md). A searchable screen memory (Recall, Screenpipe) is out of scope. Screenpipe’s license blocks copying its code. Clicky, OpenBot `main` (PolyForm), and Grok Bot’s private pipeline are references only — reimplement ideas, do not vendor their source.
 
 ## Artifacts
 

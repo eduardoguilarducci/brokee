@@ -466,7 +466,7 @@ const LessonsPane = memo(function LessonsPane() {
       onDiscard={() => void actions.discardLesson()}
       onMarker={() => void actions.addLessonMarker()}
       onRefresh={() => void actions.refreshLessons()}
-      onRun={(id) => void actions.runLesson(id)}
+      onRun={(id, values) => void actions.runLesson(id, values)}
       onCancelRun={() => void actions.cancelLessonRun()}
       onRequestScreenRecording={() =>
         void actions.requestLessonPermission("screen-recording")

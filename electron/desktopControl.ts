@@ -54,7 +54,7 @@ export type DesktopAction =
   | { type: "set_value"; ref: string; value: string }
   | { type: "click_xy"; x: number; y: number };
 
-type AxHandle = unknown;
+export type AxHandle = unknown;
 
 type RefEntry = {
   element: AxHandle;
@@ -65,8 +65,15 @@ type RefEntry = {
   settable: boolean;
 };
 
-type AxBridge = {
+export type AxBridge = {
   createSystemWide: () => AxHandle;
+  /** The control under a screen point (top-left origin, in points). Caller releases it. */
+  elementAt: (x: number, y: number) => AxHandle | null;
+  /** Give up on an app that doesn't answer, instead of freezing Amor with it. */
+  setTimeoutSeconds: (element: AxHandle, seconds: number) => void;
+  /** Chromium and Electron apps only describe their pages after being asked to. */
+  exposeWebContent: (application: AxHandle, browser: boolean) => void;
+  urlFrom: (value: unknown) => string | null;
   copyAttribute: (element: AxHandle, name: string) => unknown;
   copyActionNames: (element: AxHandle) => string[];
   setAttribute: (element: AxHandle, name: string, value: unknown) => boolean;
@@ -115,7 +122,7 @@ function isAmorAppName(name: string): boolean {
   );
 }
 
-function loadAxBridge(): AxBridge | null {
+export function loadAxBridge(): AxBridge | null {
   if (process.platform !== "darwin") return null;
   try {
     const cf = koffi.load(
@@ -195,6 +202,18 @@ function loadAxBridge(): AxBridge | null {
       "void*",
       koffi.out(VoidOut),
     ]) as (el: AxHandle, out: unknown[]) => number;
+    const AXUIElementCopyElementAtPosition = ax.func("AXUIElementCopyElementAtPosition", "int", [
+      "void*",
+      "float",
+      "float",
+      koffi.out(VoidOut),
+    ]) as (app: AxHandle, x: number, y: number, out: unknown[]) => number;
+    const AXUIElementSetMessagingTimeout = ax.func("AXUIElementSetMessagingTimeout", "int", [
+      "void*",
+      "float",
+    ]) as (el: AxHandle, seconds: number) => number;
+    const CFURLGetTypeID = cf.func("CFURLGetTypeID", "uint64", []) as () => number | bigint;
+    const CFURLGetString = cf.func("CFURLGetString", "void*", ["void*"]) as (u: unknown) => unknown;
     const AXValueGetValue = ax.func("AXValueGetValue", "bool", [
       "void*",
       "uint32",
@@ -467,6 +486,30 @@ function loadAxBridge(): AxBridge | null {
 
     return {
       createSystemWide: () => AXUIElementCreateSystemWide(),
+      elementAt: (x, y) => {
+        const system = AXUIElementCreateSystemWide();
+        const out: unknown[] = [null];
+        const err = AXUIElementCopyElementAtPosition(system, x, y, out);
+        CFRelease(system);
+        return err === kAXErrorSuccess ? (out[0] ?? null) : null;
+      },
+      setTimeoutSeconds: (element, seconds) => {
+        AXUIElementSetMessagingTimeout(element, seconds);
+      },
+      exposeWebContent: (application, browser) => {
+        const yes = koffi.decode(cf.symbol("kCFBooleanTrue"), "void*") as unknown;
+        setAttribute(application, "AXManualAccessibility", yes);
+        if (browser) setAttribute(application, "AXEnhancedUserInterface", yes);
+      },
+      urlFrom: (value) => {
+        if (value == null) return null;
+        try {
+          if (typeId(value) !== BigInt(CFURLGetTypeID() as number | bigint)) return stringFrom(value);
+          return stringFrom(CFURLGetString(value));
+        } catch {
+          return null;
+        }
+      },
       copyAttribute,
       copyActionNames,
       setAttribute,

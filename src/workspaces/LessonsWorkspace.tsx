@@ -14,6 +14,7 @@ import type { CatalogLesson } from "../api/client";
 import { formatDuration } from "../hotui";
 import type { Lesson } from "../lessons/schema";
 import { MAX_LESSON_DURATION_MS } from "../lessons/schema";
+import { WorkdayLearning } from "./WorkdayLearning";
 
 export type LessonCapturePhase = "idle" | "recording" | "saving" | "error";
 
@@ -46,7 +47,7 @@ type Props = {
   onDiscard: () => void;
   onMarker: () => void;
   onRefresh: () => void;
-  onRun: (lessonId: string) => void;
+  onRun: (lessonId: string, values?: Record<string, string>) => void;
   onCancelRun?: () => void;
   onRequestScreenRecording: () => void;
   onRequestAccessibility: () => void;
@@ -106,6 +107,8 @@ export function LessonsWorkspace({
   /** HotUI clock — poll main from this workspace only, not the Domain session. */
   const [liveElapsedMs, setLiveElapsedMs] = useState(elapsedMs);
   const [liveEventCount, setLiveEventCount] = useState(eventCount);
+  /** A lesson with values that change asks for them before it runs. */
+  const [asking, setAsking] = useState<{ id: string; names: string[]; values: Record<string, string> } | null>(null);
   const onStopRef = useRef(onStop);
   onStopRef.current = onStop;
 
@@ -135,6 +138,18 @@ export function LessonsWorkspace({
       window.clearInterval(id);
     };
   }, [recording, elapsedMs, eventCount]);
+
+  async function run(id: string) {
+    let names: string[] = [];
+    try {
+      const skill = await window.voiceeAgent?.lessonGetSkill?.({ lessonId: id });
+      names = [...new Set([...(skill?.skillMarkdown ?? "").matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)].map((m) => m[1]!))];
+    } catch {
+      /* the run itself reports a missing skill */
+    }
+    if (names.length) setAsking({ id, names, values: {} });
+    else onRun(id);
+  }
 
   function openScreenRecording() {
     setCoachActive(true);
@@ -269,6 +284,8 @@ export function LessonsWorkspace({
         ) : null}
       </section>
 
+      <WorkdayLearning permsReady={permsReady} busy={recording || saving || !!runningLessonId} onSaved={onRefresh} />
+
       <section className="lessons-capture" aria-label="Capture controls">
         <label className="lessons-field-label" htmlFor="lesson-title">
           Lesson title
@@ -379,13 +396,45 @@ export function LessonsWorkspace({
                     <Button
                       variant="primary"
                       disabled={!permsReady || recording || saving || busy || !!runningLessonId}
-                      onClick={() => onRun(item.id)}
+                      onClick={() => void run(item.id)}
                     >
                       <Play aria-hidden size={16} />
                       Run
                     </Button>
                   )}
                 </div>
+                {asking?.id === item.id ? (
+                  <form
+                    className="lessons-run-inputs"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      onRun(asking.id, asking.values);
+                      setAsking(null);
+                    }}
+                  >
+                    {asking.names.map((name) => (
+                      <label key={name} className="lessons-field-label">
+                        {name.replace(/_/g, " ")}
+                        <input
+                          className="lessons-title-input"
+                          value={asking.values[name] ?? ""}
+                          onChange={(e) =>
+                            setAsking({ ...asking, values: { ...asking.values, [name]: e.target.value } })
+                          }
+                        />
+                      </label>
+                    ))}
+                    <p className="sub">Leave a field empty to skip it.</p>
+                    <div className="lessons-actions">
+                      <Button variant="primary" type="submit">
+                        <Play aria-hidden size={16} /> Run with these
+                      </Button>
+                      <Button type="button" onClick={() => setAsking(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
               </li>
             ))}
           </ul>

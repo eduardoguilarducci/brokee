@@ -9,6 +9,7 @@ import {
   DesktopHost,
 } from "./desktopControl";
 import type { EffectiveLlmConfig } from "../src/lessons/modelSettings";
+import type { RunGuard } from "../src/watch/guard";
 
 export type LessonRunProgress = {
   lessonId: string;
@@ -420,6 +421,8 @@ export class LessonRunner {
     lessonId: string;
     skillMarkdown: string;
     config: EffectiveLlmConfig;
+    /** Refuses saves, sends and deletes, for workflows nobody demonstrated on purpose. */
+    guard?: RunGuard;
     onProgress?: (progress: LessonRunProgress) => void;
   }): Promise<LessonRunResult> {
     if (this.#runningLessonId) {
@@ -504,7 +507,10 @@ export class LessonRunner {
           let imageUrl: string | undefined;
           try {
             const args = parseArgs(call.function.arguments || "{}");
-            if (toolName.startsWith("openbot_browser")) {
+            const refused = input.guard?.check(toolName, args);
+            if (refused) {
+              resultText = refused;
+            } else if (toolName.startsWith("openbot_browser")) {
               const result = await runBrowserTool(this.#browser, toolName, args);
               resultText = result.text || "";
               imageUrl = result.imageUrl;
@@ -515,6 +521,7 @@ export class LessonRunner {
             } else {
               throw new Error(`Unknown tool: ${toolName}`);
             }
+            if (!refused) input.guard?.saw(toolName, resultText);
           } catch (err) {
             resultText = `ERROR: ${err instanceof Error ? err.message : String(err)}`;
             console.warn("[lesson-run] tool failed", toolName, err);
