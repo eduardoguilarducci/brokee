@@ -25,7 +25,7 @@ import {
   putLessonCloudFirst,
   reconcileLessonsFromCloud,
 } from "../src/state/lessonCatalogSync";
-import { LessonRecorder, readSpoolFrame } from "./lessonRecorder";
+import { LessonRecorder, readSpoolFrame, type LessonStopResult } from "./lessonRecorder";
 import {
   createFsLessonCache,
   markLessonPending,
@@ -48,6 +48,10 @@ import type { FillValue } from "../src/crm/newContact";
 import { NavigationService, navEngineEnabled } from "./navigationService";
 import type { NavigationRequest } from "../src/navigation/types";
 import { LessonRunner } from "./lessonRunner";
+import { WorkdayService } from "./workdayService";
+import { RunGuard } from "../src/watch/guard";
+import { LEARNED_PREFIX, skipEmptyInputs } from "../src/watch/learned";
+import { substituteSkillTokens } from "../src/lessons/skillMarkdown";
 import {
   applyLlmSettingsPatch,
   DEFAULT_LLM_SETTINGS,
@@ -184,6 +188,7 @@ const ALLOWED_IPC = new Set([
   "lesson:get-skill",
   "lesson:run",
   "lesson:cancel-run",
+  ...WorkdayService.channels,
   "permissions:get",
   "permissions:request",
   "permissions:reveal-app",
@@ -206,6 +211,7 @@ let defaultBotId: string | null = null;
 let themePreference: ThemePreference = "light";
 let lessonRecorder: LessonRecorder | null = null;
 let lessonRunner: LessonRunner | null = null;
+let workday: WorkdayService | null = null;
 let desktopHost: DesktopHost | null = null;
 let openBotSharedRoot: string | null = null;
 let llmSettings: LlmSettingsStored = { ...DEFAULT_LLM_SETTINGS };
@@ -219,6 +225,50 @@ function lessonCache() {
     throw new Error("OpenBot shared root is not ready.");
   }
   return createFsLessonCache(openBotSharedRoot);
+}
+
+/** Hub first; kept locally and retried when the hub is out of reach. */
+async function saveStoppedLesson(stopped: LessonStopResult) {
+  const cache = lessonCache();
+  const client = voiceeLessonClient();
+  const input = stopResultToPutInput(stopped);
+  const frames: Array<{ name: string; bytes: Uint8Array }> = [];
+  for (const name of stopped.frameNames) {
+    const buf = readSpoolFrame(stopped.spoolDir, name);
+    if (!buf) continue;
+    const bytes = new Uint8Array(buf.byteLength);
+    bytes.set(buf);
+    frames.push({ name, bytes });
+  }
+  try {
+    const catalog = await putLessonCloudFirst(
+      client,
+      cache,
+      stopped.lessonId,
+      input,
+      frames,
+    );
+    return {
+      ok: true as const,
+      pending: false,
+      catalog,
+      lesson: stopped.lesson,
+      title: stopped.title,
+      lessonId: stopped.lessonId,
+    };
+  } catch (err) {
+    markLessonPending(openBotSharedRoot!, stopped);
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false as const,
+      pending: true,
+      error: message,
+      lesson: stopped.lesson,
+      title: stopped.title,
+      lessonId: stopped.lessonId,
+      spoolDir: stopped.spoolDir,
+    };
+  }
 }
 
 function themeFilePath(): string {
@@ -361,6 +411,16 @@ async function createAgentRuntime(window: BrowserWindow): Promise<void> {
   lessonRecorder = new LessonRecorder(store.sharedRoot);
   desktopHost = new DesktopHost(readComputerUsePrerequisites);
   lessonRunner = new LessonRunner(browserHost, desktopHost);
+  workday = new WorkdayService({
+    root: path.join(userData, "workday"),
+    lessonsRoot: path.join(store.sharedRoot, "lessons"),
+    model: () => resolveEffectiveLlmConfig(llmSettings),
+    saveLesson: saveStoppedLesson,
+    lessonRecording: () => lessonRecorder?.status().phase === "recording",
+    emit: (status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("watch:changed", status);
+    },
+  });
   agentService = new AgentService(
     store,
     mailbox,
@@ -1252,7 +1312,14 @@ function registerIPC() {
 
   ipcMain.handle("lesson:start", async (_evt, input?: { title?: string }) => {
     if (!lessonRecorder) throw new Error("Lesson recorder is not ready.");
-    return lessonRecorder.start(input);
+    // Both listen through the same input hook, so the workday recording steps aside.
+    workday?.hold("lesson");
+    try {
+      return await lessonRecorder.start(input);
+    } catch (err) {
+      workday?.release("lesson");
+      throw err;
+    }
   });
 
   ipcMain.handle("lesson:marker", async (_evt, input?: { note?: string }) => {
@@ -1263,47 +1330,13 @@ function registerIPC() {
 
   ipcMain.handle("lesson:stop", async () => {
     if (!lessonRecorder) throw new Error("Lesson recorder is not ready.");
-    const stopped = await lessonRecorder.stop();
-    const cache = lessonCache();
-    const client = voiceeLessonClient();
-    const input = stopResultToPutInput(stopped);
-    const frames: Array<{ name: string; bytes: Uint8Array }> = [];
-    for (const name of stopped.frameNames) {
-      const buf = readSpoolFrame(stopped.spoolDir, name);
-      if (!buf) continue;
-      const bytes = new Uint8Array(buf.byteLength);
-      bytes.set(buf);
-      frames.push({ name, bytes });
-    }
     try {
-      const catalog = await putLessonCloudFirst(
-        client,
-        cache,
-        stopped.lessonId,
-        input,
-        frames,
-      );
-      lessonRecorder.resetIdle();
-      return {
-        ok: true as const,
-        pending: false,
-        catalog,
-        lesson: stopped.lesson,
-        title: stopped.title,
-        lessonId: stopped.lessonId,
-      };
-    } catch (err) {
-      markLessonPending(openBotSharedRoot!, stopped);
-      const message = err instanceof Error ? err.message : String(err);
-      return {
-        ok: false as const,
-        pending: true,
-        error: message,
-        lesson: stopped.lesson,
-        title: stopped.title,
-        lessonId: stopped.lessonId,
-        spoolDir: stopped.spoolDir,
-      };
+      const stopped = await lessonRecorder.stop();
+      const saved = await saveStoppedLesson(stopped);
+      if (saved.ok) lessonRecorder.resetIdle();
+      return saved;
+    } finally {
+      workday?.release("lesson");
     }
   });
 
@@ -1312,6 +1345,7 @@ function registerIPC() {
     if (lessonRecorder) {
       lessonRecorder.discardLocal();
     }
+    workday?.release("lesson");
     if (id && openBotSharedRoot) {
       const cache = createFsLessonCache(openBotSharedRoot);
       try {
@@ -1401,7 +1435,7 @@ function registerIPC() {
     };
   });
 
-  ipcMain.handle("lesson:run", async (_evt, input?: { lessonId?: string }) => {
+  ipcMain.handle("lesson:run", async (_evt, input?: { lessonId?: string; values?: Record<string, string> }) => {
     const lessonId = input?.lessonId?.trim();
     if (!lessonId) throw new Error("lessonId is required.");
     if (!lessonRunner) throw new Error("Lesson runner is not ready.");
@@ -1433,17 +1467,37 @@ function registerIPC() {
       throw new Error("This lesson has no skill yet. Stop a recording to generate one.");
     }
 
-    const result = await lessonRunner.run({
-      lessonId,
-      skillMarkdown,
-      config,
-      onProgress: (progress) => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        mainWindow.webContents.send("lesson:run-progress", progress);
-      },
-    });
-    return result;
+    const values = Object.fromEntries(
+      Object.entries(input?.values ?? {}).filter(([, v]) => typeof v === "string" && v.trim()),
+    );
+    const allowEnter = /Press Enter/.test(skillMarkdown);
+    skillMarkdown = substituteSkillTokens(skillMarkdown, values);
+    const learned = lessonId.startsWith(LEARNED_PREFIX);
+    if (learned) skillMarkdown = skipEmptyInputs(skillMarkdown);
+    const missing = [...new Set([...skillMarkdown.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)].map((m) => m[1]!))];
+    if (learned && missing.length) {
+      throw new Error(`Fill in ${missing.map((m) => m.replace(/_/g, " ")).join(", ")} before running this workflow.`);
+    }
+
+    // Amor's own clicks are not the person's work.
+    workday?.hold("run");
+    try {
+      return await lessonRunner.run({
+        lessonId,
+        skillMarkdown,
+        config,
+        guard: learned ? new RunGuard(allowEnter) : undefined,
+        onProgress: (progress) => {
+          if (!mainWindow || mainWindow.isDestroyed()) return;
+          mainWindow.webContents.send("lesson:run-progress", progress);
+        },
+      });
+    } finally {
+      workday?.release("run");
+    }
   });
+
+  WorkdayService.registerIpc(ipcMain, () => workday);
 
   ipcMain.handle("lesson:cancel-run", async () => {
     lessonRunner?.cancel();
@@ -1528,6 +1582,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  workday?.shutdown();
   crmNavigator?.destroy();
   void browserHost?.destroy();
   void agentService?.stop();

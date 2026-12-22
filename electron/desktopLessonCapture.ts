@@ -73,7 +73,7 @@ function mouseButtonName(button: unknown): "left" | "right" | "middle" {
   return "left";
 }
 
-function keyLabel(e: UiohookKeyboardEvent): string | null {
+export function keyLabel(e: UiohookKeyboardEvent): string | null {
   const parts: string[] = [];
   if (e.metaKey) parts.push("Meta");
   if (e.ctrlKey) parts.push("Ctrl");
@@ -105,7 +105,7 @@ function keyLabel(e: UiohookKeyboardEvent): string | null {
   return null;
 }
 
-function textChar(e: UiohookKeyboardEvent): string | null {
+export function textChar(e: UiohookKeyboardEvent): string | null {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
   const ch = KEYCODE_CHAR[e.keycode];
   if (!ch) return null;

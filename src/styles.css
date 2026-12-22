@@ -3472,6 +3472,44 @@ button.activity-chip.is-action:hover {
   border-bottom: none;
 }
 
+.lessons-run-inputs {
+  display: flex;
+  flex-direction: column;
+  flex-basis: 100%;
+  gap: var(--wi-space-2);
+}
+
+.workday-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wi-space-2);
+  flex-basis: 100%;
+}
+
+.workday-steps summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: var(--wi-text-metadata);
+}
+
+.workday-step-stop {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.workday-frames {
+  display: flex;
+  gap: var(--wi-space-2);
+  overflow-x: auto;
+  padding: var(--wi-space-2) 0;
+}
+
+.workday-frames img {
+  height: 9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--wi-radius-sm);
+}
+
 .lessons-catalog-title {
   margin: 0;
   font-weight: 600;
