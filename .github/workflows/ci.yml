@@ -33,9 +33,3 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node node_modules/electron/install.js
       - run: npm run test:windows
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows-picture
-          path: windows-picture.jpg
-          if-no-files-found: ignore

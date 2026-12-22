@@ -14,6 +14,8 @@ import type { CaptureSource, RawAction } from "./workdayRecorder";
 
 const TYPING_PAUSE_MS = 4_000;
 const PICTURE_WIDTH = 1280;
+/** Two presses further apart than this are two clicks, however quick. */
+const DOUBLE_CLICK_PX = 8;
 const BROWSER = /chrome|chromium|edge|brave|arc|opera|vivaldi|safari|firefox/i;
 const WINDOWS = process.platform === "win32";
 /** Keys worth keeping. Everything else is typing, or moving the cursor around. */
@@ -54,6 +56,7 @@ export class WorkdayCapture implements CaptureSource {
   /** What is being typed right now, and where. Never leaves memory as text. */
   #typing: { control: Promise<Control | null>; text: string } | null = null;
   #typingTimer: ReturnType<typeof setTimeout> | null = null;
+  #lastPress = { x: 0, y: 0 };
   /** Reading a control can take a moment; actions are still handed over in order. */
   #order: Promise<void> = Promise.resolve();
 
@@ -152,7 +155,10 @@ export class WorkdayCapture implements CaptureSource {
     if (e.type === EventType.EVENT_MOUSE_PRESSED) {
       this.#flush();
       const m = e as UiohookMouseEvent;
-      const kind = m.button === 2 ? "right" : m.clicks === 2 ? "double" : "click";
+      // The library counts clicks by time alone, so two quick clicks on two buttons count as a double.
+      const samePlace = Math.abs(m.x - this.#lastPress.x) <= DOUBLE_CLICK_PX && Math.abs(m.y - this.#lastPress.y) <= DOUBLE_CLICK_PX;
+      this.#lastPress = { x: m.x, y: m.y };
+      const kind = m.button === 2 ? "right" : m.clicks === 2 && samePlace ? "double" : "click";
       this.#report(this.#ask((r) => r.controlAt(m.x, m.y)), (c) => ({ kind, ...c }));
       return;
     }

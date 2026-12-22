@@ -68,6 +68,20 @@ export function generalizePlaces(events: readonly WatchEvent[]): WatchEvent[] {
   });
 }
 
+/** A double-click is recorded as a click and then a double-click. Keeps the second. */
+function mergeDoubleClicks(events: readonly WatchEvent[]): WatchEvent[] {
+  const out: WatchEvent[] = [];
+  for (const e of events) {
+    const prev = out[out.length - 1];
+    if (e.kind === "double" && prev?.kind === "click" && e.at - prev.at < 1000 && e.app === prev.app && e.place === prev.place && e.label === prev.label) {
+      out[out.length - 1] = { ...e, frame: e.frame ?? prev.frame };
+    } else {
+      out.push(e);
+    }
+  }
+  return out;
+}
+
 /** One comparable name per event. List items that are data lose their label. */
 function tokenize(events: readonly WatchEvent[], minRuns: number): string[] {
   const slots = new Map<string, Map<string, number>>();
@@ -383,7 +397,7 @@ function toWorkflow(events: readonly WatchEvent[], runs: Run[], length: number):
 
 export function mineWorkflows(input: readonly WatchEvent[], opts: MineOptions = {}): LearnedWorkflow[] {
   const o: Required<MineOptions> = { minRuns: 3, minSteps: 4, maxSteps: 60, idleMs: 5 * 60_000, maxExtra: 6, maxWorkflows: 12, ...opts };
-  const events = generalizePlaces([...input].sort((a, b) => a.at - b.at));
+  const events = generalizePlaces(mergeDoubleClicks([...input].sort((a, b) => a.at - b.at)));
   if (events.length < o.minRuns * o.minSteps) return [];
   const names = tokenize(events, o.minRuns);
 

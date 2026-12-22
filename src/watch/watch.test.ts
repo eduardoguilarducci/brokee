@@ -134,6 +134,22 @@ assert.deepEqual(mineWorkflows([]), []);
   assert.match(failed.note ?? "", /could not name/);
 }
 
+// ——— a double-click is one step, not a click and a double-click ———
+{
+  const day: WatchEvent[] = [];
+  for (let run = 0; run < 4; run++) {
+    const t = run * 60_000;
+    const on = (kind: WatchEvent["kind"], label: string, at: number) => day.push({ at: t + at, kind, app: "CRM", role: "AXButton", label });
+    on("click", "Contacts", 0);
+    on("click", "Open file", 2000);
+    on("double", "Open file", 2200);
+    on("click", "Quotes", 4000);
+    on("click", "New quote", 6000);
+  }
+  const [task] = mineWorkflows(day);
+  assert.deepEqual(task?.steps.map((s) => `${s.kind} ${s.label}`), ["click Contacts", "double Open file", "click Quotes", "click New quote"]);
+}
+
 // ——— the guard refuses what the skill text only asks for ———
 {
   const g = new RunGuard(false);

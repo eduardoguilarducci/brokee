@@ -2,7 +2,7 @@
  * Runs on a real Windows desktop, inside Electron (npm run test:windows):
  * records someone using a desktop app, learns the task, and does it again.
  */
-import { app } from "electron";
+import { app, nativeImage } from "electron";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -118,12 +118,19 @@ async function main(): Promise<void> {
   assert.equal(task.params.find((p) => p.id === typed[1]!.paramId)?.secret, true, "the password field is known as one");
   assert.equal(task.steps.at(-1)!.label, "Save quote");
   assert.ok(task.steps.at(-1)!.consequential);
+  assert.ok(task.steps.every((s) => s.kind !== "double"), "quick clicks in two places are not a double-click");
   step("learned the task from it");
 
   assert.ok(task.frames.length > 0, "pictures were taken");
   const jpeg = recorder.frame(task.frames[0]!);
   assert.ok(jpeg && jpeg.length > 2000 && jpeg[0] === 0xff, "the picture opens");
-  writeFileSync(join(process.cwd(), "windows-picture.jpg"), jpeg);
+  const picture = nativeImage.createFromBuffer(jpeg);
+  const pixels = picture.toBitmap();
+  const shades = new Set<number>();
+  for (let i = 0; i < pixels.length; i += 4) shades.add(pixels[i]! >> 3);
+  assert.ok(shades.size > 8, "the picture isn't blank");
+  assert.ok(Math.abs(picture.getSize().width - 520) < 40, `the picture is of the window: ${JSON.stringify(picture.getSize())}`);
+  console.log(`PICTURE ${jpeg.toString("base64")}`);
   step(`took ${task.frames.length} pictures of the window`);
 
   // ——— run it ———
