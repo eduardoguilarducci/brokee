@@ -19,3 +19,17 @@ jobs:
   # Typecheck, tests and build need the sibling openbot-apache package
   # (`file:../openbot-apache`), which CI doesn't have. Run them locally:
   # npm run validate
+
+  # Records, learns and replays a task on a real Windows desktop.
+  windows-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # The sibling openbot-apache package isn't needed for this test.
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - run: npm run test:windows

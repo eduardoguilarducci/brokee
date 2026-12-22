@@ -109,7 +109,7 @@ export function WorkdayLearning({ permsReady, busy, onSaved }: Props) {
         workflows it can run for you.
       </p>
       <p className="sub">
-        The recording is encrypted and stays on this Mac. Amor keeps which field you filled, never what you
+        The recording is encrypted and stays on this computer. Amor keeps which field you filled, never what you
         typed. Pictures of the active window can show customer details; they are deleted a week after recording
         ends. To name the tasks, only their steps go to the model in Settings.
       </p>

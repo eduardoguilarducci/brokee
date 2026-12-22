@@ -8,6 +8,7 @@ import { app, desktopCapturer, screen } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import koffi from "koffi";
+import { WinDesktop } from "./winDesktop";
 import {
   readComputerUsePrerequisites,
   type ComputerUsePrerequisites,
@@ -574,6 +575,16 @@ function renderTreeText(nodes: DesktopNode[], indent = 0): string {
   return lines.join("\n");
 }
 
+function snapshotText(revision: number, s: Pick<DesktopSnapshot, "app" | "window" | "focused" | "tree">): string {
+  return [
+    `revision=${revision}`,
+    `app=${s.app || "(none)"}`,
+    `window=${s.window || "(none)"}`,
+    `focused=${s.focused || "(none)"}`,
+    renderTreeText(s.tree) || "(empty tree)",
+  ].join("\n");
+}
+
 export const AMOR_DESKTOP_TOOLS = [
   {
     type: "function" as const,
@@ -655,6 +666,7 @@ export const AMOR_DESKTOP_TOOLS = [
 
 export class DesktopHost {
   readonly #bridge: AxBridge | null;
+  readonly #win: WinDesktop | null;
   readonly #prerequisites: () => ComputerUsePrerequisites;
   #revision = 0;
   #refs = new Map<string, RefEntry>();
@@ -663,6 +675,7 @@ export class DesktopHost {
 
   constructor(prerequisites: () => ComputerUsePrerequisites = readComputerUsePrerequisites) {
     this.#bridge = loadAxBridge();
+    this.#win = process.platform === "win32" ? WinDesktop.shared() : null;
     this.#prerequisites = prerequisites;
     this.#ownPid = process.pid;
   }
@@ -677,8 +690,9 @@ export class DesktopHost {
   }
 
   #assertReady(): void {
+    if (this.#win) return;
     if (process.platform !== "darwin") {
-      throw new Error("Desktop control is only available on macOS.");
+      throw new Error("Desktop control is only available on Mac and Windows.");
     }
     const prep = this.#prerequisites();
     if (!prep.screenRecording || !prep.accessibility) {
@@ -694,6 +708,10 @@ export class DesktopHost {
   async listWindows(): Promise<{ windows: DesktopWindowInfo[]; frontmost: string | null }> {
     return this.#enqueue(async () => {
       this.#assertReady();
+      if (this.#win) {
+        const windows = (await this.#win.windows()).filter((w) => !isAmorAppName(w.app));
+        return { windows, frontmost: windows.find((w) => w.focused)?.app ?? null };
+      }
       const sources = await desktopCapturer.getSources({
         types: ["window"],
         thumbnailSize: { width: 0, height: 0 },
@@ -733,6 +751,11 @@ export class DesktopHost {
       const windowTitle = (input.window || "").trim();
       if (!appName && !windowTitle) {
         throw new Error("focus requires app or window.");
+      }
+      if (this.#win) {
+        await this.#win.focus({ app: appName, window: windowTitle });
+        await delay(SETTLE_MS);
+        return this.#takeSnapshot();
       }
       const target = appName || windowTitle;
       try {
@@ -775,6 +798,11 @@ export class DesktopHost {
       this.#assertReady();
       if (revision !== this.#revision) {
         throw new Error("Stale desktop references. Take a fresh snapshot before acting.");
+      }
+      if (this.#win) {
+        await this.#win.act(action);
+        await delay(Math.min(SETTLE_CAP_MS, SETTLE_MS + 150));
+        return this.#takeSnapshot();
       }
       const bridge = this.#bridge!;
       switch (action.type) {
@@ -951,7 +979,14 @@ export class DesktopHost {
     this.#refs.clear();
   }
 
-  #takeSnapshot(): DesktopSnapshot {
+  async #takeSnapshot(): Promise<DesktopSnapshot> {
+    if (this.#win) {
+      this.#revision += 1;
+      const s = await this.#win.snapshot();
+      // Never drive Amor's own UI from the lesson loop.
+      if (s.app && isAmorAppName(s.app)) s.tree = [];
+      return { revision: this.#revision, ...s, text: snapshotText(this.#revision, s) };
+    }
     const bridge = this.#bridge!;
     this.#clearRefs();
     this.#revision += 1;
@@ -1082,13 +1117,7 @@ export class DesktopHost {
     }
 
     void amorBundleId;
-    const text = [
-      `revision=${revision}`,
-      `app=${appName || "(none)"}`,
-      `window=${windowTitle || "(none)"}`,
-      `focused=${focusedName || "(none)"}`,
-      renderTreeText(tree) || "(empty tree)",
-    ].join("\n");
+    const text = snapshotText(revision, { app: appName, window: windowTitle, focused: focusedName, tree });
 
     return {
       revision,

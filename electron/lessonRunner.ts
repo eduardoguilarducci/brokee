@@ -139,9 +139,9 @@ const BROWSER_TOOLS = [
 
 function systemPrompt(): string {
   return [
-    "You are Amor replaying a taught Mac desktop lesson.",
+    `You are Amor replaying a taught desktop lesson on ${process.platform === "win32" ? "Windows" : "a Mac"}.`,
     "Use openbot_browser_* tools for pages inside Amor's Navigator browser.",
-    "Use amor_desktop_* tools for every other Mac UI.",
+    "Use amor_desktop_* tools for every other app.",
     "Always snapshot (or list windows / focus) before acting. Never invent a different workflow.",
     "Prefer accessibility refs over click_xy. Use screenshot only when the tree cannot name the control.",
     "Skip Amor's own windows. Never hang up a Voicee call. Never launch Codex Computer Use or any other automation app.",
@@ -441,7 +441,7 @@ export class LessonRunner {
       {
         role: "user",
         content: [
-          "Replay this Amor lesson skill on the user's Mac.",
+          "Replay this Amor lesson skill on the user's computer.",
           "Follow the steps adaptively with snapshot → act. Do not invent a different workflow.",
           "",
           input.skillMarkdown,

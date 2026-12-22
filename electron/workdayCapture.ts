@@ -1,48 +1,74 @@
 /**
- * macOS capture for workday recording: which control was clicked or filled
- * (Accessibility), and a picture of the active window (Screen Recording).
+ * Capture for workday recording: which control was clicked or filled, and a
+ * picture of the active window. The system-specific reading is behind
+ * DesktopReader: Accessibility on a Mac, UI Automation on Windows.
  */
 import { desktopCapturer, screen } from "electron";
 import { EventType, UiohookKey, uIOhook, type UiohookKeyboardEvent, type UiohookMouseEvent, type UiohookWheelEvent } from "uiohook-napi";
-import { loadAxBridge, type AxBridge, type AxHandle } from "./desktopControl";
 import { computerUseReady } from "./computerUseReady";
 import { keyLabel, textChar } from "./desktopLessonCapture";
-import { readComputerUsePrerequisites } from "./macPermissions";
+import { MacReader } from "./macReader";
+import { readDesktopPrerequisites } from "./macPermissions";
+import { WinDesktop } from "./winDesktop";
 import type { CaptureSource, RawAction } from "./workdayRecorder";
 
 const TYPING_PAUSE_MS = 4_000;
 const PICTURE_WIDTH = 1280;
-const CHROMIUM = /chrome|chromium|edge|brave|arc|opera|vivaldi/i;
+/** Two presses further apart than this are two clicks, however quick. */
+const DOUBLE_CLICK_PX = 8;
 const BROWSER = /chrome|chromium|edge|brave|arc|opera|vivaldi|safari|firefox/i;
-/** Text or decoration inside a control: the control around it is what was used. */
-const INNER_ROLE = /^AX(StaticText|Image|Group|Unknown|Heading)$/;
-const CONTROL_ROLE = /^AX(Button|Link|MenuItem|MenuBarItem|MenuButton|PopUpButton|CheckBox|RadioButton|Tab|Row|Cell|TextField|TextArea|ComboBox|SearchField|DisclosureTriangle|Switch)$/;
+const WINDOWS = process.platform === "win32";
 /** Keys worth keeping. Everything else is typing, or moving the cursor around. */
 const KEPT_KEY = /^(Enter|Escape)$|^(?!Shift\+)(?:(?:Meta|Ctrl|Alt|Shift)\+)+(?:[A-Z0-9]|Enter|Delete|Backspace)$/;
+const PASTE = WINDOWS ? "Ctrl+V" : "Meta+V";
 
-type Control = Omit<RawAction, "kind" | "key" | "text">;
+export type Control = Omit<RawAction, "kind" | "key" | "text">;
+export type ActiveWindow = { app: string; window: string | null; url: string | null; bounds: Electron.Rectangle };
+
+export type DesktopReader = {
+  controlAt: (x: number, y: number) => Control | null | Promise<Control | null>;
+  focusedControl: () => Control | null | Promise<Control | null>;
+  activeWindow: () => ActiveWindow | null | Promise<ActiveWindow | null>;
+};
+
+function createReader(): DesktopReader {
+  if (!WINDOWS) return new MacReader();
+  const win = WinDesktop.shared();
+  void win.start().catch((err) => console.warn("[watch]", err));
+  return {
+    controlAt: (x, y) => win.controlAt(x, y),
+    focusedControl: () => win.focusedControl(),
+    activeWindow: async () => {
+      const w = await win.activeWindow();
+      // Electron measures screens in scaled units, Windows in pixels.
+      return w && { ...w, bounds: screen.screenToDipRect(null, w.bounds) };
+    },
+  };
+}
+
 type Private = Parameters<CaptureSource["start"]>[1];
 
-export class MacWorkdayCapture implements CaptureSource {
-  #ax: AxBridge | null = null;
+export class WorkdayCapture implements CaptureSource {
+  #reader: DesktopReader | null = null;
   #onAction: ((a: RawAction) => void) | null = null;
   #isPrivate: Private = () => true;
   #listener: ((e: UiohookKeyboardEvent | UiohookMouseEvent | UiohookWheelEvent) => void) | null = null;
   /** What is being typed right now, and where. Never leaves memory as text. */
-  #typing: { control: Control; text: string } | null = null;
+  #typing: { control: Promise<Control | null>; text: string } | null = null;
   #typingTimer: ReturnType<typeof setTimeout> | null = null;
-  #exposed = new Set<number>();
+  #lastPress = { x: 0, y: 0 };
+  /** Reading a control can take a moment; actions are still handed over in order. */
+  #order: Promise<void> = Promise.resolve();
 
   blocked(): string | null {
-    if (process.platform !== "darwin") return "Recording work is only available on a Mac.";
-    if (!computerUseReady(readComputerUsePrerequisites())) return "Grant Screen Recording and Accessibility to Amor.app first.";
+    if (process.platform !== "darwin" && !WINDOWS) return "Recording work is only available on Mac and Windows.";
+    if (!computerUseReady(readDesktopPrerequisites())) return "Grant Screen Recording and Accessibility to Amor.app first.";
     return null;
   }
 
   start(onAction: (a: RawAction) => void, isPrivate: Private): void {
     if (this.#listener) return;
-    this.#ax ??= loadAxBridge();
-    if (!this.#ax) throw new Error("Recording work needs macOS and its Accessibility permission.");
+    this.#reader ??= createReader();
     this.#onAction = onAction;
     this.#isPrivate = isPrivate;
     this.#listener = (e) => {
@@ -57,7 +83,7 @@ export class MacWorkdayCapture implements CaptureSource {
       uIOhook.start();
     } catch (err) {
       this.#detach();
-      throw err instanceof Error ? err : new Error("Could not start listening (Accessibility is required).");
+      throw err instanceof Error ? err : new Error("Could not start listening to clicks and keys.");
     }
   }
 
@@ -79,8 +105,25 @@ export class MacWorkdayCapture implements CaptureSource {
     this.#dropTyping();
   }
 
+  /** Asks now, while the screen still shows what was used, and reports in turn. */
+  #report(control: Promise<Control | null>, action: (c: Control) => RawAction): void {
+    const send = this.#onAction;
+    this.#order = this.#order.then(async () => {
+      try {
+        const c = await control;
+        if (c?.app) send?.(action(c));
+      } catch (err) {
+        console.warn("[watch] could not read an action", err);
+      }
+    });
+  }
+
+  async #ask(read: (r: DesktopReader) => Control | null | Promise<Control | null>): Promise<Control | null> {
+    return this.#reader ? read(this.#reader) : null;
+  }
+
   async picture(): Promise<Buffer | null> {
-    const before = this.#activeWindow();
+    const before = (await this.#reader?.activeWindow()) ?? null;
     if (!before || this.#isPrivate(before)) return null;
     // Can't tell which site this is, so it can't be checked against the private list.
     if (BROWSER.test(before.app) && !before.url) return null;
@@ -95,7 +138,7 @@ export class MacWorkdayCapture implements CaptureSource {
     const shot = sources.find((s) => s.display_id === String(display.id)) ?? (sources.length === 1 ? sources[0] : undefined);
     if (!shot || shot.thumbnail.isEmpty()) return null;
     // The person may have switched windows while the picture was taken.
-    const after = this.#activeWindow();
+    const after = await this.#reader!.activeWindow();
     if (!after || this.#isPrivate(after) || after.app !== before.app || after.window !== before.window || after.url !== before.url) return null;
     const size = shot.thumbnail.getSize();
     const k = size.width / display.size.width;
@@ -112,12 +155,17 @@ export class MacWorkdayCapture implements CaptureSource {
     if (e.type === EventType.EVENT_MOUSE_PRESSED) {
       this.#flush();
       const m = e as UiohookMouseEvent;
-      const control = this.#controlAt(m.x, m.y);
-      if (control) this.#onAction?.({ kind: m.button === 2 ? "right" : m.clicks === 2 ? "double" : "click", ...control });
+      // The library counts clicks by time alone, so two quick clicks on two buttons count as a double.
+      const samePlace = Math.abs(m.x - this.#lastPress.x) <= DOUBLE_CLICK_PX && Math.abs(m.y - this.#lastPress.y) <= DOUBLE_CLICK_PX;
+      this.#lastPress = { x: m.x, y: m.y };
+      const kind = m.button === 2 ? "right" : m.clicks === 2 && samePlace ? "double" : "click";
+      this.#report(this.#ask((r) => r.controlAt(m.x, m.y)), (c) => ({ kind, ...c }));
       return;
     }
     if (e.type !== EventType.EVENT_KEY_PRESSED) return;
     const k = e as UiohookKeyboardEvent;
+    // AltGr arrives as Ctrl+Alt on Windows. It types a character, it isn't a shortcut.
+    if (WINDOWS && k.ctrlKey && k.altKey) return;
     if (k.keycode === UiohookKey.Backspace && !k.metaKey && !k.ctrlKey && !k.altKey) {
       if (this.#typing) this.#typing.text = this.#typing.text.slice(0, -1);
       return;
@@ -126,21 +174,20 @@ export class MacWorkdayCapture implements CaptureSource {
     if (chord) {
       this.#flush();
       if (!KEPT_KEY.test(chord)) return;
-      const control = this.#focusedControl();
-      if (!control) return;
-      if (chord === "Meta+V") this.#onAction?.({ kind: "paste", ...control });
-      else this.#onAction?.({ kind: "key", app: control.app, window: control.window, url: control.url, key: chord });
+      this.#report(
+        this.#ask((r) => r.focusedControl()),
+        (c) => (chord === PASTE ? { kind: "paste", ...c } : { kind: "key", app: c.app, window: c.window, url: c.url, key: chord }),
+      );
       return;
     }
     const ch = textChar(k);
     if (!ch) return;
     if (!this.#typing) {
-      const control = this.#focusedControl();
-      if (!control) return;
+      const control = this.#ask((r) => r.focusedControl());
+      control.catch(() => undefined);
       this.#typing = { control, text: "" };
     }
-    // A password field only needs to be known as one.
-    if (!this.#typing.control.secure) this.#typing.text += ch;
+    this.#typing.text += ch;
     if (this.#typingTimer) clearTimeout(this.#typingTimer);
     this.#typingTimer = setTimeout(() => this.#flush(), TYPING_PAUSE_MS);
   }
@@ -148,138 +195,12 @@ export class MacWorkdayCapture implements CaptureSource {
   #flush(): void {
     const t = this.#typing;
     this.#dropTyping();
-    if (t && (t.text || t.control.secure)) this.#onAction?.({ kind: "type", ...t.control, text: t.text });
+    if (t) this.#report(t.control, (c) => ({ kind: "type", ...c, text: c.secure ? "" : t.text }));
   }
 
   #dropTyping(): void {
     this.#typing = null;
     if (this.#typingTimer) clearTimeout(this.#typingTimer);
     this.#typingTimer = null;
-  }
-
-  #controlAt(x: number, y: number): Control | null {
-    const ax = this.#ax!;
-    const el = ax.elementAt(x, y);
-    return el ? this.#describe(el) : null;
-  }
-
-  #focusedControl(): Control | null {
-    const ax = this.#ax!;
-    const system = ax.createSystemWide();
-    const el = ax.copyAttribute(system, "AXFocusedUIElement");
-    ax.release(system);
-    return el ? this.#describe(el) : null;
-  }
-
-  #activeWindow(): { app: string; window: string | null; url: string | null; bounds: Electron.Rectangle } | null {
-    const ax = this.#ax;
-    if (!ax) return null;
-    const own: AxHandle[] = [];
-    const get = (el: AxHandle, name: string) => {
-      const v = ax.copyAttribute(el, name);
-      if (v) own.push(v);
-      return v;
-    };
-    try {
-      const system = ax.createSystemWide();
-      own.push(system);
-      const appEl = get(system, "AXFocusedApplication");
-      const win = appEl && get(appEl, "AXFocusedWindow");
-      if (!win) return null;
-      const at = ax.pointFrom(get(win, "AXPosition"));
-      const size = ax.sizeFrom(get(win, "AXSize"));
-      const app = ax.stringFrom(get(appEl, "AXTitle"));
-      if (!at || !size || !app || size.width < 1 || size.height < 1) return null;
-      // Browsers publish the page address on the window; the site list needs it.
-      const url = ax.urlFrom(get(win, "AXDocument")) ?? this.#focusedPageUrl(get);
-      return { app, window: ax.stringFrom(get(win, "AXTitle")), url, bounds: { ...at, ...size } };
-    } finally {
-      own.forEach((v) => ax.release(v));
-    }
-  }
-
-  #focusedPageUrl(get: (el: AxHandle, name: string) => AxHandle): string | null {
-    const system = this.#ax!.createSystemWide();
-    let el = get(system, "AXFocusedUIElement");
-    this.#ax!.release(system);
-    for (let up = 0; el && up < 40; up++) {
-      const url = this.#ax!.urlFrom(get(el, "AXURL"));
-      if (url && this.#ax!.stringFrom(get(el, "AXRole")) === "AXWebArea") return url;
-      el = get(el, "AXParent");
-    }
-    return null;
-  }
-
-  /** Reads a control and everything around it, then lets go of all of it. */
-  #describe(start: AxHandle): Control | null {
-    const ax = this.#ax!;
-    const own: AxHandle[] = [start];
-    const get = (el: AxHandle, name: string) => {
-      const v = ax.copyAttribute(el, name);
-      if (v) own.push(v);
-      return v;
-    };
-    const str = (el: AxHandle, name: string) => ax.stringFrom(get(el, name))?.trim() || null;
-    try {
-      const pid = ax.getPid(start);
-      if (pid == null || pid === process.pid) return null;
-      const appEl = ax.createApplication(pid);
-      own.push(appEl);
-      ax.setTimeoutSeconds(appEl, 0.25);
-      const app = str(appEl, "AXTitle");
-      if (!app) return null;
-      if (!this.#exposed.has(pid)) {
-        this.#exposed.add(pid);
-        ax.exposeWebContent(appEl, CHROMIUM.test(app));
-      }
-
-      let control: AxHandle = start;
-      let role = str(start, "AXRole");
-      let inner: string | null = null;
-      if (role && INNER_ROLE.test(role)) {
-        inner = name(start, role);
-        let up = get(start, "AXParent");
-        for (let n = 0; up && n < 5; n++) {
-          const r = str(up, "AXRole");
-          if (r && CONTROL_ROLE.test(r)) {
-            control = up;
-            role = r;
-            break;
-          }
-          up = get(up, "AXParent");
-        }
-      }
-      const label = name(control, role) ?? inner;
-
-      let url: string | null = null;
-      let window: string | null = null;
-      let el: AxHandle | null = control;
-      for (let n = 0; el && n < 60; n++) {
-        const r = str(el, "AXRole");
-        // The outermost page: a form inside an embedded frame still belongs to its site.
-        if (r === "AXWebArea") url = ax.urlFrom(get(el, "AXURL")) ?? url;
-        if (r === "AXWindow") {
-          window = str(el, "AXTitle");
-          url ??= ax.urlFrom(get(el, "AXDocument"));
-          break;
-        }
-        el = get(el, "AXParent");
-      }
-      const secure = str(control, "AXSubrole") === "AXSecureTextField";
-      return { app, window, url, role, label, secure };
-    } finally {
-      own.forEach((v) => ax.release(v));
-    }
-
-    function name(el: AxHandle, role: string | null): string | null {
-      const given = str(el, "AXTitle") ?? str(el, "AXDescription") ?? str(el, "AXPlaceholderValue");
-      if (given) return given;
-      const titled = get(el, "AXTitleUIElement");
-      const beside = titled ? (str(titled, "AXValue") ?? str(titled, "AXTitle")) : null;
-      if (beside) return beside;
-      // Static text is its own name. A field's value is not: that is what was typed.
-      if (role === "AXStaticText") return str(el, "AXValue");
-      return str(el, "AXIdentifier") ?? str(el, "AXHelp");
-    }
   }
 }

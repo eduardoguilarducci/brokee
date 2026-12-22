@@ -1,4 +1,4 @@
-/** Wires workday recording into Amor: Keychain, menu bar item, IPC, saving. */
+/** Wires workday recording into Amor: key storage, menu bar or tray item, IPC, saving. */
 import { Menu, nativeImage, safeStorage, Tray, type IpcMain } from "electron";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import type { EffectiveLlmConfig } from "../src/lessons/modelSettings";
 import { buildLearnedLesson, LEARNED_PREFIX, stepText, where } from "../src/watch/learned";
 import type { LearnedWorkflow } from "../src/watch/types";
 import type { LessonStopResult } from "./lessonRecorder";
-import { MacWorkdayCapture } from "./workdayCapture";
+import { WorkdayCapture } from "./workdayCapture";
 import { WorkdayRecorder, type WatchStatus } from "./workdayRecorder";
 
 /** What the Lessons screen shows for one learned workflow. */
@@ -47,6 +47,7 @@ export class WorkdayService {
   readonly #opts: ConstructorParameters<typeof WorkdayService>[0];
   readonly #timer: ReturnType<typeof setInterval>;
   #tray: Tray | null = null;
+  #clickable = false;
 
   constructor(opts: {
     root: string;
@@ -59,7 +60,7 @@ export class WorkdayService {
     this.#opts = opts;
     this.#recorder = new WorkdayRecorder({
       root: opts.root,
-      source: new MacWorkdayCapture(),
+      source: new WorkdayCapture(),
       box: {
         available: () => safeStorage.isEncryptionAvailable(),
         seal: (plain) => safeStorage.encryptString(plain),
@@ -125,7 +126,7 @@ export class WorkdayService {
       lessonId,
       title: name,
       lesson: built.lesson,
-      trace: built.trace,
+      trace: { ...built.trace, platform: process.platform },
       eventsJsonl: built.events.map((e) => JSON.stringify(e)).join("\n") + "\n",
       frameNames: [],
       spoolDir: join(this.#opts.lessonsRoot, lessonId),
@@ -146,11 +147,25 @@ export class WorkdayService {
     if (s.phase !== "recording" && s.phase !== "paused") {
       this.#tray?.destroy();
       this.#tray = null;
+      this.#clickable = false;
       return;
     }
     const on = s.phase === "recording" && !s.held;
-    this.#tray ??= new Tray(nativeImage.createEmpty());
-    this.#tray.setTitle(on ? "● Amor is recording" : "Amor paused");
+    const text = on ? "● Amor is recording" : "Amor paused";
+    if (process.platform === "darwin") {
+      this.#tray ??= new Tray(nativeImage.createEmpty());
+      this.#tray.setTitle(text);
+    } else {
+      // Windows has no text next to the clock, so the icon itself has to say it.
+      const icon = dotIcon(on);
+      if (this.#tray) this.#tray.setImage(icon);
+      else this.#tray = new Tray(icon);
+      this.#tray.setToolTip(text);
+      if (!this.#clickable) {
+        this.#clickable = true;
+        this.#tray.on("click", () => this.#tray?.popUpContextMenu());
+      }
+    }
     this.#tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: `Learning from your work, day ${Math.max(1, s.day)} of ${s.targetDays}`, enabled: false },
@@ -170,6 +185,22 @@ export class WorkdayService {
       console.warn("[watch]", err);
     }
   }
+}
+
+/** A round dot: red while recording, grey while paused. */
+function dotIcon(on: boolean): Electron.NativeImage {
+  const size = 32;
+  const px = Buffer.alloc(size * size * 4);
+  const [r, g, b] = on ? [220, 38, 38] : [120, 120, 120];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const edge = 13 - Math.hypot(x - 15.5, y - 15.5);
+      const a = Math.max(0, Math.min(1, edge));
+      // Bitmaps are BGRA with the colour already multiplied by its opacity.
+      px.set([b! * a, g! * a, r! * a, 255 * a], (y * size + x) * 4);
+    }
+  }
+  return nativeImage.createFromBitmap(px, { width: size, height: size, scaleFactor: 2 });
 }
 
 function toView(w: LearnedWorkflow): LearnedView {

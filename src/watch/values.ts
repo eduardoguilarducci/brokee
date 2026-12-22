@@ -56,6 +56,9 @@ export const DEFAULT_PRIVATE_APPS = [
   "FaceTime",
   "Photos",
   "System Settings",
+  "Windows Security",
+  "KeePass",
+  "Phone Link",
 ];
 
 const PRIVATE_WINDOW = /\b(incognito|private browsing|inprivate)\b/i;

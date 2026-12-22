@@ -25,7 +25,7 @@ import {
 } from "../src/lessons/index";
 import { DesktopLessonCapture } from "./desktopLessonCapture";
 import { computerUseReady } from "./computerUseReady";
-import { readComputerUsePrerequisites } from "./macPermissions";
+import { readDesktopPrerequisites } from "./macPermissions";
 
 export type LessonRecorderPhase = "idle" | "recording" | "stopped";
 
@@ -91,7 +91,7 @@ export class LessonRecorder {
     if (this.#phase === "recording") {
       throw new Error("A lesson is already recording.");
     }
-    if (!computerUseReady(readComputerUsePrerequisites())) {
+    if (!computerUseReady(readDesktopPrerequisites())) {
       throw new Error(
         "Screen Recording and Accessibility are required before starting a desktop lesson.",
       );

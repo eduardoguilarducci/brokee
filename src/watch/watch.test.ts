@@ -134,6 +134,22 @@ assert.deepEqual(mineWorkflows([]), []);
   assert.match(failed.note ?? "", /could not name/);
 }
 
+// ——— a double-click is one step, not a click and a double-click ———
+{
+  const day: WatchEvent[] = [];
+  for (let run = 0; run < 4; run++) {
+    const t = run * 60_000;
+    const on = (kind: WatchEvent["kind"], label: string, at: number) => day.push({ at: t + at, kind, app: "CRM", role: "AXButton", label });
+    on("click", "Contacts", 0);
+    on("click", "Open file", 2000);
+    on("double", "Open file", 2200);
+    on("click", "Quotes", 4000);
+    on("click", "New quote", 6000);
+  }
+  const [task] = mineWorkflows(day);
+  assert.deepEqual(task?.steps.map((s) => `${s.kind} ${s.label}`), ["click Contacts", "double Open file", "click Quotes", "click New quote"]);
+}
+
 // ——— the guard refuses what the skill text only asks for ———
 {
   const g = new RunGuard(false);
@@ -146,6 +162,7 @@ assert.deepEqual(mineWorkflows([]), []);
   assert.ok(act({ type: "click_xy", x: 1, y: 1 }));
   assert.ok(act({ type: "press", keys: "return" }));
   assert.ok(act({ type: "press", keys: "cmd+s" }));
+  assert.ok(act({ type: "press", keys: "alt+s" }), "sends in Outlook for Windows");
   assert.ok(act({ type: "type", ref: "e2", text: "x", submit: true }));
   assert.equal(act({ type: "type", ref: "e2", text: "x" }), null);
   assert.match(act({ type: "click", ref: "e2" }, "openbot_browser__act") ?? "", /fresh snapshot/, "surfaces don't share refs");
