@@ -146,6 +146,7 @@ assert.deepEqual(mineWorkflows([]), []);
   assert.ok(act({ type: "click_xy", x: 1, y: 1 }));
   assert.ok(act({ type: "press", keys: "return" }));
   assert.ok(act({ type: "press", keys: "cmd+s" }));
+  assert.ok(act({ type: "press", keys: "alt+s" }), "sends in Outlook for Windows");
   assert.ok(act({ type: "type", ref: "e2", text: "x", submit: true }));
   assert.equal(act({ type: "type", ref: "e2", text: "x" }), null);
   assert.match(act({ type: "click", ref: "e2" }, "openbot_browser__act") ?? "", /fresh snapshot/, "surfaces don't share refs");

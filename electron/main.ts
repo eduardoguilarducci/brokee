@@ -37,6 +37,7 @@ import {
   openMacPermissionSettings,
   permissionsSnapshot,
   readComputerUsePrerequisites,
+  readDesktopPrerequisites,
   requestMacPermission,
   revealAmorAppInFinder,
   startAmorAppDrag,
@@ -48,6 +49,7 @@ import type { FillValue } from "../src/crm/newContact";
 import { NavigationService, navEngineEnabled } from "./navigationService";
 import type { NavigationRequest } from "../src/navigation/types";
 import { LessonRunner } from "./lessonRunner";
+import { WinDesktop } from "./winDesktop";
 import { WorkdayService } from "./workdayService";
 import { RunGuard } from "../src/watch/guard";
 import { LEARNED_PREFIX, skipEmptyInputs } from "../src/watch/learned";
@@ -409,7 +411,7 @@ async function createAgentRuntime(window: BrowserWindow): Promise<void> {
   );
   await browserHost.restore();
   lessonRecorder = new LessonRecorder(store.sharedRoot);
-  desktopHost = new DesktopHost(readComputerUsePrerequisites);
+  desktopHost = new DesktopHost(readDesktopPrerequisites);
   lessonRunner = new LessonRunner(browserHost, desktopHost);
   workday = new WorkdayService({
     root: path.join(userData, "workday"),
@@ -1445,7 +1447,7 @@ function registerIPC() {
         "Configure a model in Settings (API key + model id) before running a lesson.",
       );
     }
-    const prep = readComputerUsePrerequisites();
+    const prep = readDesktopPrerequisites();
     if (!prep.screenRecording || !prep.accessibility) {
       throw new Error(
         "Grant Screen Recording and Accessibility to Amor.app before running a lesson.",
@@ -1583,6 +1585,7 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   workday?.shutdown();
+  if (process.platform === "win32") WinDesktop.shared().stop();
   crmNavigator?.destroy();
   void browserHost?.destroy();
   void agentService?.stop();

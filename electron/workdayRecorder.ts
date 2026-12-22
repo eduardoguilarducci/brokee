@@ -134,7 +134,7 @@ export class WorkdayRecorder {
       throw new Error("A recording is already under way.");
     }
     // Check before clearing the last recording, so a failed start costs nothing.
-    const blocked = this.#source.blocked() ?? (this.#box.available() ? null : "Amor can't reach the Mac's Keychain, so it can't protect a recording.");
+    const blocked = this.#source.blocked() ?? (this.#box.available() ? null : "This computer's secure storage isn't available, so Amor can't protect a recording.");
     if (blocked) throw new Error(blocked);
     this.deleteAll();
     this.#vault = WatchVault.create(this.#dir, this.#box);

@@ -2,7 +2,7 @@
  * Encrypted storage for one workday recording.
  *
  * Every event and picture is sealed with a key that belongs to this recording
- * and is itself kept by macOS Keychain (through `KeyBox`). Deleting the
+ * and is itself kept by the system (Keychain on a Mac, DPAPI on Windows) (through `KeyBox`). Deleting the
  * recording deletes the key with it.
  */
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
@@ -27,7 +27,7 @@ export class WatchVault {
   }
 
   static create(dir: string, box: KeyBox): WatchVault {
-    if (!box.available()) throw new Error("Amor can't reach the Mac's Keychain, so it can't protect a recording. Nothing was started.");
+    if (!box.available()) throw new Error("This computer's secure storage isn't available, so Amor can't protect a recording. Nothing was started.");
     mkdirSync(join(dir, "frames"), { recursive: true, mode: 0o700 });
     const key = randomBytes(32);
     writeFileSync(join(dir, "key.sealed"), box.seal(key.toString("base64")), { mode: 0o600 });

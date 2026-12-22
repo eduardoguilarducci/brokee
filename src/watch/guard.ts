@@ -34,7 +34,7 @@ export class RunGuard {
     if (enters && !this.allowEnter) {
       return "Refused: Enter could submit this page. Leave it to the person.";
     }
-    if ((type === "press" || type === "key") && /(cmd|command|meta|ctrl|control)\+(s|enter|return|backspace|delete)$/i.test(keys)) {
+    if ((type === "press" || type === "key") && /(cmd|command|meta|ctrl|control)\+(s|enter|return|backspace|delete)$|^alt\+s$/i.test(keys)) {
       return "Refused: this shortcut saves, sends or deletes. Leave it to the person.";
     }
     if (type === "click") {

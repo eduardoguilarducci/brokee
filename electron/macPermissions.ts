@@ -131,7 +131,18 @@ export function readComputerUsePrerequisites(
   };
 }
 
+/**
+ * What reading and driving other apps needs. Windows asks for no permission.
+ * Kept apart from readComputerUsePrerequisites, which also answers for the
+ * agent runtime's own Mac-only computer use.
+ */
+export function readDesktopPrerequisites(probeOk = false): ComputerUsePrerequisites {
+  if (process.platform === "win32") return { screenRecording: true, accessibility: true };
+  return readComputerUsePrerequisites(probeOk);
+}
+
 export function readMacPermissions(): MacPermissionsState {
+  if (process.platform === "win32") return { screenRecording: "granted", accessibility: "granted" };
   if (process.platform !== "darwin") {
     return { screenRecording: "unknown", accessibility: "unknown" };
   }
@@ -148,7 +159,7 @@ export async function permissionsSnapshot(): Promise<MacPermissionsSnapshot> {
   const state = readMacPermissions();
   const probeOk =
     state.screenRecording === "granted" ? true : await probeScreenCaptureWorks();
-  const prerequisites = readComputerUsePrerequisites(probeOk);
+  const prerequisites = readDesktopPrerequisites(probeOk);
   // Reflect probe in reported screen state for the UI.
   const screenRecording: MacPermissionState =
     prerequisites.screenRecording && state.screenRecording !== "granted"
@@ -253,6 +264,7 @@ export function startAmorAppDrag(webContents: WebContents): boolean {
 
 /** Warm ~/Applications/Amor.app so the next drag gesture is sync-ready. */
 export function ensureAmorAppReady(projectRoot: string): Promise<string> {
+  if (process.platform !== "darwin") return Promise.resolve(process.execPath);
   return prepareAmorAppForDragDrop(projectRoot);
 }
 

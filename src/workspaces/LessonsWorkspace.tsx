@@ -73,6 +73,9 @@ function badgeTone(status: CatalogLesson["status"]): "default" | "success" | "in
   }
 }
 
+/** Only macOS asks for permission to see and use other apps. */
+const isMac = /mac/i.test(navigator.platform);
+
 export function LessonsWorkspace({
   catalog,
   capture,
@@ -175,7 +178,7 @@ export function LessonsWorkspace({
         <div>
           <h1 className="home-greeting-title">Lessons</h1>
           <p className="sub">
-            Demonstrate a task on your Mac. Stop to save it, then Run so Amor drives the
+            Demonstrate a task on your computer. Stop to save it, then Run so Amor drives the
             desktop with its own tools and the model from Settings.
           </p>
         </div>
@@ -195,7 +198,7 @@ export function LessonsWorkspace({
         />
       </header>
 
-      <section className="lessons-capture" aria-label="Desktop permissions">
+      {isMac ? <section className="lessons-capture" aria-label="Desktop permissions">
         <div className="lessons-catalog-heading">
           <h2 className="home-section-title">Desktop control</h2>
           <Badge tone={permsReady ? "success" : "danger"}>
@@ -282,7 +285,7 @@ export function LessonsWorkspace({
         {!permsReady && permissionHint ? (
           <p className="sub lessons-permission-hint">{permissionHint}</p>
         ) : null}
-      </section>
+      </section> : null}
 
       <WorkdayLearning permsReady={permsReady} busy={recording || saving || !!runningLessonId} onSaved={onRefresh} />
 
@@ -375,7 +378,7 @@ export function LessonsWorkspace({
         {catalog.length === 0 ? (
           <EmptyState
             title="No lessons yet"
-            description="Grant desktop permissions, start a lesson, demonstrate the task on your Mac, then stop. Local captures stay under Saved lessons even if hub upload is still pending — then use Run."
+            description="Grant desktop permissions, start a lesson, demonstrate the task, then stop. Local captures stay under Saved lessons even if hub upload is still pending — then use Run."
           />
         ) : (
           <ul className="lessons-catalog-list">
