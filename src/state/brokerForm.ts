@@ -28,18 +28,11 @@ export type IntakeContext = {
 /** Call-context payload used to seed the Navigator intake brief. */
 export type BrokerFormPayload = {
   fullName: string;
-  dateOfBirth: string;
+  /** Only when the CRM or the caller gave it. Amor never makes one up. */
+  dateOfBirth?: string;
   phoneNumber: string;
   option?: string;
 };
-
-export function defaultBrokerDob(fullName?: string): string {
-  const seed = (fullName || "customer").split("").reduce((n, c) => n + c.charCodeAt(0), 0);
-  const year = 1975 + (seed % 25);
-  const month = String((seed % 12) + 1).padStart(2, "0");
-  const day = String((seed % 27) + 1).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 function normalizeQuoteToken(token: string): string {
   const trimmed = token.trim();
@@ -117,7 +110,7 @@ export function buildIntakeNavPrompt(ctx: IntakeContext): string {
 /** @deprecated use buildIntakeNavPrompt */
 export function buildBrokerFormNavPrompt(payload: {
   fullName: string;
-  dateOfBirth: string;
+  dateOfBirth?: string;
   phoneNumber: string;
   option?: string;
 }): string {

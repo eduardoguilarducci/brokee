@@ -1,3 +1,4 @@
+import type { FollowUp } from "../crm/callChanges";
 import type { MutableRefObject } from "react";
 import type { WorkspaceView } from "../state/workspaceNavigation";
 import type { TabId } from "../machines/presentation";
@@ -39,6 +40,14 @@ export type CompanionActions = {
   editNewClientField: (key: string, value: string) => void;
   /** New client draft (I-21): the broker pressed Save; only now is the CRM written. */
   saveNewClient: () => void;
+  /** Hang-up panel (existing customer): tick / edit changes, edit the note and task, save. */
+  toggleCallChange: (key: string) => void;
+  editCallChange: (key: string, value: string) => void;
+  setCallNote: (note: string) => void;
+  setCallTask: (task: FollowUp | null, on: boolean) => void;
+  saveCall: () => void;
+  keepCallInAmor: () => void;
+  revealCallData: (callId?: string | null) => void;
   navigateLessons: () => void;
   navigateExecutor: (id: string) => void;
   startLesson: () => Promise<void>;

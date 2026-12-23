@@ -135,6 +135,18 @@ import {
   valuesForCrm,
 } from "../crm/newContact";
 import { formatUsPhone } from "../crm/phone";
+import {
+  afterSave,
+  buildCallSave,
+  canSaveCall,
+  editChange as editCallChangeValue,
+  saveRequest,
+  setNote as setCallNoteText,
+  setTask as setCallTaskValue,
+  toggleChange as toggleCallChangeInclude,
+} from "../crm/callSave";
+import type { FollowUp } from "../crm/callChanges";
+import type { CallCapture, CallOutcome } from "../memory/types";
 import { describeCallEnd, isStaleCallEvent, remoteAudioMissing, SILENT_REMOTE_WARNING } from "../domain/callEnd";
 
 function localBotOps(): LocalBotOps {
@@ -298,6 +310,8 @@ export function useCompanionSession() {
   const crmHearTriedRef = useRef<Set<string>>(new Set());
   const crmHearGenRef = useRef(0);
   const crmUrlRef = useRef<string>(DEFAULT_CRM_URL);
+  /** Calls already kept in Amor's data folder (by call id). */
+  const memoryCallsRef = useRef<Map<string, Promise<unknown>>>(new Map());
   /** Poll confirmation page until quote appears (LLM often finishes before submit lands). */
   const quotePollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** True after first non-empty transcription chunk for the active call. */
@@ -1610,7 +1624,7 @@ export function useCompanionSession() {
     const earlyStageIds: CrmGatherStageId[] = [
       "open_form",
       "fill_name",
-      "fill_dob",
+      "fill_fields",
       "fill_phone",
     ];
 
@@ -1908,6 +1922,8 @@ export function useCompanionSession() {
     crmHearTriedRef.current = new Set();
     crmHearGenRef.current += 1;
     setDomain("newClient", null);
+    setDomain("callSave", null);
+    setDomain("customerMemory", null);
     runCrmLookup("connect", null, { callKey, phone });
   };
 
@@ -2156,6 +2172,220 @@ export function useCompanionSession() {
     setDomain("newClient", editDraftField(nc, key, value));
   }
 
+  // ——— Hang-up: keep the call in Amor's memory; existing customer → save back to the CRM ———
+
+  /** Final transcript lines as the memory keeps them. */
+  const transcriptForMemory = (): CallCapture["transcript"] =>
+    getDomain()
+      .lines.filter((l) => l.final && l.text.trim())
+      .map((l) => ({
+        at: typeof l.startMs === "number" && Number.isFinite(l.startMs) ? Math.round(l.startMs / 100) / 10 : null,
+        speaker: l.direction === "TX" ? ("broker" as const) : ("customer" as const),
+        text: l.text.trim(),
+      }));
+
+  /** Keep a call once (a second call waits for the first write). */
+  const keepCall = (capture: CallCapture): Promise<unknown> => {
+    const agent = window.voiceeAgent;
+    if (!agent?.memoryRecordCall) return Promise.resolve(null);
+    const prior = memoryCallsRef.current.get(capture.callId);
+    if (prior) return prior;
+    const p = agent.memoryRecordCall(capture).catch((err) => {
+      memoryCallsRef.current.delete(capture.callId);
+      console.warn("[memory] could not keep the call", err);
+      return null;
+    });
+    memoryCallsRef.current.set(capture.callId, p);
+    return p;
+  };
+
+  /** After the call was kept: record what was saved at hang-up. */
+  const keepOutcome = (outcome: CallOutcome): Promise<boolean> => {
+    const agent = window.voiceeAgent;
+    if (!agent?.memorySaveOutcome) return Promise.resolve(false);
+    const kept = memoryCallsRef.current.get(outcome.callId) ?? Promise.resolve(null);
+    return kept
+      .then(() => agent.memorySaveOutcome(outcome))
+      .then(() => true)
+      .catch((err) => {
+        console.warn("[memory] could not save the outcome", err);
+        return false;
+      });
+  };
+
+  useEffect(() => {
+    return watchSession(
+      () => getDomain().terminalCall?.id ?? "",
+      () => {
+        const ended = getDomain().terminalCall;
+        if (!ended?.id || memoryCallsRef.current.has(ended.id)) return;
+        const d = getDomain();
+        const lookup = d.crmLookup && d.crmLookup.callId === ended.id ? d.crmLookup : null;
+        const record = lookup?.status === "found" ? (lookup.record ?? null) : null;
+        const nc = d.newClient && d.newClient.callId === ended.id ? d.newClient : null;
+        const endedAt = ended.endedAt ? new Date(ended.endedAt) : new Date();
+        const durationSec = d.durationStartMs ? Math.max(0, Math.round(((d.durationEndMs ?? endedAt.getTime()) - d.durationStartMs) / 1000)) : null;
+        const inbound = (ended.direction || "OUTBOUND").toUpperCase() === "INBOUND";
+        const phone = (inbound ? ended.callerId || ended.destination : ended.destination || ended.callerId) || lookup?.phone || "";
+        const turns = finalTurns();
+        const draft = record && turns.length ? buildCallSave({ callId: ended.id, record, turns, endedAt, durationSec }) : null;
+        const capture: CallCapture = {
+          callId: ended.id,
+          startedAt: d.durationStartMs ? new Date(d.durationStartMs).toISOString() : ended.createdAt || null,
+          endedAt: endedAt.toISOString(),
+          durationSec,
+          direction: inbound ? "inbound" : "outbound",
+          phone,
+          customer: {
+            name: record?.name ?? (nc?.status === "saved" ? nc.recordName : null) ?? lookup?.heardName ?? null,
+            crmRecordUrl: record?.url ?? (nc?.status === "saved" ? nc.recordUrl : null) ?? null,
+          },
+          crmHost: lookup?.crmHost ?? null,
+          crmRecord: record,
+          transcript: transcriptForMemory(),
+          heardChanges: draft?.changes ?? [],
+          mentions: draft?.mentions ?? [],
+        };
+        void keepCall(capture);
+        // A new client saved during the call: remember what was created.
+        if (nc?.status === "saved") {
+          void keepOutcome({
+            callId: ended.id,
+            kind: "new_client",
+            savedAt: new Date().toISOString(),
+            customer: { name: nc.recordName, crmRecordUrl: nc.recordUrl },
+            changes: [],
+            note: null,
+            followUp: null,
+            mentions: [],
+            crm: null,
+            createdFields: nc.fields.filter((f) => f.value).map((f) => ({ label: f.label, value: f.value! })),
+          });
+        }
+        if (draft) {
+          setDomain("callSave", draft);
+          const n = draft.changes.length;
+          pushNavigatorLog(
+            "system",
+            n
+              ? `Call ended. ${n} change${n === 1 ? "" : "s"} heard against ${draft.customerName}'s CRM record, plus a call note. Nothing is written until you press Save.`
+              : `Call ended. A call note for ${draft.customerName} is ready. Nothing is written until you press Save.`,
+          );
+        }
+      },
+    );
+  }, [pushNavigatorLog]);
+
+  // What Amor remembers about the caller, as soon as the CRM lookup knows who it is.
+  useEffect(() => {
+    return watchSession(
+      () => {
+        const l = getDomain().crmLookup;
+        return `${l?.callId ?? ""}|${l?.status ?? ""}|${l?.recordUrl ?? ""}`;
+      },
+      () => {
+        const agent = window.voiceeAgent;
+        const l = getDomain().crmLookup;
+        if (!agent?.memoryContext || !l || l.status !== "found") return;
+        const callId = l.callId;
+        void agent
+          .memoryContext({ crmRecordUrl: l.recordUrl, phone: l.phone, name: l.name })
+          .then((ctx) => {
+            if (getDomain().crmLookup?.callId !== callId) return;
+            setDomain("customerMemory", ctx);
+          })
+          .catch(() => undefined);
+      },
+    );
+  }, []);
+
+  function toggleCallChange(key: string) {
+    const cs = getDomain().callSave;
+    if (cs) setDomain("callSave", toggleCallChangeInclude(cs, key));
+  }
+  function editCallChange(key: string, value: string) {
+    const cs = getDomain().callSave;
+    if (cs) setDomain("callSave", editCallChangeValue(cs, key, value));
+  }
+  function setCallNote(note: string) {
+    const cs = getDomain().callSave;
+    if (cs) setDomain("callSave", setCallNoteText(cs, note));
+  }
+  function setCallTask(task: FollowUp | null, on: boolean) {
+    const cs = getDomain().callSave;
+    if (cs) setDomain("callSave", setCallTaskValue(cs, task, on));
+  }
+
+  const outcomeOf = (cs: NonNullable<ReturnType<typeof getDomain>["callSave"]>, kind: CallOutcome["kind"], crm: CallOutcome["crm"]): CallOutcome => ({
+    callId: cs.callId,
+    kind,
+    savedAt: new Date().toISOString(),
+    customer: { name: cs.customerName, crmRecordUrl: cs.recordUrl },
+    changes: cs.changes,
+    note: cs.note.trim() || null,
+    followUp: cs.taskOn ? cs.task : null,
+    mentions: cs.mentions,
+    crm,
+  });
+
+  /** The broker pressed Save on the hang-up panel: the only moment Amor writes to this record. */
+  function saveCall() {
+    const agent = window.voiceeAgent;
+    const cs = getDomain().callSave;
+    if (!agent?.crmUpdateRecord || !cs || !canSaveCall(cs)) return;
+    const req = saveRequest(cs);
+    setDomain("callSave", { ...cs, status: "saving", message: null });
+    setNavigatorStatus("running");
+    pushNavigatorLog("system", `You pressed Save. Updating ${cs.customerName} in your CRM…`);
+    void agent
+      .crmUpdateRecord({ recordUrl: cs.recordUrl, name: cs.customerName, ...req })
+      .then((r) => {
+        const cur = getDomain().callSave;
+        if (!cur || cur.callId !== cs.callId) return;
+        const next = afterSave(cur, r);
+        setDomain("callSave", next);
+        for (const line of next.results) pushNavigatorLog("agent", line.text);
+        setNavigatorStatus(next.status === "saved" ? "completed" : "failed");
+        void keepOutcome(outcomeOf(next, "update_record", { fields: r.fields, note: r.note, task: r.task })).then((ok) => {
+          if (!ok) return;
+          const now = getDomain().callSave;
+          if (now && now.callId === cs.callId && !now.results.some((x) => x.part === "memory")) {
+            setDomain("callSave", { ...now, results: [...now.results, { part: "memory", status: "done", text: "Kept in Amor's memory." }] });
+          }
+        });
+      })
+      .catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        setDomain("callSave", (prev) => (prev && prev.callId === cs.callId ? { ...prev, status: "failed", message } : prev));
+        pushNavigatorLog("system", `Couldn't save to your CRM: ${message}`);
+        setNavigatorStatus("failed");
+      });
+  }
+
+  /** Keep the note and task in Amor only (nothing written to the CRM). */
+  function keepCallInAmor() {
+    const cs = getDomain().callSave;
+    if (!cs || cs.status === "saving") return;
+    const none = { status: "skipped" as const };
+    void keepOutcome(outcomeOf(cs, "memory_only", { fields: none, note: none, task: none })).then((ok) => {
+      setDomain("callSave", (prev) =>
+        prev && prev.callId === cs.callId
+          ? {
+              ...prev,
+              status: ok ? "kept" : prev.status,
+              message: ok ? null : "Couldn't write to Amor's data folder.",
+              results: ok ? [{ part: "memory", status: "done", text: "Kept in Amor's memory. Nothing was written to your CRM." }] : prev.results,
+            }
+          : prev,
+      );
+    });
+  }
+
+  /** Open this call's folder (or the data folder) in Finder. */
+  function revealCallData(callId?: string | null) {
+    void window.voiceeAgent?.memoryReveal?.(callId ?? null).catch((err) => console.warn("[memory] reveal failed", err));
+  }
+
   /** The broker pressed Save: the only moment Amor writes to the CRM. */
   function saveNewClient() {
     const agent = window.voiceeAgent;
@@ -2178,6 +2408,21 @@ export function useCompanionSession() {
         if (r.status === "created") {
           const recordName = r.record.name || name;
           setDomain("newClient", { ...cur, status: "saved", recordUrl: r.record.url, recordName, message: null });
+          // Saved after hang-up: the call is already kept, so record what was created now.
+          if (getDomain().terminalCall?.id === cur.callId && memoryCallsRef.current.has(cur.callId)) {
+            void keepOutcome({
+              callId: cur.callId,
+              kind: "new_client",
+              savedAt: new Date().toISOString(),
+              customer: { name: recordName, crmRecordUrl: r.record.url },
+              changes: [],
+              note: null,
+              followUp: null,
+              mentions: [],
+              crm: null,
+              createdFields: cur.fields.filter((f) => f.value).map((f) => ({ label: f.label, value: f.value! })),
+            });
+          }
           setDomain("profile", {
             contactId: r.record.url,
             phoneNumber: formatUsPhone(nc.phone),
@@ -2598,6 +2843,8 @@ export function useCompanionSession() {
     setDomain("crmGather", null);
     setDomain("crmLookup", null);
     setDomain("newClient", null);
+    setDomain("callSave", null);
+    setDomain("customerMemory", null);
     setChrome("navigatorSide", false);
     callStartRef.current = null;
     answeredAtRef.current = null;
@@ -3109,6 +3356,13 @@ export function useCompanionSession() {
     setNavigatorSide,
     editNewClientField,
     saveNewClient,
+    toggleCallChange,
+    editCallChange,
+    setCallNote,
+    setCallTask,
+    saveCall,
+    keepCallInAmor,
+    revealCallData,
     navigateLessons,
     navigateExecutor,
     startLesson,
@@ -3237,6 +3491,13 @@ export function useCompanionSession() {
     setNavigatorSide,
     editNewClientField,
     saveNewClient,
+    toggleCallChange,
+    editCallChange,
+    setCallNote,
+    setCallTask,
+    saveCall,
+    keepCallInAmor,
+    revealCallData,
     navigateLessons,
     navigateExecutor,
     startLesson,

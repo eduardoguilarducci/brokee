@@ -8,6 +8,7 @@ import { CallHeader } from "./CallHeader";
 import { CrmGatherPanel } from "./CrmGatherPanel";
 import { CrmLookupPanel } from "./CrmLookupPanel";
 import { NewClientPanel } from "./NewClientPanel";
+import { CallSavePanel } from "./CallSavePanel";
 import { useDomain } from "../domain/domainStore";
 import { useChrome } from "../chrome/chromeStore";
 import { getCompanionActions } from "../domain/companionActions";
@@ -95,6 +96,9 @@ export function CallWorkspace({
   // The checklist stands in for the customer card until the broker saves.
   const showNewClient =
     newClientForThisCall && (newClientForThisCall.status === "collecting" || newClientForThisCall.status === "saving");
+  const callSave = useDomain((s) => s.callSave);
+  const callSaveForThisCall = callSave && callSave.callId === call.id ? callSave : null;
+  const customerMemory = useDomain((s) => s.customerMemory);
   const customerLabel = profile?.fullName || "Customer";
   const ended = ["TERMINATED", "FAILED", "TERMINATING"].includes(call.state);
   const connected = call.state === "ESTABLISHED";
@@ -135,7 +139,18 @@ export function CallWorkspace({
         <CrmGatherPanel gather={crmGather} />
       ) : null}
 
-      {showNewClient ? (
+      {callSaveForThisCall && ended ? (
+        <CallSavePanel
+          draft={callSaveForThisCall}
+          onToggle={(key) => actions.toggleCallChange(key)}
+          onEdit={(key, value) => actions.editCallChange(key, value)}
+          onNote={(note) => actions.setCallNote(note)}
+          onTask={(task, on) => actions.setCallTask(task, on)}
+          onSave={() => actions.saveCall()}
+          onKeep={() => actions.keepCallInAmor()}
+          onReveal={() => actions.revealCallData(call.id)}
+        />
+      ) : showNewClient ? (
         <NewClientPanel
           draft={newClientForThisCall}
           ended={ended}
@@ -208,6 +223,27 @@ export function CallWorkspace({
                 <p className="call-notes-existing">{profile.notes}</p>
               </>
             ) : null}
+            {customerMemory ? (
+              <>
+                <h3 className="call-section-title">From Amor's memory</h3>
+                {customerMemory.lastCall ? (
+                  <p className="call-notes-existing">
+                    Last call {new Date(customerMemory.lastCall.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    {customerMemory.lastCall.summary ? `: ${customerMemory.lastCall.summary}` : ""}
+                  </p>
+                ) : null}
+                {customerMemory.openFollowUps.length ? (
+                  <ul className="call-next-list">
+                    {customerMemory.openFollowUps.map((f) => (
+                      <li key={`${f.title}|${f.due ?? ""}`}>
+                        {f.title}
+                        {f.due ? ` (due ${f.due})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            ) : null}
             {nextSteps.length > 0 ? (
               <>
                 <h3 className="call-section-title">Next steps</h3>
@@ -238,7 +274,7 @@ export function CallWorkspace({
                 ))}
               </>
             ) : null}
-            {!profile?.notes && nextSteps.length === 0 && quoteList.length === 0 ? (
+            {!profile?.notes && !customerMemory && nextSteps.length === 0 && quoteList.length === 0 ? (
               <p className="sub">No notes yet. Ask Amor below to note something or look something up during the call.</p>
             ) : null}
             <div className="composer-slot workspace-composer">{composer}</div>
