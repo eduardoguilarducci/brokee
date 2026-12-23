@@ -14,6 +14,7 @@ import type { CatalogLesson } from "../api/client";
 import { formatDuration } from "../hotui";
 import type { Lesson } from "../lessons/schema";
 import { MAX_LESSON_DURATION_MS } from "../lessons/schema";
+import { WorkdayLearning } from "./WorkdayLearning";
 
 export type LessonCapturePhase = "idle" | "recording" | "saving" | "error";
 
@@ -46,7 +47,7 @@ type Props = {
   onDiscard: () => void;
   onMarker: () => void;
   onRefresh: () => void;
-  onRun: (lessonId: string) => void;
+  onRun: (lessonId: string, values?: Record<string, string>) => void;
   onCancelRun?: () => void;
   onRequestScreenRecording: () => void;
   onRequestAccessibility: () => void;
@@ -71,6 +72,9 @@ function badgeTone(status: CatalogLesson["status"]): "default" | "success" | "in
     }
   }
 }
+
+/** Only macOS asks for permission to see and use other apps. */
+const isMac = /mac/i.test(navigator.platform);
 
 export function LessonsWorkspace({
   catalog,
@@ -106,6 +110,8 @@ export function LessonsWorkspace({
   /** HotUI clock — poll main from this workspace only, not the Domain session. */
   const [liveElapsedMs, setLiveElapsedMs] = useState(elapsedMs);
   const [liveEventCount, setLiveEventCount] = useState(eventCount);
+  /** A lesson with values that change asks for them before it runs. */
+  const [asking, setAsking] = useState<{ id: string; names: string[]; values: Record<string, string> } | null>(null);
   const onStopRef = useRef(onStop);
   onStopRef.current = onStop;
 
@@ -136,6 +142,18 @@ export function LessonsWorkspace({
     };
   }, [recording, elapsedMs, eventCount]);
 
+  async function run(id: string) {
+    let names: string[] = [];
+    try {
+      const skill = await window.voiceeAgent?.lessonGetSkill?.({ lessonId: id });
+      names = [...new Set([...(skill?.skillMarkdown ?? "").matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)].map((m) => m[1]!))];
+    } catch {
+      /* the run itself reports a missing skill */
+    }
+    if (names.length) setAsking({ id, names, values: {} });
+    else onRun(id);
+  }
+
   function openScreenRecording() {
     setCoachActive(true);
     onRequestScreenRecording();
@@ -160,7 +178,7 @@ export function LessonsWorkspace({
         <div>
           <h1 className="home-greeting-title">Lessons</h1>
           <p className="sub">
-            Demonstrate a task on your Mac. Stop to save it, then Run so Amor drives the
+            Demonstrate a task on your computer. Stop to save it, then Run so Amor drives the
             desktop with its own tools and the model from Settings.
           </p>
         </div>
@@ -180,7 +198,7 @@ export function LessonsWorkspace({
         />
       </header>
 
-      <section className="lessons-capture" aria-label="Desktop permissions">
+      {isMac ? <section className="lessons-capture" aria-label="Desktop permissions">
         <div className="lessons-catalog-heading">
           <h2 className="home-section-title">Desktop control</h2>
           <Badge tone={permsReady ? "success" : "danger"}>
@@ -267,7 +285,9 @@ export function LessonsWorkspace({
         {!permsReady && permissionHint ? (
           <p className="sub lessons-permission-hint">{permissionHint}</p>
         ) : null}
-      </section>
+      </section> : null}
+
+      <WorkdayLearning permsReady={permsReady} busy={recording || saving || !!runningLessonId} onSaved={onRefresh} />
 
       <section className="lessons-capture" aria-label="Capture controls">
         <label className="lessons-field-label" htmlFor="lesson-title">
@@ -358,7 +378,7 @@ export function LessonsWorkspace({
         {catalog.length === 0 ? (
           <EmptyState
             title="No lessons yet"
-            description="Grant desktop permissions, start a lesson, demonstrate the task on your Mac, then stop. Local captures stay under Saved lessons even if hub upload is still pending — then use Run."
+            description="Grant desktop permissions, start a lesson, demonstrate the task, then stop. Local captures stay under Saved lessons even if hub upload is still pending — then use Run."
           />
         ) : (
           <ul className="lessons-catalog-list">
@@ -379,13 +399,45 @@ export function LessonsWorkspace({
                     <Button
                       variant="primary"
                       disabled={!permsReady || recording || saving || busy || !!runningLessonId}
-                      onClick={() => onRun(item.id)}
+                      onClick={() => void run(item.id)}
                     >
                       <Play aria-hidden size={16} />
                       Run
                     </Button>
                   )}
                 </div>
+                {asking?.id === item.id ? (
+                  <form
+                    className="lessons-run-inputs"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      onRun(asking.id, asking.values);
+                      setAsking(null);
+                    }}
+                  >
+                    {asking.names.map((name) => (
+                      <label key={name} className="lessons-field-label">
+                        {name.replace(/_/g, " ")}
+                        <input
+                          className="lessons-title-input"
+                          value={asking.values[name] ?? ""}
+                          onChange={(e) =>
+                            setAsking({ ...asking, values: { ...asking.values, [name]: e.target.value } })
+                          }
+                        />
+                      </label>
+                    ))}
+                    <p className="sub">Leave a field empty to skip it.</p>
+                    <div className="lessons-actions">
+                      <Button variant="primary" type="submit">
+                        <Play aria-hidden size={16} /> Run with these
+                      </Button>
+                      <Button type="button" onClick={() => setAsking(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
               </li>
             ))}
           </ul>

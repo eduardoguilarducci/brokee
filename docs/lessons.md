@@ -2,7 +2,7 @@
 
 Amor learns a task from one bounded demonstration, then keeps a skill the user has reviewed. The format is three artifacts. Capture, Learn, and playback all read and write the same contracts in [`src/lessons/`](../src/lessons/).
 
-Continuous screen memory (Recall, Screenpipe) is out of scope. Screenpipe’s license blocks copying its code. Clicky, OpenBot `main` (PolyForm), and Grok Bot’s private pipeline are references only — reimplement ideas, do not vendor their source.
+Finding tasks in several days of ordinary work is a separate feature that produces the same lessons: see [workday-learning.md](./workday-learning.md). A searchable screen memory (Recall, Screenpipe) is out of scope. Screenpipe’s license blocks copying its code. Clicky, OpenBot `main` (PolyForm), and Grok Bot’s private pipeline are references only — reimplement ideas, do not vendor their source.
 
 ## Artifacts
 
@@ -102,7 +102,7 @@ Recording, Learn, discard, Run, and failed steps must **not** hang up a Voicee c
 | [`src/lessons/skillMarkdown.ts`](../src/lessons/skillMarkdown.ts) | skill.json → skill.md |
 | [`src/lessons/paths.ts`](../src/lessons/paths.ts) | Hub + cache path helpers |
 | [`src/state/lessonCatalogSync.ts`](../src/state/lessonCatalogSync.ts) | `reconcile` / `putLessonCloudFirst` / `flushPending` |
-| [`electron/macPermissions.ts`](../electron/macPermissions.ts) | Screen Recording + Accessibility probes |
+| [`electron/macPermissions.ts`](../electron/macPermissions.ts) | Screen Recording + Accessibility probes (nothing to grant on Windows) |
 | [`electron/desktopLessonCapture.ts`](../electron/desktopLessonCapture.ts) | `desktopCapturer` frames + global input hooks |
 | [`electron/lessonRecorder.ts`](../electron/lessonRecorder.ts) | Desktop capture spool → lesson + mechanical skill |
 | [`electron/localLessonCache.ts`](../electron/localLessonCache.ts) | FS `LocalLessonCache` under Shared/lessons |
@@ -115,4 +115,4 @@ Recording, Learn, discard, Run, and failed steps must **not** hang up a Voicee c
 
 ## Entry point
 
-Open the panel → **Lessons** on the middle rail (after Navigator, magenta GraduationCap). Grant Screen Recording + Accessibility on Amor.app, configure a model in **Settings**, Start, demonstrate on the Mac desktop, Stop to upload to `/api/v1/lessons` (includes a mechanical `skill.md`). **Run** replays through Amor’s desktop + browser tools. Learn / skill approval polish remain later slices.
+Open the panel → **Lessons** on the middle rail (after Navigator, magenta GraduationCap). On a Mac, grant Screen Recording + Accessibility on Amor.app. Configure a model in **Settings**, Start, demonstrate on the desktop, Stop to upload to `/api/v1/lessons` (includes a mechanical `skill.md`). **Run** replays through Amor’s desktop + browser tools. Learn / skill approval polish remain later slices.

@@ -9,6 +9,7 @@ import {
   DesktopHost,
 } from "./desktopControl";
 import type { EffectiveLlmConfig } from "../src/lessons/modelSettings";
+import type { RunGuard } from "../src/watch/guard";
 
 export type LessonRunProgress = {
   lessonId: string;
@@ -138,9 +139,9 @@ const BROWSER_TOOLS = [
 
 function systemPrompt(): string {
   return [
-    "You are Amor replaying a taught Mac desktop lesson.",
+    `You are Amor replaying a taught desktop lesson on ${process.platform === "win32" ? "Windows" : "a Mac"}.`,
     "Use openbot_browser_* tools for pages inside Amor's Navigator browser.",
-    "Use amor_desktop_* tools for every other Mac UI.",
+    "Use amor_desktop_* tools for every other app.",
     "Always snapshot (or list windows / focus) before acting. Never invent a different workflow.",
     "Prefer accessibility refs over click_xy. Use screenshot only when the tree cannot name the control.",
     "Skip Amor's own windows. Never hang up a Voicee call. Never launch Codex Computer Use or any other automation app.",
@@ -420,6 +421,8 @@ export class LessonRunner {
     lessonId: string;
     skillMarkdown: string;
     config: EffectiveLlmConfig;
+    /** Refuses saves, sends and deletes, for workflows nobody demonstrated on purpose. */
+    guard?: RunGuard;
     onProgress?: (progress: LessonRunProgress) => void;
   }): Promise<LessonRunResult> {
     if (this.#runningLessonId) {
@@ -438,7 +441,7 @@ export class LessonRunner {
       {
         role: "user",
         content: [
-          "Replay this Amor lesson skill on the user's Mac.",
+          "Replay this Amor lesson skill on the user's computer.",
           "Follow the steps adaptively with snapshot → act. Do not invent a different workflow.",
           "",
           input.skillMarkdown,
@@ -504,7 +507,10 @@ export class LessonRunner {
           let imageUrl: string | undefined;
           try {
             const args = parseArgs(call.function.arguments || "{}");
-            if (toolName.startsWith("openbot_browser")) {
+            const refused = input.guard?.check(toolName, args);
+            if (refused) {
+              resultText = refused;
+            } else if (toolName.startsWith("openbot_browser")) {
               const result = await runBrowserTool(this.#browser, toolName, args);
               resultText = result.text || "";
               imageUrl = result.imageUrl;
@@ -515,6 +521,7 @@ export class LessonRunner {
             } else {
               throw new Error(`Unknown tool: ${toolName}`);
             }
+            if (!refused) input.guard?.saw(toolName, resultText);
           } catch (err) {
             resultText = `ERROR: ${err instanceof Error ? err.message : String(err)}`;
             console.warn("[lesson-run] tool failed", toolName, err);

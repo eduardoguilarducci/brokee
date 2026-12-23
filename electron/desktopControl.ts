@@ -8,6 +8,7 @@ import { app, desktopCapturer, screen } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import koffi from "koffi";
+import { WinDesktop } from "./winDesktop";
 import {
   readComputerUsePrerequisites,
   type ComputerUsePrerequisites,
@@ -54,7 +55,7 @@ export type DesktopAction =
   | { type: "set_value"; ref: string; value: string }
   | { type: "click_xy"; x: number; y: number };
 
-type AxHandle = unknown;
+export type AxHandle = unknown;
 
 type RefEntry = {
   element: AxHandle;
@@ -65,8 +66,15 @@ type RefEntry = {
   settable: boolean;
 };
 
-type AxBridge = {
+export type AxBridge = {
   createSystemWide: () => AxHandle;
+  /** The control under a screen point (top-left origin, in points). Caller releases it. */
+  elementAt: (x: number, y: number) => AxHandle | null;
+  /** Give up on an app that doesn't answer, instead of freezing Amor with it. */
+  setTimeoutSeconds: (element: AxHandle, seconds: number) => void;
+  /** Chromium and Electron apps only describe their pages after being asked to. */
+  exposeWebContent: (application: AxHandle, browser: boolean) => void;
+  urlFrom: (value: unknown) => string | null;
   copyAttribute: (element: AxHandle, name: string) => unknown;
   copyActionNames: (element: AxHandle) => string[];
   setAttribute: (element: AxHandle, name: string, value: unknown) => boolean;
@@ -115,7 +123,7 @@ function isAmorAppName(name: string): boolean {
   );
 }
 
-function loadAxBridge(): AxBridge | null {
+export function loadAxBridge(): AxBridge | null {
   if (process.platform !== "darwin") return null;
   try {
     const cf = koffi.load(
@@ -195,6 +203,18 @@ function loadAxBridge(): AxBridge | null {
       "void*",
       koffi.out(VoidOut),
     ]) as (el: AxHandle, out: unknown[]) => number;
+    const AXUIElementCopyElementAtPosition = ax.func("AXUIElementCopyElementAtPosition", "int", [
+      "void*",
+      "float",
+      "float",
+      koffi.out(VoidOut),
+    ]) as (app: AxHandle, x: number, y: number, out: unknown[]) => number;
+    const AXUIElementSetMessagingTimeout = ax.func("AXUIElementSetMessagingTimeout", "int", [
+      "void*",
+      "float",
+    ]) as (el: AxHandle, seconds: number) => number;
+    const CFURLGetTypeID = cf.func("CFURLGetTypeID", "uint64", []) as () => number | bigint;
+    const CFURLGetString = cf.func("CFURLGetString", "void*", ["void*"]) as (u: unknown) => unknown;
     const AXValueGetValue = ax.func("AXValueGetValue", "bool", [
       "void*",
       "uint32",
@@ -467,6 +487,30 @@ function loadAxBridge(): AxBridge | null {
 
     return {
       createSystemWide: () => AXUIElementCreateSystemWide(),
+      elementAt: (x, y) => {
+        const system = AXUIElementCreateSystemWide();
+        const out: unknown[] = [null];
+        const err = AXUIElementCopyElementAtPosition(system, x, y, out);
+        CFRelease(system);
+        return err === kAXErrorSuccess ? (out[0] ?? null) : null;
+      },
+      setTimeoutSeconds: (element, seconds) => {
+        AXUIElementSetMessagingTimeout(element, seconds);
+      },
+      exposeWebContent: (application, browser) => {
+        const yes = koffi.decode(cf.symbol("kCFBooleanTrue"), "void*") as unknown;
+        setAttribute(application, "AXManualAccessibility", yes);
+        if (browser) setAttribute(application, "AXEnhancedUserInterface", yes);
+      },
+      urlFrom: (value) => {
+        if (value == null) return null;
+        try {
+          if (typeId(value) !== BigInt(CFURLGetTypeID() as number | bigint)) return stringFrom(value);
+          return stringFrom(CFURLGetString(value));
+        } catch {
+          return null;
+        }
+      },
       copyAttribute,
       copyActionNames,
       setAttribute,
@@ -529,6 +573,16 @@ function renderTreeText(nodes: DesktopNode[], indent = 0): string {
     if (node.children?.length) lines.push(renderTreeText(node.children, indent + 1));
   }
   return lines.join("\n");
+}
+
+function snapshotText(revision: number, s: Pick<DesktopSnapshot, "app" | "window" | "focused" | "tree">): string {
+  return [
+    `revision=${revision}`,
+    `app=${s.app || "(none)"}`,
+    `window=${s.window || "(none)"}`,
+    `focused=${s.focused || "(none)"}`,
+    renderTreeText(s.tree) || "(empty tree)",
+  ].join("\n");
 }
 
 export const AMOR_DESKTOP_TOOLS = [
@@ -612,6 +666,7 @@ export const AMOR_DESKTOP_TOOLS = [
 
 export class DesktopHost {
   readonly #bridge: AxBridge | null;
+  readonly #win: WinDesktop | null;
   readonly #prerequisites: () => ComputerUsePrerequisites;
   #revision = 0;
   #refs = new Map<string, RefEntry>();
@@ -620,6 +675,7 @@ export class DesktopHost {
 
   constructor(prerequisites: () => ComputerUsePrerequisites = readComputerUsePrerequisites) {
     this.#bridge = loadAxBridge();
+    this.#win = process.platform === "win32" ? WinDesktop.shared() : null;
     this.#prerequisites = prerequisites;
     this.#ownPid = process.pid;
   }
@@ -634,8 +690,9 @@ export class DesktopHost {
   }
 
   #assertReady(): void {
+    if (this.#win) return;
     if (process.platform !== "darwin") {
-      throw new Error("Desktop control is only available on macOS.");
+      throw new Error("Desktop control is only available on Mac and Windows.");
     }
     const prep = this.#prerequisites();
     if (!prep.screenRecording || !prep.accessibility) {
@@ -651,6 +708,10 @@ export class DesktopHost {
   async listWindows(): Promise<{ windows: DesktopWindowInfo[]; frontmost: string | null }> {
     return this.#enqueue(async () => {
       this.#assertReady();
+      if (this.#win) {
+        const windows = (await this.#win.windows()).filter((w) => !isAmorAppName(w.app));
+        return { windows, frontmost: windows.find((w) => w.focused)?.app ?? null };
+      }
       const sources = await desktopCapturer.getSources({
         types: ["window"],
         thumbnailSize: { width: 0, height: 0 },
@@ -690,6 +751,11 @@ export class DesktopHost {
       const windowTitle = (input.window || "").trim();
       if (!appName && !windowTitle) {
         throw new Error("focus requires app or window.");
+      }
+      if (this.#win) {
+        await this.#win.focus({ app: appName, window: windowTitle });
+        await delay(SETTLE_MS);
+        return this.#takeSnapshot();
       }
       const target = appName || windowTitle;
       try {
@@ -732,6 +798,11 @@ export class DesktopHost {
       this.#assertReady();
       if (revision !== this.#revision) {
         throw new Error("Stale desktop references. Take a fresh snapshot before acting.");
+      }
+      if (this.#win) {
+        await this.#win.act(action);
+        await delay(Math.min(SETTLE_CAP_MS, SETTLE_MS + 150));
+        return this.#takeSnapshot();
       }
       const bridge = this.#bridge!;
       switch (action.type) {
@@ -908,7 +979,14 @@ export class DesktopHost {
     this.#refs.clear();
   }
 
-  #takeSnapshot(): DesktopSnapshot {
+  async #takeSnapshot(): Promise<DesktopSnapshot> {
+    if (this.#win) {
+      this.#revision += 1;
+      const s = await this.#win.snapshot();
+      // Never drive Amor's own UI from the lesson loop.
+      if (s.app && isAmorAppName(s.app)) s.tree = [];
+      return { revision: this.#revision, ...s, text: snapshotText(this.#revision, s) };
+    }
     const bridge = this.#bridge!;
     this.#clearRefs();
     this.#revision += 1;
@@ -1039,13 +1117,7 @@ export class DesktopHost {
     }
 
     void amorBundleId;
-    const text = [
-      `revision=${revision}`,
-      `app=${appName || "(none)"}`,
-      `window=${windowTitle || "(none)"}`,
-      `focused=${focusedName || "(none)"}`,
-      renderTreeText(tree) || "(empty tree)",
-    ].join("\n");
+    const text = snapshotText(revision, { app: appName, window: windowTitle, focused: focusedName, tree });
 
     return {
       revision,

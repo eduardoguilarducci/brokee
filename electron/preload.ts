@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { LearnedView } from "./workdayService";
+import type { WatchStatus } from "./workdayRecorder";
 import type { LlmSettingsPatch, LlmSettingsView } from "../src/lessons/modelSettings";
 import type { CrmSettingsView } from "../src/crm/crmSettings";
 import type { LookupResult, LookupStep } from "../src/crm/lookupRunner";
@@ -147,9 +149,22 @@ export type VoiceeAgentAPI = {
     skillMarkdown: string;
     source: "hub" | "cache";
   }>;
-  lessonRun: (input: { lessonId: string }) => Promise<LessonRunResult>;
+  lessonRun: (input: { lessonId: string; values?: Record<string, string> }) => Promise<LessonRunResult>;
   lessonCancelRun: () => Promise<{ ok: boolean }>;
   onLessonRunProgress: (listener: (progress: LessonRunProgress) => void) => () => void;
+  watchStatus: () => Promise<WatchStatus>;
+  watchStart: () => Promise<WatchStatus>;
+  watchPause: () => Promise<WatchStatus>;
+  watchResume: () => Promise<WatchStatus>;
+  watchLearn: () => Promise<LearnedView[]>;
+  watchLearned: () => Promise<LearnedView[]>;
+  watchDismiss: (input: { id: string }) => Promise<LearnedView[]>;
+  watchSave: (input: { id: string; title?: string }) => Promise<{ lessonId: string; pending: boolean; learned: LearnedView[] }>;
+  watchFrame: (input: { name: string }) => Promise<string | null>;
+  watchSetPrivateApps: (input: { apps: string[] }) => Promise<WatchStatus>;
+  watchDeleteRaw: () => Promise<WatchStatus>;
+  watchDeleteAll: () => Promise<WatchStatus>;
+  onWatchChanged: (listener: (status: WatchStatus) => void) => () => void;
   getPermissions: () => Promise<{
     screenRecording: string;
     accessibility: string;
@@ -290,6 +305,23 @@ const agent: VoiceeAgentAPI = {
       listener(progress);
     ipcRenderer.on("lesson:run-progress", handler);
     return () => ipcRenderer.removeListener("lesson:run-progress", handler);
+  },
+  watchStatus: () => ipcRenderer.invoke("watch:status"),
+  watchStart: () => ipcRenderer.invoke("watch:start"),
+  watchPause: () => ipcRenderer.invoke("watch:pause"),
+  watchResume: () => ipcRenderer.invoke("watch:resume"),
+  watchLearn: () => ipcRenderer.invoke("watch:learn"),
+  watchLearned: () => ipcRenderer.invoke("watch:learned"),
+  watchDismiss: (input) => ipcRenderer.invoke("watch:dismiss", input),
+  watchSave: (input) => ipcRenderer.invoke("watch:save", input),
+  watchFrame: (input) => ipcRenderer.invoke("watch:frame", input),
+  watchSetPrivateApps: (input) => ipcRenderer.invoke("watch:set-private-apps", input),
+  watchDeleteRaw: () => ipcRenderer.invoke("watch:delete-raw"),
+  watchDeleteAll: () => ipcRenderer.invoke("watch:delete-all"),
+  onWatchChanged: (listener) => {
+    const handler = (_: Electron.IpcRendererEvent, status: WatchStatus) => listener(status);
+    ipcRenderer.on("watch:changed", handler);
+    return () => ipcRenderer.removeListener("watch:changed", handler);
   },
   getPermissions: () => ipcRenderer.invoke("permissions:get"),
   requestPermission: (input) => ipcRenderer.invoke("permissions:request", input),

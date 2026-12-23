@@ -6,6 +6,7 @@ import { desktopCapturer, screen } from "electron";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
+import { WinDesktop } from "./winDesktop";
 import { promisify } from "node:util";
 import {
   EventType,
@@ -73,7 +74,7 @@ function mouseButtonName(button: unknown): "left" | "right" | "middle" {
   return "left";
 }
 
-function keyLabel(e: UiohookKeyboardEvent): string | null {
+export function keyLabel(e: UiohookKeyboardEvent): string | null {
   const parts: string[] = [];
   if (e.metaKey) parts.push("Meta");
   if (e.ctrlKey) parts.push("Ctrl");
@@ -105,7 +106,7 @@ function keyLabel(e: UiohookKeyboardEvent): string | null {
   return null;
 }
 
-function textChar(e: UiohookKeyboardEvent): string | null {
+export function textChar(e: UiohookKeyboardEvent): string | null {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
   const ch = KEYCODE_CHAR[e.keycode];
   if (!ch) return null;
@@ -113,6 +114,16 @@ function textChar(e: UiohookKeyboardEvent): string | null {
     return e.shiftKey ? ch.toUpperCase() : ch;
   }
   return ch;
+}
+
+async function frontApp(): Promise<string | null> {
+  if (process.platform === "win32") return (await WinDesktop.shared().activeWindow())?.app ?? null;
+  if (process.platform !== "darwin") return null;
+  const { stdout } = await execFileAsync("osascript", [
+    "-e",
+    'tell application "System Events" to get name of first application process whose frontmost is true',
+  ]);
+  return stdout.trim();
 }
 
 export class DesktopLessonCapture {
@@ -270,14 +281,10 @@ export class DesktopLessonCapture {
   }
 
   async #pollFrontApp(): Promise<void> {
-    if (!this.#running || process.platform !== "darwin") return;
+    if (!this.#running) return;
     try {
-      const { stdout } = await execFileAsync("osascript", [
-        "-e",
-        'tell application "System Events" to get name of first application process whose frontmost is true',
-      ]);
-      const name = stdout.trim();
-      if (!name || name === this.#lastApp) return;
+      const name = await frontApp();
+      if (!this.#running || !name || name === this.#lastApp) return;
       this.#lastApp = name;
       this.#flushText();
       this.#emit("app.focus", { app: name });

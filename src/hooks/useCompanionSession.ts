@@ -3075,7 +3075,7 @@ export function useCompanionSession() {
     }
   }
 
-  async function runLesson(lessonId: string) {
+  async function runLesson(lessonId: string, values?: Record<string, string>) {
     if (!window.voiceeAgent?.lessonRun) {
       setDomain("lessonError", "Lesson run is unavailable in this build.");
       return;
@@ -3111,7 +3111,7 @@ export function useCompanionSession() {
     });
     try {
       console.info("[lesson-run] starting Amor-native run", { lessonId });
-      const result = await window.voiceeAgent.lessonRun({ lessonId });
+      const result = await window.voiceeAgent.lessonRun({ lessonId, values });
       if (result.cancelled) {
         setLessonsExecutorStatus("idle", "Lesson run cancelled.");
         return;

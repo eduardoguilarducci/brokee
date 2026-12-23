@@ -85,6 +85,8 @@ const vite = spawn(
     cwd: root,
     stdio: "inherit",
     env: process.env,
+    // npx is a .cmd file on Windows, which only a shell can start.
+    shell: process.platform === "win32",
   },
 );
 
@@ -182,6 +184,7 @@ if (launch.launchServices && launch.appPath) {
   }
 } else {
   const electron = spawn(launch.cmd, launch.args, {
+    shell: process.platform === "win32",
     cwd: root,
     stdio: "inherit",
     env: electronEnv,
